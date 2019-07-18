@@ -57,34 +57,31 @@ pub fn run(config: &TimeStampSortConfig) -> Result<(), &str> {
 
 fn process_entry(config: &TimeStampSortConfig, entry: &Path) {
     if !entry.is_dir() {
-        match destination(&config.dir, &entry) {
-            Some(destination) => {
-                match create_directory(config, &destination) {
-                    Ok(_) => {
-                        match move_file(config, &entry, &destination) {
-                            Ok(_) => {}
-                            Err(reason) => {
-                                // TODO improve this logic
-                                if let Verbosity::Silent = config.verbosity {
-                                } else {
-                                    println!("Error moving file {:?}, reason: {:?}", entry, reason);
-                                }
+        if let Some(destination) = destination(&config.dir, &entry) {
+            match create_directory(config, &destination) {
+                Ok(_) => {
+                    match move_file(config, &entry, &destination) {
+                        Ok(_) => {}
+                        Err(reason) => {
+                            // TODO improve this logic
+                            if let Verbosity::Silent = config.verbosity {
+                            } else {
+                                println!("Error moving file {:?}, reason: {:?}", entry, reason);
                             }
                         }
                     }
-                    Err(reason) => {
-                        // TODO improve this logic
-                        if let Verbosity::Silent = config.verbosity {
-                        } else {
-                            println!(
-                                "Unable to create directory {:?}, reason: {:?}",
-                                destination, reason
-                            );
-                        }
+                }
+                Err(reason) => {
+                    // TODO improve this logic
+                    if let Verbosity::Silent = config.verbosity {
+                    } else {
+                        println!(
+                            "Unable to create directory {:?}, reason: {:?}",
+                            destination, reason
+                        );
                     }
                 }
             }
-            None => {}
         }
     }
 }
