@@ -1,6 +1,6 @@
 // use clap::{Arg, App};
 use regex::Regex;
-use crate::ocd::config::Verbosity;
+use crate::ocd::config::{Verbosity, verbosity_value, directory_value};
 use std::fs;
 use std::io;
 use std::option;
@@ -37,24 +37,6 @@ impl TimeStampSortConfig {
             yes: matches.is_present("yes"),
         }
     }
-}
-
-// TODO: deduplicate, copied from mrn/mod.rs
-fn verbosity_value(matches: &clap::ArgMatches) -> Verbosity {
-    let level = matches.occurrences_of("verbosity");
-    let silent = matches.is_present("silent");
-    match (silent, level) {
-        (true, _) => Verbosity::Silent,
-        (false, 0) => Verbosity::Low,
-        (false, 1) => Verbosity::Medium,
-        (false, 2) => Verbosity::High,
-        _ => Verbosity::Debug,
-    }
-}
-
-// TODO: deduplicate, copied from mrn/mod.rs
-fn directory_value(dir: &str) -> PathBuf {
-    Path::new(dir).to_path_buf()
 }
 
 pub fn run(config: &TimeStampSortConfig) -> Result<(), &str> {

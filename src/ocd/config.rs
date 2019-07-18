@@ -1,3 +1,4 @@
+use std::path::{Path,PathBuf};
 use crate::ocd::mrn::MassRenameConfig;
 use crate::ocd::tss::TimeStampSortConfig;
 use crate::ocd::Command;
@@ -68,5 +69,21 @@ impl Config {
                 Err("No command supplied.")
             }
         }
+    }
+}
+
+pub fn directory_value(dir: &str) -> PathBuf {
+    Path::new(dir).to_path_buf()
+}
+
+pub fn verbosity_value(matches: &clap::ArgMatches) -> Verbosity {
+    let level = matches.occurrences_of("verbosity");
+    let silent = matches.is_present("silent");
+    match (silent, level) {
+        (true, _) => Verbosity::Silent,
+        (false, 0) => Verbosity::Low,
+        (false, 1) => Verbosity::Medium,
+        (false, 2) => Verbosity::High,
+        _ => Verbosity::Debug,
     }
 }

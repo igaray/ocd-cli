@@ -8,10 +8,10 @@ mod parser;
 
 use self::dialoguer::Confirmation;
 use self::walkdir::WalkDir;
-use crate::ocd::config::{Mode, Verbosity};
+use crate::ocd::config::{Mode, Verbosity, verbosity_value, directory_value};
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 #[derive(Debug, PartialEq)]
@@ -97,18 +97,6 @@ impl MassRenameConfig {
     }
 }
 
-fn verbosity_value(matches: &clap::ArgMatches) -> Verbosity {
-    let level = matches.occurrences_of("verbosity");
-    let silent = matches.is_present("silent");
-    match (silent, level) {
-        (true, _) => Verbosity::Silent,
-        (false, 0) => Verbosity::Low,
-        (false, 1) => Verbosity::Medium,
-        (false, 2) => Verbosity::High,
-        _ => Verbosity::Debug,
-    }
-}
-
 fn mode_value(mode: &str) -> Mode {
     match mode {
         "a" => Mode::All,
@@ -116,10 +104,6 @@ fn mode_value(mode: &str) -> Mode {
         "f" => Mode::Files,
         _ => Mode::Files,
     }
-}
-
-fn directory_value(dir: &str) -> PathBuf {
-    Path::new(dir).to_path_buf()
 }
 
 fn glob_value(glob: Option<&str>) -> Option<String> {
