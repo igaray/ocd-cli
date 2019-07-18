@@ -1,7 +1,7 @@
-use std::path::{Path,PathBuf};
 use crate::ocd::mrn::MassRenameConfig;
 use crate::ocd::tss::TimeStampSortConfig;
 use crate::ocd::Command;
+use std::path::{Path, PathBuf};
 
 #[derive(Copy, Clone, Debug)]
 pub enum Mode {

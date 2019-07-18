@@ -8,7 +8,7 @@ mod parser;
 
 use self::dialoguer::Confirmation;
 use self::walkdir::WalkDir;
-use crate::ocd::config::{Mode, Verbosity, verbosity_value, directory_value};
+use crate::ocd::config::{directory_value, verbosity_value, Mode, Verbosity};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -418,32 +418,30 @@ fn execute_rules(
     buffer: &HashMap<PathBuf, PathBuf>,
 ) -> Result<(), &'static str> {
     for (src, dst) in buffer {
-      println!("Moving\n    {:?}\nto\n    {:?}", src, dst);
-      if !config.dryrun {
-        // if config.undo {
-        //   println!("Creating undo script.");
-        //   panic!("Not implemented yet!");
-        // }
-        if config.git {
-          let src = src.to_str().unwrap();
-          let dst = dst.to_str().unwrap();
-          let _output = Command::new("git")
-            .args(&["mv", src, dst])
-            .output()
-            .expect("Error invoking git.");
-          // TODO: do something with output
-        }
-        else {
-          match fs::rename(src, dst) {
-            Ok(_) => {
+        println!("Moving\n    {:?}\nto\n    {:?}", src, dst);
+        if !config.dryrun {
+            // if config.undo {
+            //   println!("Creating undo script.");
+            //   panic!("Not implemented yet!");
+            // }
+            if config.git {
+                let src = src.to_str().unwrap();
+                let dst = dst.to_str().unwrap();
+                let _output = Command::new("git")
+                    .args(&["mv", src, dst])
+                    .output()
+                    .expect("Error invoking git.");
+            // TODO: do something with output
+            } else {
+                match fs::rename(src, dst) {
+                    Ok(_) => {}
+                    Err(reason) => {
+                        eprintln!("Error moving file: {:?}", reason);
+                        return Err("Error moving file.");
+                    }
+                }
             }
-            Err(reason) => {
-              eprintln!("Error moving file: {:?}", reason);
-              return Err("Error moving file.")
-            }
-          }
         }
-      }
     }
     Ok(())
 }
