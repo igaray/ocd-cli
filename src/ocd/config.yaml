@@ -5,13 +5,15 @@ about: "A swiss army knife of utilities to work with files."
 subcommands:
         - mrn:
                 about: "Mass ReName"
+                version: "0.1.0"
                 args:
                         - verbosity:
                                 multiple: true
                                 short: v
                                 help: >
-                                    Sets the verbosity level. Default is low, one flag medium, two high, three or
-                                    more debug.
+                                    Sets the verbosity level. Default is low,
+                                    one flag medium, two high, three or more
+                                    debug.
                         - silent:
                                 long: silent
                                 help: "Silences all output."
@@ -27,7 +29,9 @@ subcommands:
                                 default_value: f
                                 short: m
                                 long: mode
-                                help: "Specified whether the rules are applied to directories (b), files (f) or all (a)."
+                                help: >
+                                    Specified whether the rules are applied to
+                                    directories (b), files (f) or all (a).
                         - dry-run:
                                 long: dry-run
                                 help: "Do not effect any changes on the filesystem."
@@ -44,7 +48,9 @@ subcommands:
                                 help: Create undo script.
                         - yes:
                                 long: yes
-                                help: "Do not ask for confirmation. Useful for non-interactive batch scripts."
+                                help: >
+                                    Do not ask for confirmation.
+                                    Useful for non-interactive batch scripts.
                         - glob:
                                 takes_value: true
                                 short: g
@@ -89,6 +95,7 @@ subcommands:
                                      it                    Interactive tokenize
         - tss:
                 about: "Time Stamp Sort"
+                version: "0.1.0"
                 args:
                         - silent:
                                 long: silent
@@ -108,10 +115,12 @@ subcommands:
                                 help: Create undo script.
                         - yes:
                                 long: yes
-                                help: "Do not ask for confirmation. Useful for non-interactive batch scripts."
-        - id3:
-                about: "Fix id3 tags"
-        - lphc:
-                about: "Elephant client"
-        - lphs:
-                about: "Elephant server"
+                                help: >
+                                    Do not ask for confirmation.
+                                    Useful for non-interactive batch scripts.
+        # - id3:
+        #         about: "Fix id3 tags"
+        # - lphc:
+        #         about: "Elephant client"
+        # - lphs:
+        #         about: "Elephant server"

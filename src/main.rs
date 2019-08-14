@@ -27,9 +27,10 @@
 //     https://stackoverflow.com/questions/54837057/how-can-i-display-help-after-calling-claps-get-matches
 //     https://stackoverflow.com/questions/49290526/is-there-any-straightforward-way-for-clap-to-display-help-when-no-command-is-pro
 //     https://docs.rs/clap/2.31.1/clap/enum.AppSettings.html#variant.ArgRequiredElseHelp
-// [ ] implement undo script
+// [x] implement undo script
 // [x] implement replace
-// [x] implement substitute dash period [ ] implement substitute dash space
+// [x] implement substitute dash period
+// [x] implement substitute dash space
 // [x] implement substitute dash underscore
 // [x] implement substitute period dash
 // [x] implement substitute period space
@@ -42,7 +43,7 @@
 // [x] implement substitute underscore space
 // [ ] implement sentence case
 // [ ] implement title case
-// [ ] refactor case commands
+// [ ] refactor case join/split commands
 //     separator                           | capitalization
 //     camel (lower/upper case boundary)   | lower
 //     snake (underscore)                  | upper
@@ -52,14 +53,10 @@
 //                                         | invert (lower to upper and upper to lower)
 // [ ] implement camelcase join
 // [ ] implement camelcase split
-// [ ] implement kebab case join
-// [ ] implement kebab case split
-// [ ] implement snake case join
-// [ ] implement snake case split
-// [ ] implement extension remove
-// [ ] implement extension add
+// [x] implement extension remove
+// [x] implement extension add
 // [x] implement insert
-// [ ] implement delete
+// [x] implement delete
 // [ ] implement sanitize
 // [ ] implement pattern match
 // [ ] document pattern match
@@ -69,6 +66,10 @@
 // [ ] filter non-changed filenames from buffer
 // [ ] analyze string usage and mutate in place where possible
 // [ ] parallelize renaming
+// [ ] add readme
+// [ ] add license
+// [ ] set up travis
+// [ ] set up appveyor
 // [ ] document everything with rustdoc
 //
 // BUGS
@@ -76,18 +77,23 @@
 // OUTPUT
 // [ ] improve error message when running with 'i text 0'
 //     the lexer errors, when it should report that a string was expected
+// [ ] same thing for extension add, with 'ea txt', it doesn't clearly state
+//     that strings must be enclosed in quotes
 // [ ] pretty output (table like bat)
+//     if the two filenames + separation exceed terminal column width, use two
+//     lines and separate from previous and following file with a blank line
 // [ ] for each print determine the verbosity level
 // [ ] progress bar
 // [ ] better error handling in tokenizer, parser, and file listing (boxed errors)
 //     allow for printing error context
 //
 // FEATURES
-// [ ] incorporate image sorter code under a new date_sort command
+// [x] incorporate image sorter code under a new date_sort command
 //   [x] add tss config to yaml
 //   [x] add tss code
-//   [ ] improve code a bit, address TODO comments
+//   [x] improve code a bit, address TODO comments
 //   [ ] add tss tests
+// [ ] sort and process files in the buffer in natural order before applying rules
 // [ ] incorporate fix_tags code under a new id3 command
 // [ ] incorporate elephant
 //

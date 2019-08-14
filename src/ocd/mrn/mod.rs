@@ -2,15 +2,19 @@ extern crate clap;
 extern crate dialoguer;
 extern crate glob;
 extern crate walkdir;
+extern crate unicode_segmentation;
 
 mod lexer;
 mod parser;
 
 use self::dialoguer::Confirmation;
 use self::walkdir::WalkDir;
+// use unicode_segmentation::UnicodeSegmentation;
 use crate::ocd::config::{directory_value, verbosity_value, Mode, Verbosity};
 use std::collections::HashMap;
 use std::fs;
+use std::fs::File;
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -135,6 +139,11 @@ pub fn run(config: &MassRenameConfig) -> Result<(), &str> {
     }
 
     let buffer = apply_rules(&config, &rules, &files)?;
+
+    if config.undo {
+        create_undo_script(&buffer);
+    }
+
     if config.yes || user_confirm() {
         execute_rules(&config, &buffer)
     } else {
@@ -271,77 +280,140 @@ fn entries(config: &MassRenameConfig) -> Result<Vec<PathBuf>, &'static str> {
 }
 
 fn apply_rules(
-    _config: &MassRenameConfig,
+    config: &MassRenameConfig,
     rules: &[Rule],
     files: &[PathBuf],
 ) -> Result<HashMap<PathBuf, PathBuf>, &'static str> {
     let mut buffer = new_buffer(files);
 
-    println!("Applying rules...");
+    if !config.verbosity.is_silent() {
+        println!("Applying rules...");
+    }
+
     for rule in rules {
-        for dst in buffer.values_mut() {
-            let dst2 = dst.clone();
-            if let Some(filename) = dst2.file_stem() {
-                match dst2.extension() {
-                    Some(extension) => {
-                        println!("filename: {:?} extension: {:?}", filename, extension);
-                        let extension = extension.to_str();
-                        let extension = extension.unwrap();
-                        let filename = filename.to_str().unwrap();
-                        println!("    from: {:?}", filename);
-                        let filename = apply_rule(&rule, &filename);
-                        dst.set_file_name(filename);
-                        dst.set_extension(extension);
-                        println!("    to:   {:?}", dst);
-                    }
-                    None => {
-                        println!("filename: {:?}", filename);
-                        let filename = filename.to_str().unwrap();
-                        println!("    from: {:?}", filename);
-                        let filename = apply_rule(&rule, &filename);
-                        dst.set_file_name(filename);
-                        println!("    to:   {:?}", dst);
-                    }
-                }
-            }
+        for mut path in buffer.values_mut() {
+            apply_rule(&rule, &mut path);
         }
     }
 
-    println!("Result:");
-    print_buffer(&buffer);
+    if !config.verbosity.is_silent() {
+        println!("Result:");
+        print_buffer(&buffer);
+    }
 
     Ok(buffer)
 }
 
-fn apply_rule(rule: &Rule, filename: &str) -> String {
+fn apply_rule(rule: &Rule, path: &mut PathBuf) {
+    let filename = path.file_stem().unwrap();
+    let filename = filename.to_str().unwrap();
     match rule {
-        Rule::LowerCase => apply_lower_case(filename),
-        Rule::UpperCase => apply_upper_case(filename),
-        Rule::TitleCase => apply_title_case(filename),
-        Rule::SentenceCase => apply_sentence_case(filename),
-        Rule::CamelCaseJoin => apply_camel_case_join(filename),
-        Rule::CamelCaseSplit => apply_camel_case_split(filename),
-        Rule::Sanitize => apply_sanitize(filename),
-        Rule::Replace { pattern, replace } => apply_replace(filename, pattern, replace),
-        Rule::ReplaceSpaceDash => apply_replace(filename, " ", "-"),
-        Rule::ReplaceSpacePeriod => apply_replace(filename, " ", "."),
-        Rule::ReplaceSpaceUnder => apply_replace(filename, " ", "_"),
-        Rule::ReplaceDashPeriod => apply_replace(filename, "-", "."),
-        Rule::ReplaceDashSpace => apply_replace(filename, "-", " "),
-        Rule::ReplaceDashUnder => apply_replace(filename, "-", "_"),
-        Rule::ReplacePeriodDash => apply_replace(filename, ".", "-"),
-        Rule::ReplacePeriodSpace => apply_replace(filename, ".", " "),
-        Rule::ReplacePeriodUnder => apply_replace(filename, ".", "_"),
-        Rule::ReplaceUnderDash => apply_replace(filename, "_", "-"),
-        Rule::ReplaceUnderPeriod => apply_replace(filename, "_", "."),
-        Rule::ReplaceUnderSpace => apply_replace(filename, "_", " "),
-        Rule::PatternMatch { pattern, replace } => apply_pattern_match(filename, pattern, replace),
-        Rule::ExtensionAdd { extension } => apply_extension_add(filename, extension),
-        Rule::ExtensionRemove => apply_extension_remove(filename),
-        Rule::Insert { text, position } => apply_insert(filename, text, position),
-        Rule::InteractiveTokenize => apply_interactive_tokenize(filename),
-        Rule::InteractivePatternMatch => apply_interactive_pattern_match(filename),
-        Rule::Delete { from, to } => apply_delete(filename, *from, to),
+        Rule::LowerCase => {
+            let filename = apply_lower_case(filename);
+            path.set_file_name(filename);
+        },
+        Rule::UpperCase => {
+            let filename = apply_upper_case(filename);
+            path.set_file_name(filename);
+        },
+        Rule::TitleCase => {
+            let filename = apply_title_case(filename);
+            path.set_file_name(filename);
+        },
+        Rule::SentenceCase => {
+            let filename = apply_sentence_case(filename);
+            path.set_file_name(filename);
+        },
+        Rule::CamelCaseJoin => {
+            let filename = apply_camel_case_join(filename);
+            path.set_file_name(filename);
+        },
+        Rule::CamelCaseSplit => {
+            let filename = apply_camel_case_split(filename);
+            path.set_file_name(filename);
+        },
+        Rule::Sanitize => {
+            let filename = apply_sanitize(filename);
+            path.set_file_name(filename);
+        },
+        Rule::Replace { pattern, replace } => {
+            let filename = apply_replace(filename, pattern, replace);
+            path.set_file_name(filename);
+        },
+        Rule::ReplaceSpaceDash => {
+            let filename = apply_replace(filename, " ", "-");
+            path.set_file_name(filename);
+        },
+        Rule::ReplaceSpacePeriod => {
+            let filename = apply_replace(filename, " ", ".");
+            path.set_file_name(filename);
+        },
+        Rule::ReplaceSpaceUnder => {
+            let filename = apply_replace(filename, " ", "_");
+            path.set_file_name(filename);
+        },
+        Rule::ReplaceDashPeriod => {
+            let filename = apply_replace(filename, "-", ".");
+            path.set_file_name(filename);
+        },
+        Rule::ReplaceDashSpace => {
+            let filename = apply_replace(filename, "-", " ");
+            path.set_file_name(filename);
+        },
+        Rule::ReplaceDashUnder => {
+            let filename = apply_replace(filename, "-", "_");
+            path.set_file_name(filename);
+        },
+        Rule::ReplacePeriodDash => {
+            let filename = apply_replace(filename, ".", "-");
+            path.set_file_name(filename);
+        },
+        Rule::ReplacePeriodSpace => {
+            let filename = apply_replace(filename, ".", " ");
+            path.set_file_name(filename);
+        },
+        Rule::ReplacePeriodUnder => {
+            let filename = apply_replace(filename, ".", "_");
+            path.set_file_name(filename);
+        },
+        Rule::ReplaceUnderDash => {
+            let filename = apply_replace(filename, "_", "-");
+            path.set_file_name(filename);
+        },
+        Rule::ReplaceUnderPeriod => {
+            let filename = apply_replace(filename, "_", ".");
+            path.set_file_name(filename);
+        },
+        Rule::ReplaceUnderSpace => {
+            let filename = apply_replace(filename, "_", " ");
+            path.set_file_name(filename);
+        },
+        Rule::PatternMatch { pattern, replace } => {
+            let filename = apply_pattern_match(filename, pattern, replace);
+            path.set_file_name(filename);
+        },
+        Rule::ExtensionAdd { extension } => {
+            path.set_extension(extension);
+        },
+        Rule::ExtensionRemove => {
+            path.set_extension("");
+        },
+        Rule::Insert { text, position } => {
+            let filename = apply_insert(filename, text, position);
+            path.set_file_name(filename);
+        },
+        Rule::InteractiveTokenize => {
+            let filename = apply_interactive_tokenize(filename);
+            path.set_file_name(filename);
+        },
+        Rule::InteractivePatternMatch => {
+            let filename = apply_interactive_pattern_match(filename);
+            path.set_file_name(filename);
+        },
+        Rule::Delete { from, to } => {
+            let filename = apply_delete(filename, *from, to);
+            path.set_file_name(filename);
+        },
     }
 }
 
@@ -354,6 +426,8 @@ fn apply_upper_case(filename: &str) -> String {
 }
 
 fn apply_title_case(filename: &str) -> String {
+    // let graphemes = UnicodeSegmentation::graphemes(filename, true).collect::<Vec<&str>>();
+    // println!("graphemes: {:?}", graphemes);
     String::from(filename)
 }
 
@@ -384,14 +458,6 @@ fn apply_pattern_match(filename: &str, _pattern: &str, _replace: &str) -> String
     String::from(filename)
 }
 
-fn apply_extension_add(filename: &str, _extension: &str) -> String {
-    String::from(filename)
-}
-
-fn apply_extension_remove(filename: &str) -> String {
-    String::from(filename)
-}
-
 fn apply_insert(filename: &str, text: &str, position: &Position) -> String {
     let mut new = String::from(filename);
     match position {
@@ -409,8 +475,38 @@ fn apply_interactive_pattern_match(filename: &str) -> String {
     String::from(filename)
 }
 
-fn apply_delete(filename: &str, _from: usize, _to: &Position) -> String {
-    String::from(filename)
+fn apply_delete(filename: &str, from: usize, to: &Position) -> String {
+    let mut filename2 = String::new();
+    let filename1: Vec<char> = filename.chars().collect();
+    for (idx, chr) in filename1.iter().enumerate() {
+        match to {
+            Position::End => {
+                if !(from <= idx) {
+                    filename2.push(*chr);
+                }
+            },
+            Position::Index { value } => {
+                if !((from <= idx) && (idx <= *value)) {
+                    filename2.push(*chr);
+                }
+            },
+        }
+    }
+    filename2
+}
+
+fn create_undo_script(buffer: &HashMap<PathBuf, PathBuf>) {
+    match File::create("undo.sh") {
+        Ok(mut undo_script) => {
+            for (src, destination) in buffer.iter() {
+                let entry = format!("mv {:?} {:?}\n", destination, src);
+                write!(undo_script, "{}", entry);
+            }
+        },
+        Err(_) => {
+            println!("Error creating undo file");
+        },
+    }
 }
 
 fn execute_rules(
@@ -420,10 +516,6 @@ fn execute_rules(
     for (src, dst) in buffer {
         println!("Moving\n    {:?}\nto\n    {:?}", src, dst);
         if !config.dryrun {
-            // if config.undo {
-            //   println!("Creating undo script.");
-            //   panic!("Not implemented yet!");
-            // }
             if config.git {
                 let src = src.to_str().unwrap();
                 let dst = dst.to_str().unwrap();

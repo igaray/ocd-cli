@@ -43,15 +43,7 @@ pub fn run(config: &TimeStampSortConfig) -> Result<(), &str> {
     for entry in WalkDir::new(&config.dir) {
         process_entry(config, &entry.unwrap().path())
     }
-
-    if !config.dryrun && config.undo {
-        // TODO improve this logic
-        if let Verbosity::Silent = config.verbosity {
-        } else {
-            println!("Creating undo script.");
-        }
-        // TODO: implement undo
-    }
+    // TODO: implement undo
     Ok(())
 }
 
@@ -63,18 +55,14 @@ fn process_entry(config: &TimeStampSortConfig, entry: &Path) {
                     match move_file(config, &entry, &destination) {
                         Ok(_) => {}
                         Err(reason) => {
-                            // TODO improve this logic
-                            if let Verbosity::Silent = config.verbosity {
-                            } else {
+                            if !config.verbosity.is_silent() {
                                 println!("Error moving file {:?}, reason: {:?}", entry, reason);
                             }
                         }
                     }
                 }
                 Err(reason) => {
-                    // TODO improve this logic
-                    if let Verbosity::Silent = config.verbosity {
-                    } else {
+                    if !config.verbosity.is_silent() {
                         println!(
                             "Unable to create directory {:?}, reason: {:?}",
                             destination, reason
@@ -117,9 +105,7 @@ fn create_directory(config: &TimeStampSortConfig, directory: &Path) -> io::Resul
                 match reason.kind() {
                     io::ErrorKind::AlreadyExists => Ok(()),
                     _ => {
-                        // TODO improve this logic
-                        if let Verbosity::Silent = config.verbosity {
-                        } else {
+                        if !config.verbosity.is_silent() {
                             println!("Error: directory could not be created: {:?}", reason.kind());
                         }
                         Err(reason)
@@ -133,32 +119,22 @@ fn create_directory(config: &TimeStampSortConfig, directory: &Path) -> io::Resul
 }
 
 fn move_file(config: &TimeStampSortConfig, from: &Path, dest: &Path) -> io::Result<()> {
-    let mut to = PathBuf::new();
-    to.push(dest);
-    to.push(from.file_name().unwrap());
-
-    // TODO improve this logic
-    if let Verbosity::Silent = config.verbosity {
-    } else {
-        println!("{:?} => {:?}", from, to)
-    }
-
     if !config.dryrun {
+        let mut to = PathBuf::new();
+        to.push(dest);
+        to.push(from.file_name().unwrap());
+
+        if !config.verbosity.is_silent() {
+            println!("{:?} => {:?}", from, to)
+        }
+
         match fs::rename(from, to) {
             Ok(_) => {
-                if config.undo {
-                    // TODO improve this logic
-                    if let Verbosity::Silent = config.verbosity {
-                    } else {
-                        println!("Saving undo information.");
-                    }
-                }
+                // TODO implement undo
                 Ok(())
             }
             Err(reason) => {
-                // TODO improve this logic
-                if let Verbosity::Silent = config.verbosity {
-                } else {
+                if !config.verbosity.is_silent() {
                     println!("Error: file {:?} could not be renamed: {:?}", from, reason);
                 }
                 Err(reason)
