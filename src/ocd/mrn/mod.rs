@@ -6,10 +6,10 @@ extern crate unicode_segmentation;
 
 mod lexer;
 mod parser;
+mod output;
 
 use self::dialoguer::Confirmation;
 use self::walkdir::WalkDir;
-// use unicode_segmentation::UnicodeSegmentation;
 use crate::ocd::config::{directory_value, verbosity_value, Mode, Verbosity};
 use std::collections::HashMap;
 use std::fs;
@@ -17,6 +17,9 @@ use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
+use lazy_static::lazy_static;
+use regex::Regex;
+
 
 #[derive(Debug, PartialEq)]
 pub enum Position {
@@ -131,12 +134,7 @@ pub fn run(config: &MassRenameConfig) -> Result<(), &str> {
     let rules = crate::ocd::mrn::parser::parse(&config, &tokens)?;
     let files = entries(&config)?;
 
-    if let Verbosity::Debug = config.verbosity {
-        println!("{:#?}", &config);
-        println!("Tokens:\n{:#?}", &tokens);
-        println!("Rules:\n{:#?}", &rules);
-        println!("Files:\n{:#?}", &files);
-    }
+    crate::ocd::mrn::output::state(config, &tokens, &rules, &files);
 
     let buffer = apply_rules(&config, &rules, &files)?;
 
@@ -286,20 +284,13 @@ fn apply_rules(
 ) -> Result<HashMap<PathBuf, PathBuf>, &'static str> {
     let mut buffer = new_buffer(files);
 
-    if !config.verbosity.is_silent() {
-        println!("Applying rules...");
-    }
-
     for rule in rules {
         for mut path in buffer.values_mut() {
             apply_rule(&rule, &mut path);
         }
     }
 
-    if !config.verbosity.is_silent() {
-        println!("Result:");
-        print_buffer(&buffer);
-    }
+    crate::ocd::mrn::output::result(config, &buffer);
 
     Ok(buffer)
 }
@@ -426,36 +417,182 @@ fn apply_upper_case(filename: &str) -> String {
 }
 
 fn apply_title_case(filename: &str) -> String {
-    // let graphemes = UnicodeSegmentation::graphemes(filename, true).collect::<Vec<&str>>();
-    // println!("graphemes: {:?}", graphemes);
-    String::from(filename)
+    let words: Vec<&str> = filename.split_whitespace().collect();
+    let mut titlecase_words = Vec::new();
+    for word in words {
+        let chars: Vec<char> = word.chars().collect();
+        if let Some((first_char, remaining_chars)) = chars.split_first() {
+            let uppercase_chars: Vec<char> = first_char.to_uppercase().collect();
+            let mut title_case_word = String::new();
+            for c in uppercase_chars {
+                title_case_word.push(c);
+            }
+            for c in remaining_chars {
+                let lowercase_chars = c.to_lowercase();
+                for lcc in lowercase_chars {
+                    title_case_word.push(lcc);
+                }
+            }
+            titlecase_words.push(title_case_word)
+        }
+    }
+    titlecase_words.join(" ")
 }
 
 fn apply_sentence_case(filename: &str) -> String {
-    // let x1 = filename.split_whitespace();
-    // let x2 = iter.collect();
-    // print!("x2: {:?}", x2);
-    String::from(filename)
+    let words: Vec<&str> = filename.split_whitespace().collect();
+    if let Some((first_word, remaining_words)) = words.split_first() {
+        let chars: Vec<char> = first_word.chars().collect();
+        if let Some((first_char, remaining_chars)) = chars.split_first() {
+            let uppercase_chars = first_char.to_uppercase();
+            let mut uppercase_word = String::new();
+            for c in uppercase_chars {
+                uppercase_word.push(c);
+            }
+            for c in remaining_chars {
+                uppercase_word.push(*c)
+            }
+            let mut words = vec![uppercase_word];
+            for word in remaining_words {
+                words.push(word.to_lowercase());
+            }
+            words.join(" ")
+        } else {
+            String::from(filename)
+        }
+    } else {
+        String::from(filename)
+    }
 }
 
-fn apply_camel_case_join(filename: &str) -> String {
-    String::from(filename)
+fn apply_camel_case_join(_filename: &str) -> String {
+    panic!("Camel case join is not implemented yet!");
 }
 
-fn apply_camel_case_split(filename: &str) -> String {
-    String::from(filename)
+fn apply_camel_case_split(_filename: &str) -> String {
+    panic!("Camel case split is not implemented yet!");
 }
 
 fn apply_sanitize(filename: &str) -> String {
-    String::from(filename)
+    lazy_static! {
+        static ref ALPHANUMERIC_REGEX: Regex = Regex::new(r"([a-zA-Z0-9])+").unwrap();
+    }
+
+    let mut all = Vec::new();
+    for capture in ALPHANUMERIC_REGEX.captures_iter(filename) {
+        all.push(String::from(&capture[0]));
+    }
+    all.join(" ")
 }
 
 fn apply_replace(filename: &str, pattern: &str, replace: &str) -> String {
     filename.replace(pattern, replace)
 }
 
-fn apply_pattern_match(filename: &str, _pattern: &str, _replace: &str) -> String {
-    String::from(filename)
+fn apply_pattern_match(_filename: &str, _pattern: &str, _replace: &str) -> String {
+    /*
+    def process_pattern_match(name, pattern_ini, pattern_end, count):
+        pattern = pattern_ini
+        pattern = pattern.replace(".", "\.")
+        pattern = pattern.replace("[", "\[")
+        pattern = pattern.replace("]", "\]")
+        pattern = pattern.replace("(", "\(")
+        pattern = pattern.replace(")", "\)")
+        pattern = pattern.replace("?", "\?")
+        pattern = pattern.replace("{#}", "([0-9]*)")
+        pattern = pattern.replace("{L}", "([a-zA-Z]*)")
+        pattern = pattern.replace("{C}", "([\S]*)")
+        pattern = pattern.replace("{X}", "([\S\s]*)")
+        pattern = pattern.replace("{@}", "(.*)")
+        repattern = re.compile(pattern)
+        newname = pattern_end
+        try:
+            search = repattern.search(name)
+            if search:
+                groups = search.groups()
+                for i in range(len(groups)):
+                    newname = newname.replace("{" + str(i+1) + "}", groups[i])
+            else:
+                return None
+        except Exception as e:
+            return None
+
+        # Replace {num} with item number.
+        # If {num2} the number will be 02
+        # If {num3+10} the number will be 010
+        count = str(count)
+        cr = re.compile("{(num)([0-9]*)}|{(num)([0-9]*)(\+)([0-9]*)}")
+        try:
+            cg = cr.search(newname).groups()
+            if len(cg) == 6:
+                if cg[0] == "num":
+                    # {num2}
+                    if cg[1] != "":
+                        count = count.zfill(int(cg[1]))
+                    newname = cr.sub(count, newname)
+                elif cg[2] == "num" and cg[4] == "+":
+                    # {num2+5}
+                    if cg[5] != "":
+                        count = str(int(count)+int(cg[5]))
+                    if cg[3] != "":
+                        count = count.zfill(int(cg[3]))
+            newname = cr.sub(count, newname)
+        except:
+            pass
+
+        # Some date replacements
+        n = newname
+        n = n.replace("{date}",      time.strftime("%Y-%m-%d", time.localtime()))
+        n = n.replace("{year}",      time.strftime("%Y",       time.localtime()))
+        n = n.replace("{month}",     time.strftime("%m",       time.localtime()))
+        n = n.replace("{monthname}", time.strftime("%B",       time.localtime()))
+        n = n.replace("{monthsimp}", time.strftime("%b",       time.localtime()))
+        n = n.replace("{day}",       time.strftime("%d",       time.localtime()))
+        n = n.replace("{dayname}",   time.strftime("%A",       time.localtime()))
+        n = n.replace("{daysimp}",   time.strftime("%a",       time.localtime()))
+        newname = n
+
+        # Replace {rand} with random number between 0 and 100.
+        # If {rand500} the number will be between 0 and 500
+        # If {rand10-20} the number will be between 10 and 20
+        # If you add ,[ 5 the number will be padded with 5 digits
+        # ie. {rand20,5} will be a number between 0 and 20 of 5 digits (00012)
+        rnd = ""
+        cr = re.compile("{(rand)([0-9]*)}"
+                        "|{(rand)([0-9]*)(\-)([0-9]*)}"
+                        "|{(rand)([0-9]*)(\,)([0-9]*)}"
+                        "|{(rand)([0-9]*)(\-)([0-9]*)(\,)([0-9]*)}")
+        try:
+            cg = cr.search(newname).groups()
+            if len(cg) == 16:
+                if (cg[0] == "rand"):
+                    if (cg[1] == ""):
+                        # {rand}
+                        rnd = random.randint(0, 100)
+                    else:
+                        # {rand2}
+                        rnd = random.randint(0, int(cg[1]))
+                elif rand_case_1(cg):
+                    # {rand10-100}
+                    rnd = random.randint(int(cg[3]), int(cg[5]))
+                elif rand_case_2(cg):
+                    if (cg[7] == ""):
+                        # {rand,2}
+                        rnd = str(random.randint(0, 100)).zfill(int(cg[9]))
+                    else:
+                        # {rand10,2}
+                        rnd = str(random.randint(0, int(cg[7]))).zfill(int(cg[9]))
+                elif rand_case_3(cg):
+                    # {rand2-10,3}
+                    s = str(random.randint(int(cg[11]), int(cg[13])))
+                    rnd = s.zfill(int(cg[15]))
+            newname = cr.sub(str(rnd), newname)
+        except:
+            pass
+        return newname
+    */
+
+    panic!("Pattern matching is not implemented yet!");
 }
 
 fn apply_insert(filename: &str, text: &str, position: &Position) -> String {
@@ -467,12 +604,12 @@ fn apply_insert(filename: &str, text: &str, position: &Position) -> String {
     new
 }
 
-fn apply_interactive_tokenize(filename: &str) -> String {
-    String::from(filename)
+fn apply_interactive_tokenize(_filename: &str) -> String {
+    panic!("Interactive tokenize is not implemented yet!");
 }
 
-fn apply_interactive_pattern_match(filename: &str) -> String {
-    String::from(filename)
+fn apply_interactive_pattern_match(_filename: &str) -> String {
+    panic!("Interactive pattern matching is not implemented yet!");
 }
 
 fn apply_delete(filename: &str, from: usize, to: &Position) -> String {
@@ -500,11 +637,13 @@ fn create_undo_script(buffer: &HashMap<PathBuf, PathBuf>) {
         Ok(mut undo_script) => {
             for (src, destination) in buffer.iter() {
                 let entry = format!("mv {:?} {:?}\n", destination, src);
-                write!(undo_script, "{}", entry);
+                if let Err(_) = write!(undo_script, "{}", entry) {
+                    eprintln!("Error writing to undo file")
+                }
             }
         },
         Err(_) => {
-            println!("Error creating undo file");
+            eprintln!("Error creating undo file");
         },
     }
 }
@@ -514,7 +653,8 @@ fn execute_rules(
     buffer: &HashMap<PathBuf, PathBuf>,
 ) -> Result<(), &'static str> {
     for (src, dst) in buffer {
-        println!("Moving\n    {:?}\nto\n    {:?}", src, dst);
+        crate::ocd::mrn::output::file_move(config, src, dst);
+
         if !config.dryrun {
             if config.git {
                 let src = src.to_str().unwrap();
@@ -546,12 +686,6 @@ fn new_buffer(files: &[PathBuf]) -> HashMap<PathBuf, PathBuf> {
     buffer
 }
 
-fn print_buffer<S: ::std::hash::BuildHasher>(buffer: &HashMap<PathBuf, PathBuf, S>) {
-    for (src, dst) in buffer {
-        println!("    {:?} => {:?}", src, dst)
-    }
-}
-
 fn user_confirm() -> bool {
     match Confirmation::new()
         .with_text("Do you want to continue?")
@@ -572,146 +706,83 @@ mod test {
     use crate::ocd::mrn::apply_title_case;
     use crate::ocd::mrn::apply_upper_case;
     use crate::ocd::mrn::Position;
-    // use ocd::mrn::apply_sanitize;
+    use crate::ocd::mrn::apply_sanitize;
     use crate::ocd::mrn::apply_delete;
     use crate::ocd::mrn::apply_insert;
     use crate::ocd::mrn::apply_pattern_match;
 
-    #[test]
-    fn lower_case_test() {
-        assert_eq!(apply_lower_case("LoWeRcAsE"), "lowercase")
+    macro_rules! t {
+        ($t:ident : $s1:expr => $s2:expr) => {
+            #[test]
+            fn $t() {
+                assert_eq!($s1, $s2)
+            }
+        }
     }
 
-    #[test]
-    fn upper_case_test() {
-        assert_eq!(apply_upper_case("UpPeRcAsE"), "UPPERCASE")
-    }
+    // t!(test1: "CamelCase" => "Camel Case");
+    // t!(test2: "This is Human case." => "This Is Human Case");
+    // t!(test3: "MixedUP CamelCase, with some Spaces" => "Mixed Up Camel Case With Some Spaces");
+    // t!(test4: "mixed_up_ snake_case, with some _spaces" => "Mixed Up Snake Case With Some Spaces");
+    // t!(test5: "kebab-case" => "Kebab Case");
+    // t!(test6: "SHOUTY_SNAKE_CASE" => "Shouty Snake Case");
+    // t!(test7: "snake_case" => "Snake Case");
+    // t!(test8: "this-contains_ ALLKinds OfWord_Boundaries" => "This Contains All Kinds Of Word Boundaries");
+    // t!(test9: "XΣXΣ baﬄe" => "Xσxς Baﬄe");
+    // t!(test10: "XMLHttpRequest" => "Xml Http Request");
 
-    #[test]
-    fn title_case_test() {
-        assert_eq!(
-            apply_title_case("A tItLe HaS mUlTiPlE wOrDs"),
-            "A Title Has Multiple Words"
-        )
-    }
-
-    #[test]
-    fn sentence_case_test() {
-        assert_eq!(
-            apply_sentence_case("A sEnTeNcE HaS mUlTiPlE wOrDs"),
-            "A sentence has multiple words"
-        )
-    }
-
-    #[test]
-    fn camel_case_join_test() {
-        assert_eq!(apply_camel_case_join("Camel case Join"), "CamelCaseJoin")
-    }
-
-    #[test]
-    fn camel_case_split_test() {
-        assert_eq!(apply_camel_case_split("CamelCaseSplit"), "Camel Case Split")
-    }
-
-    #[test]
-    fn replace_test() {
-        assert_eq!(apply_replace("aa bbccdd ee", "cc", "ff"), "aa bbffdd ee")
-    }
-
-    #[test]
-    fn replace_space_dash_test() {
-        assert_eq!(apply_replace("aa bb cc dd", " ", "-"), "aa-bb-cc-dd")
-    }
-
-    #[test]
-    fn replace_space_period_test() {
-        assert_eq!(apply_replace("aa bb cc dd", " ", "."), "aa.bb.cc.dd")
-    }
-
-    #[test]
-    fn replace_space_under_test() {
-        assert_eq!(apply_replace("aa bb cc dd", " ", "_"), "aa_bb_cc_dd")
-    }
-
-    #[test]
-    fn replace_dash_period_test() {
-        assert_eq!(apply_replace("aa-bb-cc-dd", "-", "."), "aa.bb.cc.dd")
-    }
-
-    #[test]
-    fn replace_dash_space_test() {
-        assert_eq!(apply_replace("aa-bb-cc-dd", "-", " "), "aa bb cc dd")
-    }
-
-    #[test]
-    fn replace_dash_under_test() {
-        assert_eq!(apply_replace("aa-bb-cc-dd", "-", "_"), "aa_bb_cc_dd")
-    }
-
-    #[test]
-    fn replace_period_dash_test() {
-        assert_eq!(apply_replace("aa.bb.cc.dd", ".", "-"), "aa-bb-cc-dd")
-    }
-
-    #[test]
-    fn replace_period_space_test() {
-        assert_eq!(apply_replace("aa.bb.cc.dd", ".", " "), "aa bb cc dd")
-    }
-
-    #[test]
-    fn replace_period_under_test() {
-        assert_eq!(apply_replace("aa.bb.cc.dd", ".", "_"), "aa_bb_cc_dd")
-    }
-
-    #[test]
-    fn replace_under_dash_test() {
-        assert_eq!(apply_replace("aa_bb_cc_dd", "_", "-"), "aa-bb-cc-dd")
-    }
-
-    #[test]
-    fn replace_under_period_test() {
-        assert_eq!(apply_replace("aa_bb_cc_dd", "_", "."), "aa.bb.cc.dd")
-    }
-
-    #[test]
-    fn replace_under_space_test() {
-        assert_eq!(apply_replace("aa_bb_cc_dd", "_", " "), "aa bb cc dd")
-    }
-
-    #[test]
-    fn sanitize_test() {
-        panic!("Not implemented!")
-    }
-
-    #[test]
-    fn pattern_match_test() {
-        assert_eq!(apply_pattern_match("aa bb", "{X} {X}", "{2} {1}"), "bb aa");
-        panic!("Not implemented!")
-    }
-
-    #[test]
-    fn insert_test() {
-        assert_eq!(apply_insert("aa bb", " cc", &Position::End), "aa bb cc");
-        assert_eq!(
-            apply_insert("aa bb", " cc", &Position::Index { value: 2 }),
-            "aa cc bb"
-        );
-        assert_eq!(
-            apply_insert("aa bb", "cc ", &Position::Index { value: 0 }),
-            "cc aa bb"
-        );
-    }
-
-    #[test]
-    fn delete_test() {
-        assert_eq!(apply_delete("aa bb cc", 0, &Position::End), "");
-        assert_eq!(
-            apply_delete("aa bb cc", 0, &Position::Index { value: 2 }),
-            "bb cc"
-        );
-        assert_eq!(
-            apply_delete("aa bb cc", 0, &Position::Index { value: 42 }),
-            ""
-        );
-    }
+    t!(lower_case_test:
+        apply_lower_case("LoWeRcAsE") => "lowercase");
+    t!(upper_case_test:
+        apply_upper_case("UpPeRcAsE") => "UPPERCASE");
+    t!(title_case_test:
+        apply_title_case("A tItLe HaS mUlTiPlE wOrDs") => "A Title Has Multiple Words");
+    t!(sentence_case_test:
+        apply_sentence_case("A sEnTeNcE HaS mUlTiPlE wOrDs") => "A sentence has multiple words");
+    t!(camel_case_join_test:
+        apply_camel_case_join("Camel case Join") => "CamelCaseJoin");
+    t!(camel_case_split_test:
+        apply_camel_case_split("CamelCaseSplit") => "Camel Case Split");
+    t!(replace_test:
+        apply_replace("aa bbccdd ee", "cc", "ff") => "aa bbffdd ee");
+    t!(replace_space_dash_test:
+        apply_replace("aa bb cc dd", " ", "-") => "aa-bb-cc-dd");
+    t!(replace_space_period_test:
+        apply_replace("aa bb cc dd", " ", ".") => "aa.bb.cc.dd");
+    t!(replace_space_under_test:
+        apply_replace("aa bb cc dd", " ", "_") => "aa_bb_cc_dd");
+    t!(replace_dash_period_test:
+        apply_replace("aa-bb-cc-dd", "-", ".") => "aa.bb.cc.dd");
+    t!(replace_dash_space_test:
+        apply_replace("aa-bb-cc-dd", "-", " ") => "aa bb cc dd");
+    t!(replace_dash_under_test:
+        apply_replace("aa-bb-cc-dd", "-", "_") => "aa_bb_cc_dd");
+    t!(replace_period_dash_test:
+        apply_replace("aa.bb.cc.dd", ".", "-") => "aa-bb-cc-dd");
+    t!(replace_period_space_test:
+        apply_replace("aa.bb.cc.dd", ".", " ") => "aa bb cc dd");
+    t!(replace_period_under_test:
+        apply_replace("aa.bb.cc.dd", ".", "_") => "aa_bb_cc_dd");
+    t!(replace_under_dash_test:
+        apply_replace("aa_bb_cc_dd", "_", "-") => "aa-bb-cc-dd");
+    t!(replace_under_period_test:
+        apply_replace("aa_bb_cc_dd", "_", ".") => "aa.bb.cc.dd");
+    t!(replace_under_space_test:
+        apply_replace("aa_bb_cc_dd", "_", " ") => "aa bb cc dd");
+    t!(pattern_match_test:
+        apply_pattern_match("aa bb", "{X} {X}", "{2} {1}") => "bb aa");
+    t!(insert_test_1:
+        apply_insert("aa bb", " cc", &Position::End) => "aa bb cc");
+    t!(insert_test_2:
+        apply_insert("aa bb", " cc", &Position::Index { value: 2 }) => "aa cc bb");
+    t!(insert_test_3:
+        apply_insert("aa bb", "cc ", &Position::Index { value: 0 }) => "cc aa bb");
+    t!(sanitize_test:
+        apply_sanitize("04 Three village scenes_ Lakodalom [BB 87_B]") => "04 Three village scenes Lakodalom BB 87 B");
+    t!(delete_test_1:
+        apply_delete("aa bb cc", 0, &Position::End) => "");
+    t!(delete_test_2:
+        apply_delete("aa bb cc", 0, &Position::Index { value: 2 }) => "bb cc");
+    t!(delete_test_3:
+        apply_delete("aa bb cc", 0, &Position::Index { value: 42 }) => "");
 }

@@ -23,10 +23,6 @@
 // [x] implement yes mode
 // [x] implement silent mode
 // [x] implement git renaming
-// [ ] improve help when no command given
-//     https://stackoverflow.com/questions/54837057/how-can-i-display-help-after-calling-claps-get-matches
-//     https://stackoverflow.com/questions/49290526/is-there-any-straightforward-way-for-clap-to-display-help-when-no-command-is-pro
-//     https://docs.rs/clap/2.31.1/clap/enum.AppSettings.html#variant.ArgRequiredElseHelp
 // [x] implement undo script
 // [x] implement replace
 // [x] implement substitute dash period
@@ -41,8 +37,10 @@
 // [x] implement substitute underscore dash
 // [x] implement substitute underscore period
 // [x] implement substitute underscore space
-// [ ] implement sentence case
-// [ ] implement title case
+// [x] implement sentence case
+// [x] implement title case
+// [ ] implement camelcase join
+// [ ] implement camelcase split
 // [ ] refactor case join/split commands
 //     separator                           | capitalization
 //     camel (lower/upper case boundary)   | lower
@@ -51,21 +49,15 @@
 //                                         | literary (first letter of every word capitalized except for...)
 //                                         | sentence (first letter of first word capitalized, rest lower)
 //                                         | invert (lower to upper and upper to lower)
-// [ ] implement camelcase join
-// [ ] implement camelcase split
 // [x] implement extension remove
 // [x] implement extension add
 // [x] implement insert
 // [x] implement delete
-// [ ] implement sanitize
-// [ ] implement pattern match
+// [x] implement sanitize
 // [ ] document pattern match
+// [ ] implement pattern match
 // [ ] implement interactive tokenization
 // [ ] implement interactive pattern match
-// [ ] profile
-// [ ] filter non-changed filenames from buffer
-// [ ] analyze string usage and mutate in place where possible
-// [ ] parallelize renaming
 // [ ] add readme
 // [ ] add license
 // [ ] set up travis
@@ -73,6 +65,7 @@
 // [ ] document everything with rustdoc
 //
 // BUGS
+// [ ] extension removal
 //
 // OUTPUT
 // [ ] improve error message when running with 'i text 0'
@@ -97,7 +90,17 @@
 // [ ] incorporate fix_tags code under a new id3 command
 // [ ] incorporate elephant
 //
+// OPTIMIZATION
+// [ ] profile
+// [ ] filter non-changed filenames from buffer
+// [ ] analyze string usage and mutate in place where possible
+// [ ] parallelize renaming
+//
 // CODE
+// [ ] improve help when no command given
+//     https://stackoverflow.com/questions/54837057/how-can-i-display-help-after-calling-claps-get-matches
+//     https://stackoverflow.com/questions/49290526/is-there-any-straightforward-way-for-clap-to-display-help-when-no-command-is-pro
+//     https://docs.rs/clap/2.31.1/clap/enum.AppSettings.html#variant.ArgRequiredElseHelp
 // [ ] lexer failure tests
 // [ ] parser failure tests
 // [ ] assert_cli tests
