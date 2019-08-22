@@ -1,25 +1,24 @@
 extern crate clap;
 extern crate dialoguer;
 extern crate glob;
-extern crate walkdir;
 extern crate unicode_segmentation;
+extern crate walkdir;
 
 mod lexer;
-mod parser;
 mod output;
+mod parser;
 
 use self::dialoguer::Confirmation;
 use self::walkdir::WalkDir;
 use crate::ocd::config::{directory_value, verbosity_value, Mode, Verbosity};
+use lazy_static::lazy_static;
+use regex::Regex;
 use std::collections::HashMap;
 use std::fs;
 use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
-use lazy_static::lazy_static;
-use regex::Regex;
-
 
 #[derive(Debug, PartialEq)]
 pub enum Position {
@@ -302,109 +301,109 @@ fn apply_rule(rule: &Rule, path: &mut PathBuf) {
         Rule::LowerCase => {
             let filename = apply_lower_case(filename);
             path.set_file_name(filename);
-        },
+        }
         Rule::UpperCase => {
             let filename = apply_upper_case(filename);
             path.set_file_name(filename);
-        },
+        }
         Rule::TitleCase => {
             let filename = apply_title_case(filename);
             path.set_file_name(filename);
-        },
+        }
         Rule::SentenceCase => {
             let filename = apply_sentence_case(filename);
             path.set_file_name(filename);
-        },
+        }
         Rule::CamelCaseJoin => {
             let filename = apply_camel_case_join(filename);
             path.set_file_name(filename);
-        },
+        }
         Rule::CamelCaseSplit => {
             let filename = apply_camel_case_split(filename);
             path.set_file_name(filename);
-        },
+        }
         Rule::Sanitize => {
             let filename = apply_sanitize(filename);
             path.set_file_name(filename);
-        },
+        }
         Rule::Replace { pattern, replace } => {
             let filename = apply_replace(filename, pattern, replace);
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplaceSpaceDash => {
             let filename = apply_replace(filename, " ", "-");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplaceSpacePeriod => {
             let filename = apply_replace(filename, " ", ".");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplaceSpaceUnder => {
             let filename = apply_replace(filename, " ", "_");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplaceDashPeriod => {
             let filename = apply_replace(filename, "-", ".");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplaceDashSpace => {
             let filename = apply_replace(filename, "-", " ");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplaceDashUnder => {
             let filename = apply_replace(filename, "-", "_");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplacePeriodDash => {
             let filename = apply_replace(filename, ".", "-");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplacePeriodSpace => {
             let filename = apply_replace(filename, ".", " ");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplacePeriodUnder => {
             let filename = apply_replace(filename, ".", "_");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplaceUnderDash => {
             let filename = apply_replace(filename, "_", "-");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplaceUnderPeriod => {
             let filename = apply_replace(filename, "_", ".");
             path.set_file_name(filename);
-        },
+        }
         Rule::ReplaceUnderSpace => {
             let filename = apply_replace(filename, "_", " ");
             path.set_file_name(filename);
-        },
+        }
         Rule::PatternMatch { pattern, replace } => {
             let filename = apply_pattern_match(filename, pattern, replace);
             path.set_file_name(filename);
-        },
+        }
         Rule::ExtensionAdd { extension } => {
             path.set_extension(extension);
-        },
+        }
         Rule::ExtensionRemove => {
             path.set_extension("");
-        },
+        }
         Rule::Insert { text, position } => {
             let filename = apply_insert(filename, text, position);
             path.set_file_name(filename);
-        },
+        }
         Rule::InteractiveTokenize => {
             let filename = apply_interactive_tokenize(filename);
             path.set_file_name(filename);
-        },
+        }
         Rule::InteractivePatternMatch => {
             let filename = apply_interactive_pattern_match(filename);
             path.set_file_name(filename);
-        },
+        }
         Rule::Delete { from, to } => {
             let filename = apply_delete(filename, *from, to);
             path.set_file_name(filename);
-        },
+        }
     }
 }
 
@@ -621,12 +620,12 @@ fn apply_delete(filename: &str, from: usize, to: &Position) -> String {
                 if !(from <= idx) {
                     filename2.push(*chr);
                 }
-            },
+            }
             Position::Index { value } => {
                 if !((from <= idx) && (idx <= *value)) {
                     filename2.push(*chr);
                 }
-            },
+            }
         }
     }
     filename2
@@ -641,10 +640,10 @@ fn create_undo_script(buffer: &HashMap<PathBuf, PathBuf>) {
                     eprintln!("Error writing to undo file")
                 }
             }
-        },
+        }
         Err(_) => {
             eprintln!("Error creating undo file");
-        },
+        }
     }
 }
 
@@ -700,16 +699,16 @@ fn user_confirm() -> bool {
 mod test {
     use crate::ocd::mrn::apply_camel_case_join;
     use crate::ocd::mrn::apply_camel_case_split;
+    use crate::ocd::mrn::apply_delete;
+    use crate::ocd::mrn::apply_insert;
     use crate::ocd::mrn::apply_lower_case;
+    use crate::ocd::mrn::apply_pattern_match;
     use crate::ocd::mrn::apply_replace;
+    use crate::ocd::mrn::apply_sanitize;
     use crate::ocd::mrn::apply_sentence_case;
     use crate::ocd::mrn::apply_title_case;
     use crate::ocd::mrn::apply_upper_case;
     use crate::ocd::mrn::Position;
-    use crate::ocd::mrn::apply_sanitize;
-    use crate::ocd::mrn::apply_delete;
-    use crate::ocd::mrn::apply_insert;
-    use crate::ocd::mrn::apply_pattern_match;
 
     macro_rules! t {
         ($t:ident : $s1:expr => $s2:expr) => {
@@ -717,11 +716,10 @@ mod test {
             fn $t() {
                 assert_eq!($s1, $s2)
             }
-        }
+        };
     }
 
-    // t!(test1: "CamelCase" => "Camel Case");
-    // t!(test2: "This is Human case." => "This Is Human Case");
+    // t!(test2: "This is Human case." => "This Is Human Case.");
     // t!(test3: "MixedUP CamelCase, with some Spaces" => "Mixed Up Camel Case With Some Spaces");
     // t!(test4: "mixed_up_ snake_case, with some _spaces" => "Mixed Up Snake Case With Some Spaces");
     // t!(test5: "kebab-case" => "Kebab Case");
@@ -741,7 +739,9 @@ mod test {
         apply_sentence_case("A sEnTeNcE HaS mUlTiPlE wOrDs") => "A sentence has multiple words");
     t!(camel_case_join_test:
         apply_camel_case_join("Camel case Join") => "CamelCaseJoin");
-    t!(camel_case_split_test:
+    t!(camel_case_split_test_1:
+        apply_camel_case_split("CamelCase") => "Camel Case");
+    t!(camel_case_split_test_2:
         apply_camel_case_split("CamelCaseSplit") => "Camel Case Split");
     t!(replace_test:
         apply_replace("aa bbccdd ee", "cc", "ff") => "aa bbffdd ee");

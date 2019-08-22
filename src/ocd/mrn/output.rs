@@ -1,10 +1,15 @@
-use std::path::PathBuf;
-use std::collections::HashMap;
+use crate::ocd::config::Verbosity;
 use crate::ocd::mrn::lexer::Token;
 use crate::ocd::mrn::Rule;
-use crate::ocd::config::Verbosity;
+use std::collections::HashMap;
+use std::path::PathBuf;
 
-pub fn state(config: &crate::ocd::mrn::MassRenameConfig, tokens: &Vec<Token>, rules: &Vec<Rule>, files: &Vec<PathBuf>) {
+pub fn state(
+    config: &crate::ocd::mrn::MassRenameConfig,
+    tokens: &Vec<Token>,
+    rules: &Vec<Rule>,
+    files: &Vec<PathBuf>,
+) {
     if let Verbosity::Debug = config.verbosity {
         println!("{:#?}", &config);
         println!("Tokens:\n{:#?}", &tokens);

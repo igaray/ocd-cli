@@ -51,16 +51,14 @@ fn process_entry(config: &TimeStampSortConfig, entry: &Path) {
     if !entry.is_dir() {
         if let Some(destination) = destination(&config.dir, &entry) {
             match create_directory(config, &destination) {
-                Ok(_) => {
-                    match move_file(config, &entry, &destination) {
-                        Ok(_) => {}
-                        Err(reason) => {
-                            if !config.verbosity.is_silent() {
-                                println!("Error moving file {:?}, reason: {:?}", entry, reason);
-                            }
+                Ok(_) => match move_file(config, &entry, &destination) {
+                    Ok(_) => {}
+                    Err(reason) => {
+                        if !config.verbosity.is_silent() {
+                            println!("Error moving file {:?}, reason: {:?}", entry, reason);
                         }
                     }
-                }
+                },
                 Err(reason) => {
                     if !config.verbosity.is_silent() {
                         println!(
@@ -101,17 +99,15 @@ fn create_directory(config: &TimeStampSortConfig, directory: &Path) -> io::Resul
         full_path.push(directory);
         match fs::create_dir(full_path) {
             Ok(_) => Ok(()),
-            Err(reason) => {
-                match reason.kind() {
-                    io::ErrorKind::AlreadyExists => Ok(()),
-                    _ => {
-                        if !config.verbosity.is_silent() {
-                            println!("Error: directory could not be created: {:?}", reason.kind());
-                        }
-                        Err(reason)
+            Err(reason) => match reason.kind() {
+                io::ErrorKind::AlreadyExists => Ok(()),
+                _ => {
+                    if !config.verbosity.is_silent() {
+                        println!("Error: directory could not be created: {:?}", reason.kind());
                     }
+                    Err(reason)
                 }
-            }
+            },
         }
     } else {
         Ok(())
