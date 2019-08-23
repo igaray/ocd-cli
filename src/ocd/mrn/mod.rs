@@ -294,93 +294,103 @@ fn apply_rules(
     Ok(buffer)
 }
 
+fn buffer_rename(path: &mut PathBuf, filename: String) {
+    let extension =
+        match path.extension() {
+            None => String::new(),
+            Some(extension) => String::from(extension.to_str().unwrap()),
+        };
+    path.set_file_name(filename);
+    path.set_extension(extension);
+}
+
 fn apply_rule(rule: &Rule, path: &mut PathBuf) {
     let filename = path.file_stem().unwrap();
     let filename = filename.to_str().unwrap();
     match rule {
         Rule::LowerCase => {
             let filename = apply_lower_case(filename);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::UpperCase => {
             let filename = apply_upper_case(filename);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::TitleCase => {
             let filename = apply_title_case(filename);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::SentenceCase => {
             let filename = apply_sentence_case(filename);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::CamelCaseJoin => {
             let filename = apply_camel_case_join(filename);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::CamelCaseSplit => {
             let filename = apply_camel_case_split(filename);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::Sanitize => {
             let filename = apply_sanitize(filename);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::Replace { pattern, replace } => {
             let filename = apply_replace(filename, pattern, replace);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplaceSpaceDash => {
             let filename = apply_replace(filename, " ", "-");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplaceSpacePeriod => {
             let filename = apply_replace(filename, " ", ".");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplaceSpaceUnder => {
             let filename = apply_replace(filename, " ", "_");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplaceDashPeriod => {
             let filename = apply_replace(filename, "-", ".");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplaceDashSpace => {
             let filename = apply_replace(filename, "-", " ");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplaceDashUnder => {
             let filename = apply_replace(filename, "-", "_");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplacePeriodDash => {
             let filename = apply_replace(filename, ".", "-");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplacePeriodSpace => {
             let filename = apply_replace(filename, ".", " ");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplacePeriodUnder => {
             let filename = apply_replace(filename, ".", "_");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplaceUnderDash => {
             let filename = apply_replace(filename, "_", "-");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplaceUnderPeriod => {
             let filename = apply_replace(filename, "_", ".");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ReplaceUnderSpace => {
             let filename = apply_replace(filename, "_", " ");
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::PatternMatch { pattern, replace } => {
             let filename = apply_pattern_match(filename, pattern, replace);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::ExtensionAdd { extension } => {
             path.set_extension(extension);
@@ -390,19 +400,19 @@ fn apply_rule(rule: &Rule, path: &mut PathBuf) {
         }
         Rule::Insert { text, position } => {
             let filename = apply_insert(filename, text, position);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::InteractiveTokenize => {
             let filename = apply_interactive_tokenize(filename);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::InteractivePatternMatch => {
             let filename = apply_interactive_pattern_match(filename);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
         Rule::Delete { from, to } => {
             let filename = apply_delete(filename, *from, to);
-            path.set_file_name(filename);
+            buffer_rename(path, filename);
         }
     }
 }
@@ -416,52 +426,44 @@ fn apply_upper_case(filename: &str) -> String {
 }
 
 fn apply_title_case(filename: &str) -> String {
-    let words: Vec<&str> = filename.split_whitespace().collect();
     let mut titlecase_words = Vec::new();
-    for word in words {
-        let chars: Vec<char> = word.chars().collect();
-        if let Some((first_char, remaining_chars)) = chars.split_first() {
-            let uppercase_chars: Vec<char> = first_char.to_uppercase().collect();
-            let mut title_case_word = String::new();
-            for c in uppercase_chars {
-                title_case_word.push(c);
-            }
-            for c in remaining_chars {
-                let lowercase_chars = c.to_lowercase();
-                for lcc in lowercase_chars {
-                    title_case_word.push(lcc);
-                }
-            }
-            titlecase_words.push(title_case_word)
-        }
+    for word in filename.split_whitespace() {
+        let titlecase_word = titlecase_word(word);
+        titlecase_words.push(titlecase_word);
     }
     titlecase_words.join(" ")
 }
 
 fn apply_sentence_case(filename: &str) -> String {
+    // split the words in the filename separated by whitespace,
+    // and collect them into a vector so we can call split_first()
     let words: Vec<&str> = filename.split_whitespace().collect();
     if let Some((first_word, remaining_words)) = words.split_first() {
-        let chars: Vec<char> = first_word.chars().collect();
-        if let Some((first_char, remaining_chars)) = chars.split_first() {
-            let uppercase_chars = first_char.to_uppercase();
-            let mut uppercase_word = String::new();
-            for c in uppercase_chars {
-                uppercase_word.push(c);
-            }
-            for c in remaining_chars {
-                uppercase_word.push(*c)
-            }
-            let mut words = vec![uppercase_word];
-            for word in remaining_words {
-                words.push(word.to_lowercase());
-            }
-            words.join(" ")
-        } else {
-            String::from(filename)
+        let titlecase_word = titlecase_word(first_word);
+        let mut sentencecase_words = vec![titlecase_word];
+        for word in remaining_words {
+            sentencecase_words.push(word.to_lowercase());
         }
+        sentencecase_words.join(" ")
     } else {
         String::from(filename)
     }
+}
+
+fn titlecase_word(word: &str) -> String {
+    let mut titlecase_word = String::new();
+    let chars: Vec<char> = word.chars().collect();
+    if let Some((first_char, remaining_chars)) = chars.split_first() {
+        for c in first_char.to_uppercase() {
+            titlecase_word.push(c);
+        }
+        for c in remaining_chars {
+            for d in c.to_lowercase() {
+                titlecase_word.push(d);
+            }
+        }
+    }
+    titlecase_word
 }
 
 fn apply_camel_case_join(_filename: &str) -> String {
@@ -490,7 +492,7 @@ fn apply_replace(filename: &str, pattern: &str, replace: &str) -> String {
 
 fn apply_pattern_match(_filename: &str, _pattern: &str, _replace: &str) -> String {
     /*
-    def process_pattern_match(name, pattern_ini, pattern_end, count):
+`   def process_pattern_match(name, pattern_ini, pattern_end, count):
         pattern = pattern_ini
         pattern = pattern.replace(".", "\.")
         pattern = pattern.replace("[", "\[")

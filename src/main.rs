@@ -65,9 +65,10 @@
 // [ ] document everything with rustdoc
 //
 // BUGS
-// [ ] extension removal
+// [x] extension removal
 //
 // OUTPUT
+// [ ] for each print determine the verbosity level
 // [ ] improve error message when running with 'i text 0'
 //     the lexer errors, when it should report that a string was expected
 // [ ] same thing for extension add, with 'ea txt', it doesn't clearly state
@@ -75,7 +76,6 @@
 // [ ] pretty output (table like bat)
 //     if the two filenames + separation exceed terminal column width, use two
 //     lines and separate from previous and following file with a blank line
-// [ ] for each print determine the verbosity level
 // [ ] progress bar
 // [ ] better error handling in tokenizer, parser, and file listing (boxed errors)
 //     allow for printing error context

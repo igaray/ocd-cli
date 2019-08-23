@@ -6,9 +6,9 @@ use std::path::PathBuf;
 
 pub fn state(
     config: &crate::ocd::mrn::MassRenameConfig,
-    tokens: &Vec<Token>,
-    rules: &Vec<Rule>,
-    files: &Vec<PathBuf>,
+    tokens: &[Token],
+    rules: &[Rule],
+    files: &[PathBuf],
 ) {
     if let Verbosity::Debug = config.verbosity {
         println!("{:#?}", &config);
