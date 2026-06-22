@@ -2,10 +2,11 @@ name: ocd
 version: "0.1.0"
 author: "Iñaki Garay <igarai@gmail.com>"
 about: "A swiss army knife of utilities to work with files."
+settings:
+    - ArgRequiredElseHelp
 subcommands:
         - mrn:
                 about: "Mass ReName"
-                version: "0.1.0"
                 args:
                         - verbosity:
                                 multiple: true
@@ -95,7 +96,6 @@ subcommands:
                                      it                    Interactive tokenize
         - tss:
                 about: "Time Stamp Sort"
-                version: "0.1.0"
                 args:
                         - silent:
                                 long: silent

@@ -1,4 +1,3 @@
-// use clap::{Arg, App};
 use crate::ocd::config::{directory_value, verbosity_value, Verbosity};
 use lazy_static::lazy_static;
 use regex::Regex;
@@ -73,6 +72,14 @@ fn process_entry(config: &TimeStampSortConfig, entry: &Path) {
 }
 
 fn destination(base_dir: &Path, file_name: &Path) -> option::Option<PathBuf> {
+    let file = std::fs::File::open(file_name).unwrap();
+    let reader = exif::Reader::new(&mut std::io::BufReader::new(&file)).unwrap();
+    for f in reader.fields() {
+        println!("{} {} {}",
+        f.tag, f.thumbnail, f.value.display_as(f.tag));
+    }
+    // TODO do something with the exif data
+
     file_name
         .to_str()
         .and_then(date)
@@ -115,15 +122,15 @@ fn create_directory(config: &TimeStampSortConfig, directory: &Path) -> io::Resul
 }
 
 fn move_file(config: &TimeStampSortConfig, from: &Path, dest: &Path) -> io::Result<()> {
+    let mut to = PathBuf::new();
+    to.push(dest);
+    to.push(from.file_name().unwrap());
+
+    if !config.verbosity.is_silent() {
+        println!("{:?} => {:?}", from, to)
+    }
+
     if !config.dryrun {
-        let mut to = PathBuf::new();
-        to.push(dest);
-        to.push(from.file_name().unwrap());
-
-        if !config.verbosity.is_silent() {
-            println!("{:?} => {:?}", from, to)
-        }
-
         match fs::rename(from, to) {
             Ok(_) => {
                 // TODO implement undo

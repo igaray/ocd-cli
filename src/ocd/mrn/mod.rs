@@ -13,7 +13,7 @@ use self::walkdir::WalkDir;
 use crate::ocd::config::{directory_value, verbosity_value, Mode, Verbosity};
 use lazy_static::lazy_static;
 use regex::Regex;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs;
 use std::fs::File;
 use std::io::Write;
@@ -280,7 +280,7 @@ fn apply_rules(
     config: &MassRenameConfig,
     rules: &[Rule],
     files: &[PathBuf],
-) -> Result<HashMap<PathBuf, PathBuf>, &'static str> {
+) -> Result<BTreeMap<PathBuf, PathBuf>, &'static str> {
     let mut buffer = new_buffer(files);
 
     for rule in rules {
@@ -292,16 +292,6 @@ fn apply_rules(
     crate::ocd::mrn::output::result(config, &buffer);
 
     Ok(buffer)
-}
-
-fn buffer_rename(path: &mut PathBuf, filename: String) {
-    let extension =
-        match path.extension() {
-            None => String::new(),
-            Some(extension) => String::from(extension.to_str().unwrap()),
-        };
-    path.set_file_name(filename);
-    path.set_extension(extension);
 }
 
 fn apply_rule(rule: &Rule, path: &mut PathBuf) {
@@ -490,9 +480,44 @@ fn apply_replace(filename: &str, pattern: &str, replace: &str) -> String {
     filename.replace(pattern, replace)
 }
 
-fn apply_pattern_match(_filename: &str, _pattern: &str, _replace: &str) -> String {
+fn apply_pattern_match(filename: &str, match_pattern: &str, replace_pattern: &str) -> String {
+    let match_pattern = String::from(match_pattern);
+    let match_pattern = match_pattern.replace(".", r"\.");
+    let match_pattern = match_pattern.replace("[", r"\[");
+    let match_pattern = match_pattern.replace("]", r"\]");
+    let match_pattern = match_pattern.replace("(", r"\(");
+    let match_pattern = match_pattern.replace(")", r"\)");
+    let match_pattern = match_pattern.replace("?", r"\?");
+    let match_pattern = match_pattern.replace("{#}", r"([0-9]*)");
+    let match_pattern = match_pattern.replace("{L}", r"([a-zA-Z]*)");
+    let match_pattern = match_pattern.replace("{C}", r"([\S]*)");
+    let match_pattern = match_pattern.replace("{X}", r"([\S\s]*)");
+    let match_pattern = match_pattern.replace("{@}", r"(.*)");
+
+    println!("filename:        {:?}", filename);
+    println!("match pattern:   {:?}", match_pattern);
+    println!("replace pattern: {:?}", replace_pattern);
+
+    let regex = Regex::new(&match_pattern).unwrap();
+
+    let captures = regex.captures_iter(filename);
+    let mut replace_pattern = String::from(replace_pattern);
+    for capture in captures {
+        let matches: Vec<Option<regex::Match>> = capture.iter().skip(1).collect();
+        println!("    matches:   {:?}\n", matches);
+        for (i, _m) in matches.iter().enumerate() {
+            let mark = format!("{{{}}}", i+1);
+            println!("    mark:   {:?}", mark);
+            let content = matches.get(i).unwrap().unwrap().as_str();
+            println!("    before: {:?}", replace_pattern);
+            replace_pattern = replace_pattern.replace(&mark, &content);
+            println!("    after:  {:?}\n", replace_pattern);
+        }
+    }
+
+
     /*
-`   def process_pattern_match(name, pattern_ini, pattern_end, count):
+    def process_pattern_match(name, pattern_ini, pattern_end, count):
         pattern = pattern_ini
         pattern = pattern.replace(".", "\.")
         pattern = pattern.replace("[", "\[")
@@ -633,7 +658,7 @@ fn apply_delete(filename: &str, from: usize, to: &Position) -> String {
     filename2
 }
 
-fn create_undo_script(buffer: &HashMap<PathBuf, PathBuf>) {
+fn create_undo_script(buffer: &BTreeMap<PathBuf, PathBuf>) {
     match File::create("undo.sh") {
         Ok(mut undo_script) => {
             for (src, destination) in buffer.iter() {
@@ -651,7 +676,7 @@ fn create_undo_script(buffer: &HashMap<PathBuf, PathBuf>) {
 
 fn execute_rules(
     config: &MassRenameConfig,
-    buffer: &HashMap<PathBuf, PathBuf>,
+    buffer: &BTreeMap<PathBuf, PathBuf>,
 ) -> Result<(), &'static str> {
     for (src, dst) in buffer {
         crate::ocd::mrn::output::file_move(config, src, dst);
@@ -679,12 +704,22 @@ fn execute_rules(
     Ok(())
 }
 
-fn new_buffer(files: &[PathBuf]) -> HashMap<PathBuf, PathBuf> {
-    let mut buffer = HashMap::new();
+fn new_buffer(files: &[PathBuf]) -> BTreeMap<PathBuf, PathBuf> {
+    let mut buffer = BTreeMap::new();
     for file in files {
         buffer.insert(file.clone(), file.clone());
     }
     buffer
+}
+
+fn buffer_rename(path: &mut PathBuf, filename: String) {
+    let extension =
+        match path.extension() {
+            None => String::new(),
+            Some(extension) => String::from(extension.to_str().unwrap()),
+        };
+    path.set_file_name(filename);
+    path.set_extension(extension);
 }
 
 fn user_confirm() -> bool {
@@ -721,22 +756,21 @@ mod test {
         };
     }
 
-    // t!(test2: "This is Human case." => "This Is Human Case.");
     // t!(test3: "MixedUP CamelCase, with some Spaces" => "Mixed Up Camel Case With Some Spaces");
     // t!(test4: "mixed_up_ snake_case, with some _spaces" => "Mixed Up Snake Case With Some Spaces");
     // t!(test5: "kebab-case" => "Kebab Case");
     // t!(test6: "SHOUTY_SNAKE_CASE" => "Shouty Snake Case");
     // t!(test7: "snake_case" => "Snake Case");
     // t!(test8: "this-contains_ ALLKinds OfWord_Boundaries" => "This Contains All Kinds Of Word Boundaries");
-    // t!(test9: "XΣXΣ baﬄe" => "Xσxς Baﬄe");
-    // t!(test10: "XMLHttpRequest" => "Xml Http Request");
 
     t!(lower_case_test:
         apply_lower_case("LoWeRcAsE") => "lowercase");
     t!(upper_case_test:
         apply_upper_case("UpPeRcAsE") => "UPPERCASE");
-    t!(title_case_test:
+    t!(title_case_test_1:
         apply_title_case("A tItLe HaS mUlTiPlE wOrDs") => "A Title Has Multiple Words");
+    t!(title_case_test_2:
+        apply_title_case("XΣXΣ baﬄe") => "Xσxσ Baﬄe");
     t!(sentence_case_test:
         apply_sentence_case("A sEnTeNcE HaS mUlTiPlE wOrDs") => "A sentence has multiple words");
     t!(camel_case_join_test:
@@ -745,6 +779,8 @@ mod test {
         apply_camel_case_split("CamelCase") => "Camel Case");
     t!(camel_case_split_test_2:
         apply_camel_case_split("CamelCaseSplit") => "Camel Case Split");
+    t!(camel_case_split_test_3:
+        apply_camel_case_split("XMLHttpRequest") => "Xml Http Request");
     t!(replace_test:
         apply_replace("aa bbccdd ee", "cc", "ff") => "aa bbffdd ee");
     t!(replace_space_dash_test:

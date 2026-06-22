@@ -41,14 +41,6 @@
 // [x] implement title case
 // [ ] implement camelcase join
 // [ ] implement camelcase split
-// [ ] refactor case join/split commands
-//     separator                           | capitalization
-//     camel (lower/upper case boundary)   | lower
-//     snake (underscore)                  | upper
-//     kebab (dash)                        | title (first letter of every word capitalized)
-//                                         | literary (first letter of every word capitalized except for...)
-//                                         | sentence (first letter of first word capitalized, rest lower)
-//                                         | invert (lower to upper and upper to lower)
 // [x] implement extension remove
 // [x] implement extension add
 // [x] implement insert
@@ -60,6 +52,7 @@
 // [ ] implement interactive pattern match
 // [ ] add readme
 // [ ] add license
+// [ ] publish on crates.io
 // [ ] set up travis
 // [ ] set up appveyor
 // [ ] document everything with rustdoc
@@ -85,6 +78,7 @@
 //   [x] add tss config to yaml
 //   [x] add tss code
 //   [x] improve code a bit, address TODO comments
+//   [ ] add exif info if file name does not match a date regex
 //   [ ] add tss tests
 // [ ] sort and process files in the buffer in natural order before applying rules
 // [ ] incorporate fix_tags code under a new id3 command
@@ -107,11 +101,20 @@
 // [ ] use the enum sort macro
 // [ ] reorder match branches to match enum order
 // [ ] reduce the amount of code
+// [ ] refactor case join/split commands
+//     separator                           | capitalization
+//     camel (lower/upper case boundary)   | lower
+//     snake (underscore)                  | upper
+//     kebab (dash)                        | title (first letter of every word capitalized)
+//                                         | literary (first letter of every word capitalized except for...)
+//                                         | sentence (first letter of first word capitalized, rest lower)
+//                                         | invert (lower to upper and upper to lower)
 
 mod ocd;
 
 #[macro_use]
 extern crate clap;
+extern crate exif;
 extern crate lazy_static;
 extern crate regex;
 extern crate walkdir;

@@ -1,7 +1,7 @@
 use crate::ocd::config::Verbosity;
 use crate::ocd::mrn::lexer::Token;
 use crate::ocd::mrn::Rule;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 pub fn state(
@@ -18,19 +18,17 @@ pub fn state(
     }
 }
 
-pub fn result(config: &crate::ocd::mrn::MassRenameConfig, buffer: &HashMap<PathBuf, PathBuf>) {
+pub fn result(config: &crate::ocd::mrn::MassRenameConfig, buffer: &BTreeMap<PathBuf, PathBuf>) {
     if !config.verbosity.is_silent() {
         println!("Result:");
-        print_buffer(&buffer);
+        for (src, dst) in buffer {
+            println!("    {:?} => {:?}", src, dst)
+        }
     }
 }
 
-fn print_buffer<S: ::std::hash::BuildHasher>(buffer: &HashMap<PathBuf, PathBuf, S>) {
-    for (src, dst) in buffer {
-        println!("    {:?} => {:?}", src, dst)
+pub fn file_move(config: &crate::ocd::mrn::MassRenameConfig, src: &PathBuf, dst: &PathBuf) {
+    if !config.verbosity.is_silent() {
+        println!("Moving\n    {:?}\nto\n    {:?}", src, dst);
     }
-}
-
-pub fn file_move(_config: &crate::ocd::mrn::MassRenameConfig, src: &PathBuf, dst: &PathBuf) {
-    println!("Moving\n    {:?}\nto\n    {:?}", src, dst);
 }
