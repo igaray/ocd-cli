@@ -108,9 +108,6 @@ Options:
                          files or all.
                          [default: files]
                          [possible values: all, directories, files]
-      --parser <PARSER>  Specifies with parser to use.
-                         [default: lalrpop]
-                         [possible values: handwritten, lalrpop]
   -r, --recurse          Recurse directories.
   -h, --help             Print help
 ```
@@ -138,14 +135,90 @@ $ ocd mrn "cl,rus,p '{a} {n}' '{2} {1}',i '-FINAL' end"
 ```
 
 ### Pattern Matching
+The pattern match instruction `p <MATCH> <REPLACE>` works in the following manner:
+
+The _match pattern_ is a string that is matched against the filename.
+It should be identical to the filename, but can include markers or placeholders
+called 'florbs' which will capture certain fields of the filename.
+These captured fields can then be extracted and used to generate the new filename.
+The way this works is by expanding each florb type into a different regular
+expression, to build up a regex
+
+The _replace pattern_ is a string from which the new filename is created.
+It can include
 
 #### Match Pattern
 
+- Alphanumeric florb
+- Numeric florb
+- Date florb
+- Catch-all florb
+
 #### Replace Pattern
+
+- Florb index: `{N}`: will select the N-th matching florb from the original
+  filename.
+- SHA Generator: `{sha}`: the SHA generator will invoke `sha256sum` (which must
+  be installed and accessible) on the original filename and include the full
+  64-character hash value in the resulting string.
+- Sequential Number Generator: files in the buffer are sorted by filename, the
+  sequential number generator produces a different number for each file,
+  incrementing in sequence and starting by default at 1. A padding of leading
+  0's may be specified with `,P` where `P` is a positive integer. By default
+  numbers in the sequence increment by 1 but a step value may be specified  with
+  `+T`.
+  - `{sng}`
+  - `{sng,P}`
+  - `{sngS}`
+  - `{sngS,P}`
+  - `{sng+T}`
+  - `{sng+T,P}`
+  - `{sngS+T}`
+  - `{sngS+T,P}`
+- Random Number Generator:
+  - `{rng}`
+  - `{rng,P}`
+  - `{rngS}`
+  - `{rngS,P}`
+  - `{rngS-E}`
+  - `{rngS-E,P}`
 
 ### Interative Reorder
 
+The interactive reorder instruction will pause processing of the instruction
+sequence, the filename will be split along whitespace into fields and the fields
+numbered and shown the user will be prompted for a sequence of numbers.
+The resulting new filename will be constructed by concatenating the selected
+fields in the order given, allowing the user to reorder the fields.
+
 ### Examples
+
+#### Interactive Reorder
+```bash
+$ ls
+'field1 field2 field3.txt'
+$ ocd mrn -vvv --dry-run 'o'
+Verbosity: Debug
+Program(
+    [
+        Reorder,
+    ],
+)
+--------------------------------------------------------------------------------
+Applying
+    index:       2
+    src:         "test/text/field1 field2 field3.txt"
+    action:      Rename { path: "test/text/field1 field2 field3.txt" }
+    instruction: Reorder
+    field1 field2 field3
+    1      2      3
+>: 3 2 1
+--------------------------------------------------------------------------------
+Result:
+rename
+  - test/text/field1 field2 field3.txt
+  + test/text/field3 field2 field1.txt
+```
 
 ## TSS: Time Stamp Sorter
 The time stamp sorter will examine all files in a directory and check them
