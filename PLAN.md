@@ -1,259 +1,341 @@
-# PLAN: Resolve outstanding TODOs and codebase improvements
+# Pending work plan
 
-Phases 1–4 cover every `// TODO` comment and `todo!()` macro in the codebase.
-Phases 5–8 cover further improvements surfaced by a full audit: correctness
-bugs, robustness hardening, project hygiene, and refactors/tests. Items are
-grouped into phases by shared infrastructure; phases are independent of each
-other and can land as separate PRs.
+This plan reconciles the current source tree, `README.md`, the local backlog in
+`TODO.md`, and every open issue downloaded from
+[`igaray/ocd-cli`](https://github.com/igaray/ocd-cli/issues) on 2026-07-20:
 
-## Inventory
+```sh
+gh issue list --repo igaray/ocd-cli --state open --limit 200 \
+  --json number,title,body,labels,url
+```
 
-| # | Location | Kind | Issue |
-|---|----------|------|-------|
-| 1 | `src/ocd/mrn/pattern_match/mod.rs:145` | `// TODO` | Invalid match-pattern regex panics instead of returning an error |
-| 2 | `src/ocd/mrn/pattern_match/mod.rs:78` | `// TODO` | Out-of-range florb index in replace pattern is silently dropped |
-| 3 | `src/ocd/mod.rs:368` | `// TODO` | `git mv` output ignored — failures are silently swallowed |
-| 4 | `src/ocd/mrn/pattern_match/mod.rs:386` | `// TODO` | Test `rng_case5_parse` uses `#[should_panic]` instead of asserting the parse error |
-| 5 | `src/ocd/mrn/pattern_match/mod.rs:408` | `// TODO` | Test `rng_case6_parse` — same as #4 |
-| 6 | `src/ocd/tss/mod.rs:75` | `todo!()` | `ocd tss --source` panics: date-source selection unimplemented |
-| 7 | `src/main.rs:27` | `todo!()` | `ocd id3` / `lphc` / `lphs` panic with an unhelpful backtrace |
+The repository had 19 open issues at the time of the snapshot. `README.md` has
+no TODO section; the backlog is in `TODO.md`. README's incomplete MRN
+explanations and examples are tracked by issue #50 and Phase 5 below.
 
-## Phase 1 — Pattern-match error handling (items 1 and 2)
+## Sources of pending work
 
-These two share a root cause: validation that should happen once, when the
-program is parsed, instead happens (or silently doesn't) per-file during apply.
-`Program::check()` (`src/ocd/mrn/program.rs:16`) is already the designated
-validation hook but is a stub returning `Ok(())`. Fix at that altitude rather
-than patching the apply loop.
+### Source markers
 
-**Item 1 — regex compile panic.** The match pattern is produced by
-`process_match()` from user input, so a pattern that escapes to an invalid
-regex must surface as a CLI error, not a panic.
+| Location | Pending work |
+|---|---|
+| `src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
+| `src/ocd/mrn/pattern_match/mod.rs:78` | Reject invalid replacement florb indexes instead of silently dropping them |
+| `src/ocd/mrn/pattern_match/mod.rs:145` | Return invalid match regex errors instead of panicking |
+| `src/ocd/mrn/pattern_match/mod.rs:386,408` | Assert specific RNG parse errors instead of using `#[should_panic]` |
+| `src/ocd/mod.rs:368` | Check and report `git mv` failures |
+| `src/ocd/tss/mod.rs:75` | Implement `tss --source` instead of panicking |
+| `src/main.rs:27` | Stop unimplemented subcommands from panicking |
 
-- In `Program::check()`, compile the match pattern of every
-  `Instruction::PatternMatch` with `Regex::new` and return the error on
-  failure. `run()` in `src/ocd/mrn/mod.rs` already propagates `check()` errors.
-- `extract_florb_matches` keeps a `Regex::new` call for now; replace the
-  `panic!` arm with `unreachable!` referencing the check, or (better, optional)
-  change `Instruction::PatternMatch` to store the compiled `Regex` instead of
-  `match_pattern: String` so compilation happens exactly once. Note
-  `Instruction` derives `PartialEq` and `Regex` doesn't implement it, so the
-  stored-`Regex` variant requires a manual `PartialEq` impl comparing
-  `Regex::as_str()` — do this only if the test fallout stays small.
+### Open GitHub issues
 
-**Item 2 — florb index validation.** A replace pattern referencing `{3}` when
-the match pattern has two capture groups currently produces an empty insertion
-with no warning. The TODO itself suggests the right behavior: reject up front.
+| Issue | Title | Plan |
+|---|---|---|
+| [#19](https://github.com/igaray/ocd-cli/issues/19) | Improve insert error message | Phase 2 |
+| [#20](https://github.com/igaray/ocd-cli/issues/20) | Add failure tests to lexer | Phase 2 |
+| [#21](https://github.com/igaray/ocd-cli/issues/21) | Add failure tests to parser | Phase 2 |
+| [#25](https://github.com/igaray/ocd-cli/issues/25) | Add tests to tss | Phase 3 |
+| [#28](https://github.com/igaray/ocd-cli/issues/28) | Table output | Phase 6 |
+| [#29](https://github.com/igaray/ocd-cli/issues/29) | Progress bar while renaming | Phase 6 |
+| [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4 |
+| [#32](https://github.com/igaray/ocd-cli/issues/32) | Refactor case commands | Phase 7 decision |
+| [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2 |
+| [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7 decision |
+| [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2 |
+| [#38](https://github.com/igaray/ocd-cli/issues/38) | Refactor replace | Phase 7 decision |
+| [#43](https://github.com/igaray/ocd-cli/issues/43) | Setup CI coverage | Phase 5 |
+| [#47](https://github.com/igaray/ocd-cli/issues/47) | Collapse tss into mrn | Phase 7 decision |
+| [#48](https://github.com/igaray/ocd-cli/issues/48) | Add ratatui | Phase 6 |
+| [#49](https://github.com/igaray/ocd-cli/issues/49) | Make parsing tests parser agnostic | Phase 5 decision |
+| [#50](https://github.com/igaray/ocd-cli/issues/50) | Extensively document MRN and add examples | Phase 5 |
+| [#51](https://github.com/igaray/ocd-cli/issues/51) | ID3 Fixer | Phase 8 |
+| [#52](https://github.com/igaray/ocd-cli/issues/52) | Elephant | Phase 8 |
 
-- In the same `Program::check()` pass, count capture groups in the match
-  pattern (`Regex::captures_len() - 1` on the compiled regex from item 1) and
-  error if any `ReplacePatternComponent::Florb(n)` has `n == 0` or
-  `n > group_count`, naming the offending index in the message.
-- The `else` branch at `pattern_match/mod.rs:78` becomes unreachable for
-  parsed programs; keep a defensive `eprintln!` warning (per the TODO) rather
-  than silence, and delete the TODO comment.
+No open issue is omitted. Current reconciliation: 16 pending, #31 and #38
+conflict with their historical checkbox state, and #49 has a stale multi-parser
+premise. Closed issues are not work items. `TODO.md` incorrectly links coverage
+to closed issue #42; the open coverage issue is #43.
 
-**Tests:** add `Program::check()` cases — valid program passes; florb index 0,
-florb index > group count, and an uncompilable pattern each return `Err` with
-the expected message fragment.
+## Phase 1 — Prevent data loss and surface failures
 
-## Phase 2 — `git mv` failure detection (item 3)
+Do these before adding features.
 
-`fs_rename_file` (`src/ocd/mod.rs:360`) discards `Command::output()`, so with
-`--git` a failed rename (file not tracked, target exists, not a repo) is
-reported as success, and `Plan::execute()` continues blind.
+- **Destination collision preflight:** validate a `Plan` before presentation or
+  execution. Reject duplicate destinations and occupied destinations;
+  `fs::rename` may otherwise overwrite data. Source-to-destination chains and
+  cycles are also unsafe because `Plan::execute()` follows `BTreeMap` source
+  order. Initially reject any destination that is another source in the plan;
+  add temporary staging/order resolution only if chained renames are required.
+- **`git mv` errors:** in `fs_rename_file`, replace `.expect()` with `?`, check
+  `output.status.success()`, and return an `io::Error` containing status and
+  stderr. Do not continue executing a plan after a failed action.
+- **Undo quoting:** shell-escape every source, destination, and directory in
+  `undo.sh`; the current double-quote interpolation breaks on quotes and the
+  `rmdir` path is unquoted.
+- **External SHA command:** report spawn/non-zero failures and avoid slicing
+  `stdout[0..64]` without checking its length. Decide separately whether to
+  replace the Linux-specific `sha256sum` invocation for portability.
+- **CLI errors:** print errors to stderr and return a non-zero exit code instead
+  of printing to stdout and exiting successfully.
+- **Unimplemented commands:** replace the `todo!()` fallback for `id3`, `lphc`,
+  and `lphs` with a clean non-zero error. Hide or remove those Clap variants
+  until Phases 8.1 and 8.2 implement them.
+- **Path failures:** remove `to_str()`/`unwrap()` panics in plan presentation,
+  glob traversal, rename execution, and non-UTF-8 paths. Use lossy conversion
+  only for display; propagate operational errors.
 
-- Check `output.status.success()`; on failure return an
-  `io::Error::other(...)` containing the exit status and trimmed stderr. The
-  signature already returns `io::Result<()>`, so callers need no changes.
-- Replace the `.expect("Error invoking git.")` on spawn failure with `?` so a
-  missing git binary is also an error, not a panic.
-- Apply the same status check to the other unchecked `Command` invocation that
-  feeds output into results: `sha256sum` in `pattern_match/mod.rs:88`
-  (currently `.expect()` on spawn and silently skips on non-zero exit — also
-  not portable to macOS, where the binary is `shasum -a 256`; portability can
-  be a follow-up, but failure should at least warn).
+**Checks:** focused plan/rename tests, then `cargo test`, format, and Clippy.
 
-**Tests:** unit-test `fs_rename_file` with `use_git = true` in a temp dir that
-is not a git repo and assert `Err`; with `use_git = false` assert a plain
-rename works.
+## Phase 2 — MRN parser and filename correctness
 
-## Phase 3 — Replace `#[should_panic]` placeholder tests (items 4 and 5)
+This phase covers issues #19, #20, #21, #33, and #37 plus the parser-related
+source TODOs.
 
-`rng_case5_parse` (`{rng-10}`) and `rng_case6_parse` (`{rng-10,5}`) are
-malformed random-number-generator patterns. The tests only assert "something
-panics", which would keep passing for the wrong reason (e.g. an index bug).
-The TODO says what to do: assert the actual error.
+### Validate once during parsing
 
-- Add a `try_parse` helper next to the existing `parse` helper
-  (`pattern_match/mod.rs:220`) that returns the `Result` instead of unwrapping.
-- Rewrite both tests to call `try_parse`, assert `is_err()`, and match the
-  expected `lalrpop_util::ParseError` variant (likely `UnrecognizedToken`)
-  including the offending token, then drop `#[should_panic]` and the TODOs.
+Use `Program::check()` as the common validation boundary rather than checking
+per file.
 
-## Phase 4 — Remove runtime `todo!()` panics (items 6 and 7)
+- Compile each `Instruction::PatternMatch` regex and return a useful error.
+- Count capture groups and reject replacement florbs `{0}` and indexes greater
+  than the available group count.
+- Validate RNG ranges (`start < end`) before `Uniform::new`; settle whether the
+  documented end is inclusive and make implementation and README agree.
+- If a pattern does not match a filename, leave that filename unchanged.
+  Currently an empty capture list still builds the replacement, so
+  `p 'foo' 'bar'` can rename `alpha.txt` to `bar.txt`.
+- Preserve the underlying replacement-pattern parse error in
+  `mrn_parser.lalrpop` instead of replacing it with only
+  `InvalidReplacePattern`.
+- Replace the two RNG `#[should_panic]` tests with assertions against the exact
+  `ParseError` variant.
 
-**Item 6 — implement `tss --source`.** The pieces already exist: `destination()`
-(`src/ocd/tss/mod.rs:196`) tries `filename_date → exif_date → metadata_date`
-in fixed order, and `DateSource` (`src/ocd/date.rs`) names exactly those three
-sources. The flag is currently a mis-typed `bool` ("Restricts sources for
-inferring the image date").
+### Lexer/parser diagnostics and failure tests
 
-- Change the arg to `source: Vec<DateSourceArg>` where `DateSourceArg` is a
-  new `ValueEnum` (`filename`, `exif`, `filesystem`), defaulting to all three
-  in that order, e.g. `--source filename --source exif`.
-- Thread it into `destination()`: try only the selected sources, preserving
-  the fixed precedence order. Remove the `todo!()` guard in `run()`.
-- Map `DateSourceArg` → behavior near `DateSource` in `date.rs` so the two
-  enums can't drift apart silently (a `From` impl or a match that the compiler
-  exhaustiveness-checks).
+- **#19:** make malformed insert input such as `i text 0` report the expected
+  grammar/string token rather than only `InvalidToken`.
+- **#20:** add table-driven lexer failures for unknown tokens, malformed
+  integers/strings, and malformed replacement components.
+- **#21:** add parser failures for wrong argument order, missing arguments,
+  invalid florbs/generator ranges, trailing junk, and malformed comma lists.
+  Assert error variants and useful spans/messages.
 
-**Item 7 — unimplemented subcommands.** `ocd id3`, `ocd lphc`, and `ocd lphs`
-hit `todo!()` (`src/main.rs:27`), which panics with a backtrace. Implementing
-ID3 fixing and the Elephant client/server is out of scope for this plan.
+### Filename transformations
 
-- Replace the `todo!()` with a message to stderr
-  ("the '<name>' subcommand is not implemented yet") and
-  `std::process::exit(1)`.
-- Mark the three variants `#[clap(hide = true)]` so `ocd --help` stops
-  advertising commands that don't work, or delete the variants outright if
-  hiding them; keeping them visible-but-broken is the worst option. Deleting
-  is cleaner but loses the declared intent — prefer hiding.
+- **#33, multiple periods:** preserve the complete stem when applying an
+  instruction. `rename_file()` currently calls `set_file_name(filename)` and
+  then `set_extension(extension)`; if `filename` still contains periods,
+  `set_extension` can replace part of the transformed stem. Add the issue's
+  regression case before fixing it.
+- Treat insert/delete positions as character indexes, not UTF-8 byte offsets.
+  Validate filename-dependent bounds too: reject or safely handle `from` past
+  the end, `from > to`, and indexes that are valid for some planned filenames
+  but not others.
+- Make interactive reorder reject zero, invalid indexes, malformed input, and
+  empty selections without panicking; retry instead.
+- Correct alignment when a field is one character and its displayed index is
+  two digits.
+- **#37:** decide and document the intended extension syntax, then implement
+  it. The issue requests `em` and an unquoted identifier; current grammar uses
+  `ea 'txt'` and `er`. Do not add aliases until the desired compatibility
+  policy is explicit.
+- Fix `Join snaje case` to `Join snake case` in Clap help and README.
 
-## Phase 5 — Correctness bugs
+**Local `TODO.md` items covered:** florb/index range checks, robust interactive
+reorder, immediate invalid-index retry, and reorder padding.
 
-All verified by reading the code; each is a user-visible misbehavior.
+## Phase 3 — TSS completion and tests
 
-| # | Location | Bug |
-|---|----------|-----|
-| 5.1 | `src/main.rs:16-28` | Errors print to stdout and the process exits 0 |
-| 5.2 | `src/ocd/date.rs:12` | `{D}` florb regex typo `[0-9];{4}` |
-| 5.3 | `src/ocd/date.rs:140` | "created today" guard never fires |
-| 5.4 | `src/ocd/tss/mod.rs:203`, `src/ocd/mrn/pattern_match/mod.rs:137` | Unpadded date folder names |
-| 5.5 | `src/ocd/mrn/mod.rs:134` | Verbosity banner prints even with `--silent` |
-| 5.6 | `src/ocd/mrn/mod.rs:529-571` | Insert/delete panic on multi-byte filenames |
-| 5.7 | `src/ocd/mrn/mod.rs:594-606` | Interactive reorder crashes on index 0 / bad input |
-| 5.8 | `src/ocd/mod.rs:326` | `is_hidden` tautology |
-| 5.9 | `src/ocd/tss/mod.rs:166` | `is_image` misses uppercase extensions |
-| 5.10 | `src/ocd/mrn/pattern_match/mod.rs:102` | `{rng}` panics on empty range; end-exclusive vs docs |
-| 5.11 | `src/ocd/mrn/mod.rs:89`, `README.md` | "Join snaje case" typo |
+This phase covers issue #25 and the unfinished TSS options in `TODO.md`.
 
-- **5.1 Exit code / stderr.** When a subcommand returns `Err`, `main()` prints
-  via `println!` and falls through, exiting 0 — failures are invisible to
-  shell scripts. Use `eprintln!` and `std::process::exit(1)`.
-- **5.2 `{D}` florb regex typo.** `DATE_FLORB_REGEX_STR` contains `[0-9];{4}`
-  (one digit, then four literal semicolons) instead of `[0-9]{4}`, so the
-  case-A alternative of the `{D}` florb can never match a real date.
-  Additionally `DATE_FLORB_REGEX` is compiled from
-  `DEFAULT_DATEFINDER_REGEX_STR`, not from `DATE_FLORB_REGEX_STR` that
-  `process_match()` interpolates — reconcile to one canonical florb regex and
-  add tests exercising `{D}`.
-- **5.3 `metadata_date` guard.** `creation_date != today` compares
-  `DateTime<Local>` at nanosecond precision, so it is always true and the
-  documented "skip files created today" behavior never happens. Compare
-  `date_naive()` instead.
-- **5.4 Unpadded dates.** `format!("{year}-{month}-{day}")` produces `2026-6-1`
-  in both tss destination folders and `{D}` florb output. Use
-  `{year:04}-{month:02}-{day:02}`.
-- **5.5 Verbosity banner.** `if config.verbosity() >= Verbosity::Silent` is
-  true for every level (Silent is the lowest variant). Print only at `Debug`.
-- **5.6 UTF-8 indices.** `apply_insert`/`apply_delete` pass user-supplied
-  indices to `insert_str`/`replace_range` as byte offsets — panics on
-  multi-byte filenames (`café.txt`). Treat indices as character positions and
-  map via `char_indices()` (the commented-out old `apply_delete` was
-  char-based; restore that semantic, not the code).
-- **5.7 Interactive reorder.** The bound check `> &fields.len()` admits 0, and
-  `fields[0 - 1]` underflows; any unparseable input panics. Reject 0 and
-  re-prompt in a loop instead of `panic!`.
-- **5.8 `is_hidden`.** `(s != "." || s != "./")` is always true; simplify to
-  `s.starts_with('.')`, handling `.`/`./` explicitly if that was the intent.
-- **5.9 `is_image`.** `ext.ends_with("jpg")` is case-sensitive (misses `.JPG`)
-  and substring-loose. Compare with `eq_ignore_ascii_case` against exact
-  extensions.
-- **5.10 `{rng}` range.** `Uniform::new(start, end)` panics when
-  `start >= end` (validate in `Program::check()` — dovetails with Phase 1)
-  and is end-exclusive, so `{rng10-20}` never produces 20 — make it inclusive
-  or document the bound.
-- **5.11 Typo.** `Join snaje case` → `Join snake case` in the clap help text
-  and README.
+- Replace the boolean `--source` with repeatable/enum values for `filename`,
+  `exif`, and `filesystem`; default to the current precedence order and remove
+  the runtime `todo!()`.
+- Add an option for the image extensions considered by TSS, while retaining the
+  current set as defaults.
+- Make image extension matching exact and ASCII-case-insensitive.
+- Fix/simplify `is_hidden`; `(s != "." || s != "./")` is a tautology, and entry
+  paths should have explicit, tested hidden-file behavior.
+- Compare creation dates by calendar date rather than nanosecond-precise
+  `DateTime`, so files created today are actually skipped as documented.
+- Format destination dates as `YYYY-MM-DD` with zero-padded month/day.
+- Make `regex_date` use named captures instead of fragile numeric offsets.
+- Fix the `{D}` typo (`[0-9];{4}`), use one canonical date regex, and test its
+  integration with MRN.
+- Add #25 tests for source precedence/filtering, image filtering, recursion,
+  date padding, filename dates, EXIF fallback where practical, metadata's
+  today guard, hidden files, and no-date files.
 
-## Phase 6 — Robustness hardening
+Do not collapse TSS into MRN here; that is the separate #47 architecture
+choice in Phase 7.
 
-- **Destination collision pre-flight** (`src/ocd/mod.rs:251`): nothing stops
-  two sources renaming to one destination, or a destination that already
-  exists — `fs::rename` silently overwrites (data loss). Add a validation
-  pass to `Plan` before presenting: error on duplicate destinations and on
-  existing target files.
-- **Shell-escape `undo.sh`** (`src/ocd/mod.rs:266-298`): embedded quotes break
-  the `mv` lines and the `rmdir` line is entirely unquoted. Quote and escape
-  both; manual escaping is fine, no new crate needed.
-- **Non-UTF-8 path panics**: `path_length` (`mod.rs:304`), `rename_file`
-  (`mod.rs:354`), `fs_rename_file` (`mod.rs:362`) unwrap `to_str()`. Use
-  `to_string_lossy()` for display and propagate errors for git-mv.
-- **`entries()` unwraps** (`src/ocd/mrn/mod.rs:~280-309`): glob, metadata, and
-  walkdir results are unwrapped — panics on unreadable entries or bad
-  patterns. Propagate with `?` (the function already returns `Result`).
-- **Sha slice panic** (`src/ocd/mrn/pattern_match/mod.rs:93`):
-  `output.stdout[0..64]` panics on short output; use `.get(0..64)`
-  (complements the Phase 2 exit-status check).
-- **`regex_date` fragility** (`src/ocd/date.rs:34-48`): positional
-  `capture.get(2/3/4/6/7/8).unwrap()` even though the regex defines named
-  groups (`y1`, `m1`, …). Switch to `capture.name(..)` so regex edits cannot
-  silently misparse.
+## Phase 4 — Output and verbosity
 
-## Phase 7 — Project hygiene
+This phase covers issue #31 and the current output defects.
 
-- **Cargo.toml**: pin the 13 wildcard (`"*"`) dependencies to the versions
-  already resolved in Cargo.lock (wildcards also block crates.io publishing);
-  remove unused deps `tracing`, `chrono-tz`, and `strum` (only `strum_macros`
-  is used — verify the build after removal); delete the commented-out deps
-  (`unicode-segmentation`, `indicatif`, `console`, `ratatui`).
-- **CI** (`.github/workflows/rust.yml`): `actions/checkout@v2` → `@v4`;
-  replace the unmaintained `actions-rs/*` actions with
-  `dtolnay/rust-toolchain@stable` (with rustfmt/clippy components); add
-  `Swatinem/rust-cache@v2`.
-- **README.md**: remove the stale `--parser` option docs (~line 111); fix
-  `Interative` → `Interactive`; fill the empty sections (Pattern Matching /
-  Match Pattern / Replace Pattern / Examples) from the implementation —
-  florbs `{A}/{N}/{X}/{D}`, replace components `{1}…`, `{sngN+S,P}`,
-  `{rngA-B,P}`, `{sha}`.
-- **build.rs**: panic with a clear message when LALRPOP fails (currently
-  `eprintln!` then continues, deferring to a confusing `include!` error
-  later); fall back to `"unknown"` instead of `unwrap()` for the git hash so
-  builds work without git.
-- **Makefile**: `mkdir -p ${HOME}/.local/bin` in `install`; add `test`/`lint`
-  targets mirroring CI.
-- **.gitignore**: add `undo.sh` (the tool's own artifact).
+- Audit every output site in MRN, pattern matching, TSS, shared plan code, and
+  `main`; define which messages appear at Silent/Low/Medium/High/Debug.
+- Fix the MRN verbosity banner, whose `>= Verbosity::Silent` condition prints
+  even under `--silent`; it should be Debug-only or removed.
+- Route pattern-match diagnostics and external-command errors through the same
+  policy rather than unconditional `println!`/`eprintln!` calls.
+- Keep error output visible and on stderr even when ordinary output is silent.
+- Add small output-policy tests so #31 can be closed rather than repeatedly
+  re-audited.
 
-## Phase 8 — Refactors & tests
+Do not introduce a logging abstraction solely for this phase. The tracing
+choice remains under #36 in Phase 7.
 
-- **Deduplicate CLI args**: `MassRenameArgs` (`src/ocd/mrn/mod.rs:35`) and
-  `TimeStampSortArgs` (`src/ocd/tss/mod.rs:23`) repeat 8 identical fields
-  (verbosity, silent, dir, dry_run, undo, yes, git, recurse). Extract a
-  `CommonArgs` struct used via `#[command(flatten)]`; the `Speaker` impl
-  moves with it.
-- **Delete dead code**: the commented-out `create_plan` versions 1–4
-  (`src/ocd/tss/mod.rs:107-143`) and the old `apply_delete` implementation
-  comment (`src/ocd/mrn/mod.rs:540-556`).
-- **Test coverage**: `src/ocd/tss/` and `src/ocd/mod.rs` have zero tests. Add
-  unit tests for `is_image`, `destination()` padding, `metadata_date`
-  (today-guard), and `Plan` collision validation; add a `tests/` integration
-  suite driving `ocd mrn --dry-run --yes` in a tempdir (dev-deps:
-  `assert_cmd`, `predicates`, `tempfile`).
+## Phase 5 — Documentation, test organization, and CI coverage
+
+This phase covers issues #43, #49, and #50.
+
+### README / #50
+
+- Fill in the MRN match-florb documentation with `{A}`, `{N}`, `{X}`, and
+  `{D}` behavior and examples.
+- Document replacement references, sequential/random generators, SHA behavior,
+  range bounds, padding, and failure behavior from tests rather than guesses.
+- Add dry-run examples for common case, replacement, extension, glob,
+  recursion, pattern, and undo workflows.
+- Correct existing false examples/options: the rewrite example uses unsupported
+  lowercase `{a}`/`{n}` and reversed insert operands; GLOB is positional rather
+  than `-g`; and the verbosity section incorrectly calls level 0 silent even
+  though zero `-v` flags means Low.
+- Correct `Interative Reorder` and other stale help text.
+- Regenerate command help excerpts from the current binary after CLI changes.
+- Do **not** remove a `--parser handwritten|lalrpop` section: current README has
+  no such section.
+
+### Parser test organization / #49
+
+Only the LALRPOP parser is currently wired up. Before implementing #49, choose
+one of these outcomes:
+
+1. close/reword it because there is no second parser implementation; or
+2. expose parser behavior through a small shared test helper so tests specify
+   language behavior without importing generated parser internals.
+
+Do not build speculative parser interfaces for a removed handwritten parser.
+
+### Coverage / #43
+
+- Add coverage only after the missing TSS and failure tests above.
+- Run coverage in CI and publish a report/artifact; set a threshold only after
+  measuring a stable baseline.
+- Modernize the old `actions/checkout@v2` and `actions-rs/*` workflow while
+  touching CI, keeping check/test/fmt/Clippy equivalent.
+
+## Phase 6 — Optional UI features
+
+These are valid open requests but are not prerequisites for correctness.
+Implement independently and only with an accepted UX scope.
+
+- **#28 Table output:** first try improving the existing formatted plan output;
+  add a dependency only if variable-width/terminal behavior requires it.
+- **#29 Progress bar:** add only for execution, where work can be slow; avoid a
+  bar for dry-run planning unless measurements justify it.
+- **#48 Ratatui mode:** interactive file filters/glob, MRN program editing,
+  per-instruction preview, and plan preview. Keep the rename engine UI-agnostic
+  before introducing the TUI.
+- Local reorder ideas: optional `current / total`, index ranges, and prettier
+  field-index rendering (the `TODO.md` suggestion mentions Ariadne). These can
+  land without Ratatui if they remain small.
+
+## Phase 7 — Decisions and structural work
+
+These issues need an explicit scope decision before implementation; #38 also
+conflicts directly with its completed GitHub checkboxes.
+
+### #32 — Refactor case commands
+
+Choose whether to keep the stable short commands or replace them with one
+parameterized case operation. Define compatibility and migration syntax first;
+then update tokens, grammar, `Instruction`, help, README, and parser tests.
+
+### #38 — Refactor replace
+
+The issue body is fully checked but the issue remains open, while current code
+still supports both `r <match> <text>` and two-letter replacement shortcuts.
+Verify whether the checked work is considered complete. Either close the issue
+or rewrite it with the exact remaining syntax change; do not infer another
+refactor from the title alone.
+
+### #36 — Use tracing
+
+`tracing` is already a dependency but unused. Decide between:
+
+- use it for structured diagnostics and for a future TUI subscriber; or
+- remove it and close #36 until a concrete structured-logging consumer exists.
+
+Do not keep an unused dependency indefinitely.
+
+### #47 — Collapse TSS into MRN
+
+Treat this as a product/architecture migration, not a refactor hidden among bug
+fixes. Define the MRN instruction syntax, image/source filters, move+rename plan
+semantics, directory creation, interaction with glob/recursion, and migration
+of `ocd tss`. The migration must also settle unified WalkDir/max-depth and glob
+filtering, move/rename/no-op actions, intermediate versus final paths, grammar
+coverage for the new instruction, created-directory tracking, and one shared
+filesystem execution path. Preserve TSS behavior and tests before removing the
+subcommand.
+
+### Maintenance items without open issues
+
+- Decide whether replacing the custom git-version build logic with `shadow-rs`
+  is worth a dependency. The minimal alternative is to make `build.rs` handle
+  missing git/non-repository builds with `unknown` and fail clearly on LALRPOP
+  errors.
+- Pin wildcard dependencies to the versions in `Cargo.lock`; preserve the lock
+  file and remove only dependencies proven unused after the #36 decision.
+- Add `mkdir -p ~/.local/bin` to `make install`, optional test/lint Make targets,
+  and `undo.sh` to `.gitignore`.
+- Restore the current Clippy baseline by removing the redundant `&program` in
+  `src/ocd/mrn/mod.rs:141`; `cargo clippy -- -D warnings` currently fails there.
+- Deduplicate MRN/TSS Clap fields only after #47 is decided; otherwise this
+  refactor creates avoidable churn.
+- Delete obsolete commented-out implementations when touching their functions.
+- Moving thread RNG into configuration is optional; do it only if deterministic
+  tests or injectable randomness are required.
+
+## Phase 8 — Separate product features
+
+These open issues are pending but intentionally outside the core rename/TSS
+stabilization path.
+
+### 8.1 #51 — ID3 Fixer
+
+The issue has no acceptance criteria. Define supported tag formats, read/write
+behavior, backup/dry-run semantics, filename-to-tag mapping, and platform/file
+encoding constraints before implementation. Until then, hide the command.
+
+### 8.2 #52 — Elephant
+
+The issue has no acceptance criteria. `TODO.md` suggests a singleton daemon,
+configuration, SQLite inventory, filesystem detection, and macOS/Linux
+notifications. Split those into independently testable issues and define the
+client/server protocol before implementing `lphc`/`lphs`. Until then, hide both
+commands.
 
 ## Suggested order
 
-Phases are independent; within the codebase the natural sequence is
-3 (smallest, pure test changes) → 2 → 1 → 4 (item 6 is the only real feature
-work), then 5 (bugs) → 6 (robustness) → 8 (refactors last, to avoid churn
-under the bug fixes). Phase 7 (hygiene) touches no source logic and can land
-at any point. Item 5.10 should land with or after Phase 1, since both touch
-`Program::check()`. Each phase should leave `cargo test`,
-`cargo fmt --all -- --check`, and `cargo clippy -- -D warnings` green, since
-CI enforces all three.
+1. Phase 1: data-loss prevention and reliable errors.
+2. Phase 2: MRN correctness and parser failure coverage.
+3. Phase 3: finish and test TSS.
+4. Phase 4: make output behavior consistent.
+5. Phase 5: document verified behavior and add coverage.
+6. Triage Phase 7 decisions and close/rewrite stale issues.
+7. Phase 6 UI and Phase 8 products only when explicitly prioritized.
 
-## Non-goals
+Each implementation phase must leave these root-crate checks green:
 
-- Implementing `id3` / `lphc` / `lphs` functionality.
-- Implementing the `--parser handwritten` option the README mentions — its
-  docs are deleted instead (Phase 7).
+```sh
+cargo test
+cargo fmt --all -- --check
+cargo clippy -- -D warnings
+```
+
+`bmcleaner/` is an independent crate, not a workspace member; changes there
+require running the same commands from `bmcleaner/`. It is otherwise outside
+this OCD issue plan.
