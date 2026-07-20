@@ -138,7 +138,7 @@ pub(crate) fn run(config: &MassRenameArgs) -> Result<(), Box<dyn Error + '_>> {
     // Parse instructions
     let program = parse_with_lalrpop(config)?;
     if config.verbosity() >= Verbosity::Debug {
-        println!("{:#?}", &program);
+        println!("{:#?}", program);
     }
 
     // Initialize plan

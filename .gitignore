@@ -1,4 +1,5 @@
-/target
+**/target
 /test
 **/*.rs.bk
 *.code-workspace
+.pi-subagents/

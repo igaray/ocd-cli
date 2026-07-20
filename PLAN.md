@@ -1,7 +1,7 @@
 # Pending work plan
 
 This plan reconciles the current source tree, `README.md`, the local backlog in
-`TODO.md`, and every open issue downloaded from
+`TODO.md`, a focused Rust/CLI safety review, and every open issue downloaded from
 [`igaray/ocd-cli`](https://github.com/igaray/ocd-cli/issues) on 2026-07-20:
 
 ```sh
@@ -61,17 +61,37 @@ to closed issue #42; the open coverage issue is #43.
 Do these before adding features.
 
 - **Destination collision preflight:** validate a `Plan` before presentation or
-  execution. Reject duplicate destinations and occupied destinations;
-  `fs::rename` may otherwise overwrite data. Source-to-destination chains and
-  cycles are also unsafe because `Plan::execute()` follows `BTreeMap` source
-  order. Initially reject any destination that is another source in the plan;
-  add temporary staging/order resolution only if chained renames are required.
-- **`git mv` errors:** in `fs_rename_file`, replace `.expect()` with `?`, check
-  `output.status.success()`, and return an `io::Error` containing status and
-  stderr. Do not continue executing a plan after a failed action.
-- **Undo quoting:** shell-escape every source, destination, and directory in
-  `undo.sh`; the current double-quote interpolation breaks on quotes and the
-  `rmdir` path is unquoted.
+  execution. Resolve every action to its complete final destination first;
+  `Move(dir)` means `dir.join(source.file_name())`. Reject duplicate final
+  destinations and occupied destinations; `fs::rename` may otherwise overwrite
+  data, including when two TSS inputs share a basename and date.
+  Source-to-destination chains and cycles are also unsafe because
+  `Plan::execute()` follows `BTreeMap` source order. Initially reject any
+  destination that is another source in the plan; add temporary staging/order
+  resolution only if chained renames are required. Also reject plans that act
+  on both an ancestor directory and one of its descendants: renaming the parent
+  first invalidates the remaining source paths. Test occupied destinations,
+  duplicate TSS destinations, `A -> B -> C`, `A <-> B`, and nested directories.
+- **MRN destination confinement:** require every generated MRN filename to be
+  exactly one normal path component with the same parent as its source. Reject
+  absolute paths, separators, `.`/`..`, and extension or replacement text that
+  escapes the selected directory. Validate this after all transformations and
+  before presentation; TSS remains allowed to move files intentionally.
+- **Git-aware shared execution:** in `fs_rename_file`, replace `.expect()` with
+  `?`, check `output.status.success()`, and return an `io::Error` containing
+  status and stderr. Do not continue executing a plan after a failed action.
+  Propagate `tss --git` into the plan and route both `Rename` and `Move` through
+  the same final-destination executor; the option is currently accepted but
+  ignored. Verify TSS behavior in a temporary Git repository.
+- **Execution-aware undo journal:** generate undo data from successful side
+  effects, not the speculative plan. Declining confirmation and `--dry-run`
+  must not create or truncate `undo.sh`; refuse to overwrite an existing script
+  without explicit opt-in. On partial failure, record only completed operations
+  and emit their inverses in reverse execution order. Track and remove only
+  directories actually created by this run, deepest first, never pre-existing
+  directories. Shell-escape every path, write through a temporary file, and
+  atomically install the finished script. This provides recovery from returned
+  errors, not crash-safe journaling.
 - **External SHA command:** report spawn/non-zero failures and avoid slicing
   `stdout[0..64]` without checking its length. Decide separately whether to
   replace the Linux-specific `sha256sum` invocation for portability.
@@ -97,6 +117,12 @@ Use `Program::check()` as the common validation boundary rather than checking
 per file.
 
 - Compile each `Instruction::PatternMatch` regex and return a useful error.
+- Parse match expressions into escaped literal segments and typed florbs rather
+  than manually escaping a subset of regex syntax. Apply `regex::escape` to all
+  literal text, make each florb contribute one stable replacement capture, and
+  normalize dates only for `{D}` captures. Date-looking `{X}`, `{A}`, or `{N}`
+  captures must round-trip unchanged. Compile once per instruction instead of
+  once per filename; test all regex metacharacters and multiple `{D}` florbs.
 - Count capture groups and reject replacement florbs `{0}` and indexes greater
   than the available group count.
 - Validate RNG ranges (`start < end`) before `Uniform::new`; settle whether the
@@ -162,9 +188,19 @@ This phase covers issue #25 and the unfinished TSS options in `TODO.md`.
 - Make `regex_date` use named captures instead of fragile numeric offsets.
 - Fix the `{D}` typo (`[0-9];{4}`), use one canonical date regex, and test its
   integration with MRN.
+- Return a validated date type such as `NaiveDate` from shared date parsing
+  rather than unchecked `(year, month, day)` tuples. Regexes should identify
+  candidates, while calendar validation rejects impossible dates and accepts
+  valid leap days. Centralize zero-padded formatting for TSS and `{D}`.
+- Make `filename_date()` inspect only `path.file_name()`, not the full path; a
+  date in a parent directory must not suppress EXIF or metadata fallback.
+- Treat malformed EXIF as a failed source rather than a panic. Empty ASCII
+  vectors, invalid UTF-8, invalid dates, and NUL-terminated values need focused
+  tests and must fall through to the next configured source.
 - Add #25 tests for source precedence/filtering, image filtering, recursion,
   date padding, filename dates, EXIF fallback where practical, metadata's
-  today guard, hidden files, and no-date files.
+  today guard, hidden files, no-date files, dated parent directories, calendar
+  validation, and malformed EXIF payloads.
 
 Do not collapse TSS into MRN here; that is the separate #47 architecture
 choice in Phase 7.
@@ -225,6 +261,16 @@ Do not build speculative parser interfaces for a removed handwritten parser.
   measuring a stable baseline.
 - Modernize the old `actions/checkout@v2` and `actions-rs/*` workflow while
   touching CI, keeping check/test/fmt/Clippy equivalent.
+
+### Repository validation boundary
+
+`bmcleaner/` is a separate Cargo package but is tracked in this repository and
+is not covered by root Cargo commands. Decide whether it remains a maintained
+deliverable. If so, add an explicit CI job or matrix entry for its tests,
+formatting, and Clippy, fix its current formatting drift, ignore its nested
+`target/`, and add focused tests before treating a green zero-test run as
+behavioral coverage. Workspace membership and shared release cadence remain
+separate decisions.
 
 ## Phase 6 — Optional UI features
 
@@ -291,8 +337,6 @@ subcommand.
   file and remove only dependencies proven unused after the #36 decision.
 - Add `mkdir -p ~/.local/bin` to `make install`, optional test/lint Make targets,
   and `undo.sh` to `.gitignore`.
-- Restore the current Clippy baseline by removing the redundant `&program` in
-  `src/ocd/mrn/mod.rs:141`; `cargo clippy -- -D warnings` currently fails there.
 - Deduplicate MRN/TSS Clap fields only after #47 is decided; otherwise this
   refactor creates avoidable churn.
 - Delete obsolete commented-out implementations when touching their functions.
@@ -336,6 +380,6 @@ cargo fmt --all -- --check
 cargo clippy -- -D warnings
 ```
 
-`bmcleaner/` is an independent crate, not a workspace member; changes there
-require running the same commands from `bmcleaner/`. It is otherwise outside
-this OCD issue plan.
+`bmcleaner/` is an independent package, not a workspace member. Until CI covers
+it, repository-wide validation also requires running the same commands with
+`--manifest-path bmcleaner/Cargo.toml`.
