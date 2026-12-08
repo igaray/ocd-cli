@@ -5,9 +5,9 @@ extern crate regex;
 extern crate walkdir;
 
 use crate::clap::Parser;
-use crate::ocd::pkb::PkbCommand;
 use crate::ocd::Cli;
 use crate::ocd::OcdCommand;
+use crate::ocd::pkb::PkbCommand;
 use std::error::Error;
 use std::io;
 use std::process::ExitCode;
@@ -21,6 +21,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
         OcdCommand::TimeStampSort(args) => crate::ocd::tss::run(&args),
         OcdCommand::Pkb(args) => match args.command {
             PkbCommand::BookmarkCleaner(args) => crate::ocd::pkb::bmcleaner::run(&args),
+            PkbCommand::Dlurl(args) => crate::ocd::pkb::dlurl::run(&args),
         },
         _ => Err("This subcommand has not been implemented yet".into()),
     }
@@ -47,7 +48,9 @@ mod tests {
         let OcdCommand::Pkb(args) = cli.command else {
             panic!("expected pkb command");
         };
-        let PkbCommand::BookmarkCleaner(args) = args.command;
+        let PkbCommand::BookmarkCleaner(args) = args.command else {
+            panic!("expected bmcleaner command");
+        };
         assert_eq!(args.input, PathBuf::from("input.md"));
         assert_eq!(args.output, PathBuf::from("output.md"));
         assert_eq!(args.log, PathBuf::from("bmcleaner.log"));

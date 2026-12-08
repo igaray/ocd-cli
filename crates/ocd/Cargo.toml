@@ -1,0 +1,62 @@
+[package]
+name = "ocd-cli"
+version = "0.0.1"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/ocd-cli"
+readme = "../../README.md"
+keywords = ["cli", "file", "rename"]
+categories = ["command-line-utilities", "filesystem"]
+description = """
+A CLI file management swiss army knife.
+"""
+
+[[bin]]
+name = "ocd"
+path = "src/main.rs"
+
+[build-dependencies]
+lalrpop.workspace = true
+clap.workspace = true
+
+[dependencies]
+chrono.workspace = true
+clap.workspace = true
+dateparser.workspace = true
+dialoguer.workspace = true
+dlurl.workspace = true
+glob.workspace = true
+lalrpop-util.workspace = true
+logos.workspace = true
+regex.workspace = true
+tracing.workspace = true
+walkdir.workspace = true
+rand.workspace = true
+futures.workspace = true
+indicatif.workspace = true
+reqwest.workspace = true
+scraper.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+# image processing
+kamadak-exif.workspace = true
+
+# string wrangling
+heck.workspace = true
+chrono-tz.workspace = true
+strum.workspace = true
+strum_macros.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

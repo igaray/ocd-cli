@@ -1,0 +1,3 @@
+# Complexity limits. The lints are enabled in Cargo.toml. `make complexity` ranks functions.
+cognitive-complexity-threshold = 10
+excessive-nesting-threshold = 4

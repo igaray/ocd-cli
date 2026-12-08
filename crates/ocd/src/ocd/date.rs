@@ -91,6 +91,10 @@ pub(crate) fn filename_date(file_name: &Path) -> Option<(DateSource, u32, u32, u
 /// - if for some reason the exif tag is not in the right format and
 ///   `chrono::NaiveDateTime::parse_from_str` cannot parse it, parse the result
 ///   with `dateparser::parse` as a date with format `"%Y-%m-%d`.
+#[expect(
+    clippy::excessive_nesting,
+    reason = "predates the workspace lint rules; fix in the codebase-wide cleanup"
+)]
 pub(crate) fn exif_date(path: &PathBuf) -> Option<(DateSource, u32, u32, u32)> {
     std::fs::File::open(path).ok().and_then(|file| {
         let mut bufreader = std::io::BufReader::new(&file);

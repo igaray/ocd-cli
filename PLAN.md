@@ -19,12 +19,12 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 
 | Location | Pending work |
 |---|---|
-| `src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
-| `src/ocd/mrn/pattern_match/mod.rs:78` | Reject invalid replacement florb indexes instead of silently dropping them |
-| `src/ocd/mrn/pattern_match/mod.rs:145` | Return invalid match regex errors instead of panicking |
-| `src/ocd/mrn/pattern_match/mod.rs:386,408` | Assert specific RNG parse errors instead of using `#[should_panic]` |
-| `src/ocd/mod.rs:368` | Check and report `git mv` failures |
-| `src/ocd/tss/mod.rs:75` | Implement `tss --source` instead of panicking |
+| `crates/ocd/src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
+| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:78` | Reject invalid replacement florb indexes instead of silently dropping them |
+| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:145` | Return invalid match regex errors instead of panicking |
+| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:386,408` | Assert specific RNG parse errors instead of using `#[should_panic]` |
+| `crates/ocd/src/ocd/mod.rs:368` | Check and report `git mv` failures |
+| `crates/ocd/src/ocd/tss/mod.rs:75` | Implement `tss --source` instead of panicking |
 
 ### Open GitHub issues
 

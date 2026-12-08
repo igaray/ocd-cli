@@ -3,15 +3,15 @@
 //! This command implements a small interpreter with a number of shortcuts to
 //! common filename manipulation actions.
 
-use crate::ocd::mrn::program::Instruction;
-use crate::ocd::mrn::program::Position;
-use crate::ocd::mrn::program::Program;
-use crate::ocd::mrn::program::ReplaceArg;
 use crate::ocd::Action;
 use crate::ocd::Mode;
 use crate::ocd::Plan;
 use crate::ocd::Speaker;
 use crate::ocd::Verbosity;
+use crate::ocd::mrn::program::Instruction;
+use crate::ocd::mrn::program::Position;
+use crate::ocd::mrn::program::Program;
+use crate::ocd::mrn::program::ReplaceArg;
 use clap::Args;
 use heck::ToKebabCase;
 use heck::ToSnakeCase;
@@ -198,6 +198,11 @@ fn create_plan(config: &MassRenameArgs) -> Result<Plan, Box<dyn Error>> {
 /// T       | some | d    | 8
 /// T       | some | a    | 9
 /// F       | some | a    | 9
+#[expect(
+    clippy::cognitive_complexity,
+    clippy::excessive_nesting,
+    reason = "predates the workspace lint rules; fix in the codebase-wide cleanup"
+)]
 fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     let mut entries_vec: Vec<PathBuf> = Vec::new();
     match (config.recurse, &config.glob, &config.mode) {
@@ -211,7 +216,7 @@ fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>, Box<dyn Error>> {
                             }
                         }
                         Err(err) => {
-                            return Err(format!("Error while listing files: {:?}", err).into())
+                            return Err(format!("Error while listing files: {:?}", err).into());
                         }
                     }
                 }
@@ -228,7 +233,7 @@ fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>, Box<dyn Error>> {
                             }
                         }
                         Err(err) => {
-                            return Err(format!("Error while listing files: {:?}", err).into())
+                            return Err(format!("Error while listing files: {:?}", err).into());
                         }
                     }
                 }
@@ -280,7 +285,7 @@ fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>, Box<dyn Error>> {
                 entries_vec.push(entry.unwrap().path().to_path_buf());
             }
         }
-        (_, Some(ref glob_input), Mode::Files) => {
+        (_, Some(glob_input), Mode::Files) => {
             let mut path = config.dir.clone();
             path.push(glob_input);
             let glob_path = path.as_path().to_str().unwrap();
@@ -291,7 +296,7 @@ fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>, Box<dyn Error>> {
                 }
             }
         }
-        (_, Some(ref glob_input), Mode::Directories) => {
+        (_, Some(glob_input), Mode::Directories) => {
             let mut path = config.dir.clone();
             path.push(glob_input);
             let glob_path = path.as_path().to_str().unwrap();
@@ -302,7 +307,7 @@ fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>, Box<dyn Error>> {
                 }
             }
         }
-        (_, Some(ref glob_input), Mode::All) => {
+        (_, Some(glob_input), Mode::All) => {
             let mut path = config.dir.clone();
             path.push(glob_input);
             let glob_path = path.as_path().to_str().unwrap();
@@ -345,7 +350,7 @@ fn apply_instruction(
     instruction: &Instruction,
     action: &mut Action,
 ) {
-    if let Action::Rename { ref mut path } = action {
+    if let Action::Rename { path } = action {
         let filename = path.file_stem().unwrap();
         let filename = filename.to_str().unwrap();
         match instruction {

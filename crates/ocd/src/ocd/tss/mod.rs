@@ -2,14 +2,14 @@
 //!
 //! This command sorts image files into folders named after a date extracted from the image.
 
-use crate::ocd::date::exif_date;
-use crate::ocd::date::filename_date;
-use crate::ocd::date::metadata_date;
-use crate::ocd::date::DateSource;
 use crate::ocd::Action;
 use crate::ocd::Plan;
 use crate::ocd::Speaker;
 use crate::ocd::Verbosity;
+use crate::ocd::date::DateSource;
+use crate::ocd::date::exif_date;
+use crate::ocd::date::filename_date;
+use crate::ocd::date::metadata_date;
 use clap::Args;
 use std::error::Error;
 use std::path::Path;
@@ -176,6 +176,10 @@ fn is_image(entry: &Path) -> bool {
 /// relocated to their destinations, if the entry is a regular file, is not
 /// hidden, is an image, and a date can be extracted from the file either from
 /// its filename, exif data, or if its creation date is not today.
+#[expect(
+    clippy::collapsible_if,
+    reason = "predates the workspace lint rules; fix in the codebase-wide cleanup"
+)]
 fn maybe_insert(config: &TimeStampSortArgs, plan: &mut Plan, entry: DirEntry) {
     let entry_path = entry.into_path();
     if entry_path.is_file() && !crate::ocd::is_hidden(&entry_path) && is_image(&entry_path) {

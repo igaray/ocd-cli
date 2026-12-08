@@ -1,6 +1,6 @@
 use clap::Args;
-use futures::stream;
 use futures::StreamExt;
+use futures::stream;
 use indicatif::ProgressBar;
 use regex::Regex;
 use reqwest::Client;
@@ -456,12 +456,14 @@ mod tests {
         std::fs::write(&output, "existing output\n").unwrap();
         std::fs::create_dir(&log).unwrap();
 
-        assert!(run(&BookmarkCleanerArgs {
-            input,
-            output: output.clone(),
-            log,
-        })
-        .is_err());
+        assert!(
+            run(&BookmarkCleanerArgs {
+                input,
+                output: output.clone(),
+                log,
+            })
+            .is_err()
+        );
         assert_eq!(
             std::fs::read_to_string(&output).unwrap(),
             "existing output\n"
@@ -506,12 +508,14 @@ mod tests {
         std::fs::write(&output, "existing bookmarks\n").unwrap();
         symlink(&output, &input).unwrap();
 
-        assert!(run(&BookmarkCleanerArgs {
-            input,
-            output: output.clone(),
-            log,
-        })
-        .is_err());
+        assert!(
+            run(&BookmarkCleanerArgs {
+                input,
+                output: output.clone(),
+                log,
+            })
+            .is_err()
+        );
         assert_eq!(
             std::fs::read_to_string(output).unwrap(),
             "existing bookmarks\n"
