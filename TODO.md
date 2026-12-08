@@ -28,6 +28,10 @@ TODO:
   - [ ] FEAT allow index ranges in interactive reordering
   - [ ] FEAT immediate invalid index error detection and retry in interactive reordering
   - [ ] BUG correct padding in interactive reorder when index > 10 and field is only one character
+  - [ ] BUG `ocd mrn --dry-run --git "p '_{X}' '{1}'"` produces:
+    - no capture on "index.md"
+    - rename of "index.md" to "./"
+  - [ ] BUG better error message when strings are double quoted instead of single-quoted. in general, review when 'invalid token' is printed and see if more context can be provided
   - [ ] FEAT fold tss into mrn as an instruction
     - https://github.com/igaray/ocd-cli/issues/47
     - https://github.com/igaray/ocd-cli/issues/25
