@@ -36,6 +36,7 @@ Usage: ocd <COMMAND>
 Commands:
   mrn   Mass Re-Name
   tss   Time Stamp Sort
+  pkb   Personal knowledge base utilities
   id3   Fix ID3 tags
   lphc  Run the Elephant client
   lphs  Start the Elephant server
@@ -232,3 +233,29 @@ The regular expression combines two common patterns:
 
 If the filename does contain a date it will create a directory named after the
 date and move the file into it.
+
+## PKB: Personal Knowledge Base Utilities
+
+### Bookmark cleaner
+
+```text
+Usage: ocd pkb bmcleaner <INPUT> [OUTPUT] [LOG]
+```
+
+The bookmark cleaner reads a Markdown file and adds page titles to untitled
+bookmark-list links. A bare list entry is recognized only when its URL starts
+with `https://`; an empty-title Markdown link such as `[](http://example.com)`
+uses its contained URL as written. `OUTPUT` defaults to `output.md`, and `LOG`
+defaults to `bmcleaner.log`. Existing titled links and non-link text are
+preserved. Exact Hacker News, X, and Reddit hosts use fixed short titles; other
+pages are fetched with bounded concurrency and a 10-second request timeout.
+
+Input, output, and log paths must identify three distinct files. Output and log
+content is written to temporary files in the destination directories and is
+published only after processing succeeds. Existing regular output and log files
+are overwritten, preserving the historical behavior and their permissions. The
+log is published first and the primary output last, so a log publication failure
+does not replace the output. Directories and symbolic links are rejected as
+destinations. Retrieval failures are non-fatal: their links receive a
+`TITLE UNKNOWN` title and details are written to the log. Filesystem, setup, and
+publication failures are fatal and return a nonzero exit status.

@@ -1,6 +1,7 @@
 //! Main OCD module.
 mod date;
 pub(crate) mod mrn;
+pub(crate) mod pkb;
 pub(crate) mod tss;
 
 use crate::ocd::date::DateSource;
@@ -43,6 +44,10 @@ pub enum OcdCommand {
     #[clap(about = "Time Stamp Sort")]
     #[clap(name = "tss")]
     TimeStampSort(crate::ocd::tss::TimeStampSortArgs),
+
+    #[clap(about = "Personal knowledge base utilities")]
+    #[clap(name = "pkb")]
+    Pkb(crate::ocd::pkb::PkbArgs),
 
     #[clap(about = "Fix ID3 tags")]
     #[clap(name = "id3")]

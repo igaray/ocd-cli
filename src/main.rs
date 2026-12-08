@@ -5,26 +5,63 @@ extern crate regex;
 extern crate walkdir;
 
 use crate::clap::Parser;
+use crate::ocd::pkb::PkbCommand;
 use crate::ocd::Cli;
 use crate::ocd::OcdCommand;
+use std::error::Error;
+use std::io;
+use std::process::ExitCode;
 
 mod ocd;
 
-fn main() {
-    let cli = Cli::parse();
+fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
     match cli.command {
-        OcdCommand::MassRename(args) => {
-            if let Err(error) = crate::ocd::mrn::run(&args) {
-                println!("Error: {:?}", error);
-            }
+        OcdCommand::MassRename(args) => crate::ocd::mrn::run(&args)
+            .map_err(|error| Box::<dyn Error>::from(io::Error::other(error.to_string()))),
+        OcdCommand::TimeStampSort(args) => crate::ocd::tss::run(&args),
+        OcdCommand::Pkb(args) => match args.command {
+            PkbCommand::BookmarkCleaner(args) => crate::ocd::pkb::bmcleaner::run(&args),
+        },
+        _ => Err("This subcommand has not been implemented yet".into()),
+    }
+}
+
+fn main() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Error: {error}");
+            ExitCode::FAILURE
         }
-        OcdCommand::TimeStampSort(args) => {
-            if let Err(error) = crate::ocd::tss::run(&args) {
-                println!("Error: {:?}", error);
-            }
-        }
-        _ => {
-            todo!("This subcommand has not been implemented yet!");
-        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn parses_pkb_bmcleaner_shape() {
+        let cli = Cli::try_parse_from(["ocd", "pkb", "bmcleaner", "input.md"]).unwrap();
+        let OcdCommand::Pkb(args) = cli.command else {
+            panic!("expected pkb command");
+        };
+        let PkbCommand::BookmarkCleaner(args) = args.command;
+        assert_eq!(args.input, PathBuf::from("input.md"));
+        assert_eq!(args.output, PathBuf::from("output.md"));
+        assert_eq!(args.log, PathBuf::from("bmcleaner.log"));
+    }
+
+    #[test]
+    fn bmcleaner_requires_input() {
+        assert!(Cli::try_parse_from(["ocd", "pkb", "bmcleaner"]).is_err());
+    }
+
+    #[test]
+    fn fatal_errors_are_returned() {
+        let cli = Cli::try_parse_from(["ocd", "pkb", "bmcleaner", "definitely-missing-input.md"])
+            .unwrap();
+        assert!(run(cli).is_err());
     }
 }

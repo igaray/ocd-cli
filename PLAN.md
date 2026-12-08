@@ -25,7 +25,6 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | `src/ocd/mrn/pattern_match/mod.rs:386,408` | Assert specific RNG parse errors instead of using `#[should_panic]` |
 | `src/ocd/mod.rs:368` | Check and report `git mv` failures |
 | `src/ocd/tss/mod.rs:75` | Implement `tss --source` instead of panicking |
-| `src/main.rs:27` | Stop unimplemented subcommands from panicking |
 
 ### Open GitHub issues
 
@@ -95,11 +94,6 @@ Do these before adding features.
 - **External SHA command:** report spawn/non-zero failures and avoid slicing
   `stdout[0..64]` without checking its length. Decide separately whether to
   replace the Linux-specific `sha256sum` invocation for portability.
-- **CLI errors:** print errors to stderr and return a non-zero exit code instead
-  of printing to stdout and exiting successfully.
-- **Unimplemented commands:** replace the `todo!()` fallback for `id3`, `lphc`,
-  and `lphs` with a clean non-zero error. Hide or remove those Clap variants
-  until Phases 8.1 and 8.2 implement them.
 - **Path failures:** remove `to_str()`/`unwrap()` panics in plan presentation,
   glob traversal, rename execution, and non-UTF-8 paths. Use lossy conversion
   only for display; propagate operational errors.
@@ -264,13 +258,9 @@ Do not build speculative parser interfaces for a removed handwritten parser.
 
 ### Repository validation boundary
 
-`bmcleaner/` is a separate Cargo package but is tracked in this repository and
-is not covered by root Cargo commands. Decide whether it remains a maintained
-deliverable. If so, add an explicit CI job or matrix entry for its tests,
-formatting, and Clippy, fix its current formatting drift, ignore its nested
-`target/`, and add focused tests before treating a green zero-test run as
-behavioral coverage. Workspace membership and shared release cadence remain
-separate decisions.
+The former standalone `bmcleaner/` package has been folded into the root binary
+as `ocd pkb bmcleaner`. Root Cargo commands now compile and validate it. The
+tracked standalone package, generated output, and logs were removed.
 
 ## Phase 6 — Optional UI features
 
@@ -380,6 +370,5 @@ cargo fmt --all -- --check
 cargo clippy -- -D warnings
 ```
 
-`bmcleaner/` is an independent package, not a workspace member. Until CI covers
-it, repository-wide validation also requires running the same commands with
-`--manifest-path bmcleaner/Cargo.toml`.
+The bookmark cleaner is part of the root crate and requires no separate
+validation command.
