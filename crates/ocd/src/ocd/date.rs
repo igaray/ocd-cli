@@ -91,43 +91,25 @@ pub(crate) fn filename_date(file_name: &Path) -> Option<(DateSource, u32, u32, u
 /// - if for some reason the exif tag is not in the right format and
 ///   `chrono::NaiveDateTime::parse_from_str` cannot parse it, parse the result
 ///   with `dateparser::parse` as a date with format `"%Y-%m-%d`.
-#[expect(
-    clippy::excessive_nesting,
-    reason = "predates the workspace lint rules; fix in the codebase-wide cleanup"
-)]
 pub(crate) fn exif_date(path: &PathBuf) -> Option<(DateSource, u32, u32, u32)> {
-    std::fs::File::open(path).ok().and_then(|file| {
-        let mut bufreader = std::io::BufReader::new(&file);
-        exif::Reader::new()
-            .read_from_container(&mut bufreader)
-            .ok()
-            .and_then(|exif| {
-                exif.get_field(Tag::DateTimeOriginal, In::PRIMARY)
-                    .and_then(|datetimeoriginal| {
-                        if let Value::Ascii(text) = &datetimeoriginal.value {
-                            let text = String::from_utf8(text[0].clone()).unwrap();
-                            let parsed_result =
-                                NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S");
-                            match parsed_result {
-                                Ok(parsed) => {
-                                    let year = parsed.year() as u32;
-                                    let month = parsed.month();
-                                    let day = parsed.day();
-                                    Some((DateSource::Exif, year, month, day))
-                                }
-                                Err(_) => dateparser::parse(&text).ok().map(|parsed| {
-                                    let year = parsed.year() as u32;
-                                    let month = parsed.month();
-                                    let day = parsed.day();
-                                    (DateSource::Exif, year, month, day)
-                                }),
-                            }
-                        } else {
-                            None
-                        }
-                    })
-            })
-    })
+    let file = std::fs::File::open(path).ok()?;
+    let mut bufreader = std::io::BufReader::new(&file);
+    let exif = exif::Reader::new()
+        .read_from_container(&mut bufreader)
+        .ok()?;
+    let datetimeoriginal = exif.get_field(Tag::DateTimeOriginal, In::PRIMARY)?;
+    let Value::Ascii(text) = &datetimeoriginal.value else {
+        return None;
+    };
+    let text = String::from_utf8(text[0].clone()).unwrap();
+    let (year, month, day) = match NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S") {
+        Ok(parsed) => (parsed.year() as u32, parsed.month(), parsed.day()),
+        Err(_) => {
+            let parsed = dateparser::parse(&text).ok()?;
+            (parsed.year() as u32, parsed.month(), parsed.day())
+        }
+    };
+    Some((DateSource::Exif, year, month, day))
 }
 
 /// Attempts to extract the date from the filesystem metadata.

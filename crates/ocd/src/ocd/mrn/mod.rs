@@ -198,125 +198,58 @@ fn create_plan(config: &MassRenameArgs) -> Result<Plan, Box<dyn Error>> {
 /// T       | some | d    | 8
 /// T       | some | a    | 9
 /// F       | some | a    | 9
-#[expect(
-    clippy::cognitive_complexity,
-    clippy::excessive_nesting,
-    reason = "predates the workspace lint rules; fix in the codebase-wide cleanup"
-)]
 fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-    let mut entries_vec: Vec<PathBuf> = Vec::new();
-    match (config.recurse, &config.glob, &config.mode) {
-        (false, None, Mode::Files) => match fs::read_dir(&config.dir) {
-            Ok(iterator) => {
-                for entry in iterator {
-                    match entry {
-                        Ok(file) => {
-                            if file.file_type().unwrap().is_file() {
-                                entries_vec.push(file.path());
-                            }
-                        }
-                        Err(err) => {
-                            return Err(format!("Error while listing files: {:?}", err).into());
-                        }
-                    }
-                }
-            }
-            Err(err) => return Err(format!("Error while listing files: {:?}", err).into()),
-        },
-        (false, None, Mode::Directories) => match fs::read_dir(&config.dir) {
-            Ok(iterator) => {
-                for entry in iterator {
-                    match entry {
-                        Ok(file) => {
-                            if file.file_type().unwrap().is_dir() {
-                                entries_vec.push(file.path());
-                            }
-                        }
-                        Err(err) => {
-                            return Err(format!("Error while listing files: {:?}", err).into());
-                        }
-                    }
-                }
-            }
-            Err(err) => return Err(format!("Error while listing files: {:?}", err).into()),
-        },
-        (false, None, Mode::All) => match fs::read_dir(&config.dir) {
-            Ok(iterator) => {
-                for entry in iterator {
-                    match entry {
-                        Ok(file) => {
-                            entries_vec.push(file.path());
-                        }
-                        Err(_err) => return Err(String::from("Error while listing files").into()),
-                    }
-                }
-            }
-            Err(_err) => return Err(String::from("Error while listing files").into()),
-        },
-        (true, None, Mode::Files) => {
-            let iter = WalkDir::new(&config.dir).into_iter();
-            for entry in iter {
-                match entry {
-                    Ok(entry) => {
-                        if entry.file_type().is_file() {
-                            entries_vec.push(entry.path().to_path_buf());
-                        }
-                    }
-                    Err(_err) => return Err(String::from("Error listing files").into()),
-                }
-            }
-        }
-        (true, None, Mode::Directories) => {
-            let iter = WalkDir::new(&config.dir).into_iter();
-            for entry in iter {
-                match entry {
-                    Ok(entry) => {
-                        if entry.file_type().is_dir() {
-                            entries_vec.push(entry.path().to_path_buf());
-                        }
-                    }
-                    Err(_err) => return Err(String::from("Error listing files").into()),
-                }
-            }
-        }
-        (true, None, Mode::All) => {
-            let iter = WalkDir::new(&config.dir).into_iter();
-            for entry in iter {
-                entries_vec.push(entry.unwrap().path().to_path_buf());
-            }
-        }
-        (_, Some(glob_input), Mode::Files) => {
-            let mut path = config.dir.clone();
-            path.push(glob_input);
-            let glob_path = path.as_path().to_str().unwrap();
-            for entry in glob::glob(glob_path).unwrap().filter_map(Result::ok) {
-                let metadata = fs::metadata(&entry).unwrap();
-                if metadata.is_file() {
-                    entries_vec.push(entry);
-                }
-            }
-        }
-        (_, Some(glob_input), Mode::Directories) => {
-            let mut path = config.dir.clone();
-            path.push(glob_input);
-            let glob_path = path.as_path().to_str().unwrap();
-            for entry in glob::glob(glob_path).unwrap().filter_map(Result::ok) {
-                let metadata = fs::metadata(&entry).unwrap();
-                if metadata.is_dir() {
-                    entries_vec.push(entry);
-                }
-            }
-        }
-        (_, Some(glob_input), Mode::All) => {
-            let mut path = config.dir.clone();
-            path.push(glob_input);
-            let glob_path = path.as_path().to_str().unwrap();
-            for entry in glob::glob(glob_path).unwrap().filter_map(Result::ok) {
-                entries_vec.push(entry);
-            }
+    match (&config.glob, config.recurse) {
+        (Some(glob_input), _) => Ok(glob_entries(&config.dir, glob_input, config.mode)),
+        (None, false) => dir_entries(&config.dir, config.mode),
+        (None, true) => walk_entries(&config.dir, config.mode),
+    }
+}
+
+/// Whether `mode` keeps an entry. The file type is looked up only when needed.
+fn mode_accepts(mode: Mode, file_type: impl FnOnce() -> fs::FileType) -> bool {
+    match mode {
+        Mode::All => true,
+        Mode::Files => file_type().is_file(),
+        Mode::Directories => file_type().is_dir(),
+    }
+}
+
+/// Cases 1 to 3: the direct children of `dir`.
+fn dir_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let list_error = |err: std::io::Error| format!("Error while listing files: {:?}", err);
+    let mut entries_vec = Vec::new();
+    for entry in fs::read_dir(dir).map_err(list_error)? {
+        let entry = entry.map_err(list_error)?;
+        if mode_accepts(mode, || entry.file_type().unwrap()) {
+            entries_vec.push(entry.path());
         }
     }
     Ok(entries_vec)
+}
+
+/// Cases 4 to 6: `dir` itself and everything below it.
+fn walk_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let mut entries_vec = Vec::new();
+    for entry in WalkDir::new(dir) {
+        let entry = entry.map_err(|_err| "Error listing files")?;
+        if mode_accepts(mode, || entry.file_type()) {
+            entries_vec.push(entry.into_path());
+        }
+    }
+    Ok(entries_vec)
+}
+
+/// Cases 7 to 9: the paths matching `dir` joined with the glob pattern.
+/// Unreadable matches are skipped.
+fn glob_entries(dir: &Path, glob_input: &str, mode: Mode) -> Vec<PathBuf> {
+    let path = dir.join(glob_input);
+    let glob_path = path.to_str().unwrap();
+    glob::glob(glob_path)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| mode_accepts(mode, || fs::metadata(entry).unwrap().file_type()))
+        .collect()
 }
 
 fn apply_program(
@@ -688,4 +621,94 @@ mod test {
         apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Period) => "aa.bb.cc.dd");
     test!(replace_under_space_test:
         apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Space) => "aa bb cc dd");
+
+    fn config(dir: &Path, mode: Mode, recurse: bool, glob: Option<&str>) -> MassRenameArgs {
+        MassRenameArgs {
+            verbosity: 0,
+            silent: true,
+            dir: dir.to_path_buf(),
+            dry_run: true,
+            undo: false,
+            yes: true,
+            git: false,
+            mode,
+            recurse,
+            input: String::new(),
+            glob: glob.map(String::from),
+        }
+    }
+
+    /// `a.txt`, `b.md`, `sub/c.txt` and the empty directory `sub/deep`.
+    fn tree() -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join("sub/deep")).unwrap();
+        for file in ["a.txt", "b.md", "sub/c.txt"] {
+            fs::write(root.path().join(file), "").unwrap();
+        }
+        root
+    }
+
+    /// Sorted entry paths relative to `dir`; `dir` itself is the empty string.
+    fn listed(dir: &Path, mode: Mode, recurse: bool, glob: Option<&str>) -> Vec<String> {
+        let mut names: Vec<String> = entries(&config(dir, mode, recurse, glob))
+            .unwrap()
+            .iter()
+            .map(|path| {
+                path.strip_prefix(dir)
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .to_string()
+            })
+            .collect();
+        names.sort();
+        names
+    }
+
+    // The next three tests cover every row of the table documented on `entries`.
+    #[test]
+    fn entries_of_a_directory() {
+        let root = tree();
+        let dir = root.path();
+        assert_eq!(listed(dir, Mode::Files, false, None), ["a.txt", "b.md"]);
+        assert_eq!(listed(dir, Mode::Directories, false, None), ["sub"]);
+        let all = listed(dir, Mode::All, false, None);
+        assert_eq!(all, ["a.txt", "b.md", "sub"]);
+    }
+
+    #[test]
+    fn entries_of_a_directory_tree() {
+        let root = tree();
+        let dir = root.path();
+        let files = listed(dir, Mode::Files, true, None);
+        assert_eq!(files, ["a.txt", "b.md", "sub/c.txt"]);
+        let directories = listed(dir, Mode::Directories, true, None);
+        assert_eq!(directories, ["", "sub", "sub/deep"]);
+        let all = listed(dir, Mode::All, true, None);
+        assert_eq!(all, ["", "a.txt", "b.md", "sub", "sub/c.txt", "sub/deep"]);
+    }
+
+    #[test]
+    fn entries_matching_a_glob_ignore_recurse() {
+        let root = tree();
+        let dir = root.path();
+        for recurse in [false, true] {
+            assert_eq!(listed(dir, Mode::Files, recurse, Some("*.txt")), ["a.txt"]);
+            assert_eq!(listed(dir, Mode::Directories, recurse, Some("*")), ["sub"]);
+            let all = listed(dir, Mode::All, recurse, Some("*"));
+            assert_eq!(all, ["a.txt", "b.md", "sub"]);
+        }
+    }
+
+    #[test]
+    fn entries_report_an_unreadable_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let missing = root.path().join("missing");
+        for recurse in [false, true] {
+            for mode in [Mode::Files, Mode::Directories, Mode::All] {
+                let error = entries(&config(&missing, mode, recurse, None)).unwrap_err();
+                assert!(error.to_string().contains("listing files"), "{error}");
+            }
+        }
+    }
 }

@@ -50,8 +50,6 @@ kamadak-exif.workspace = true
 
 # string wrangling
 heck.workspace = true
-chrono-tz.workspace = true
-strum.workspace = true
 strum_macros.workspace = true
 
 [dev-dependencies]

@@ -176,20 +176,18 @@ fn is_image(entry: &Path) -> bool {
 /// relocated to their destinations, if the entry is a regular file, is not
 /// hidden, is an image, and a date can be extracted from the file either from
 /// its filename, exif data, or if its creation date is not today.
-#[expect(
-    clippy::collapsible_if,
-    reason = "predates the workspace lint rules; fix in the codebase-wide cleanup"
-)]
 fn maybe_insert(config: &TimeStampSortArgs, plan: &mut Plan, entry: DirEntry) {
     let entry_path = entry.into_path();
-    if entry_path.is_file() && !crate::ocd::is_hidden(&entry_path) && is_image(&entry_path) {
-        if let Some((source, path)) = destination(config, &entry_path) {
-            let action = Action::Move {
-                date_source: Some(source),
-                path,
-            };
-            plan.insert(entry_path, action);
-        }
+    if entry_path.is_file()
+        && !crate::ocd::is_hidden(&entry_path)
+        && is_image(&entry_path)
+        && let Some((source, path)) = destination(config, &entry_path)
+    {
+        let action = Action::Move {
+            date_source: Some(source),
+            path,
+        };
+        plan.insert(entry_path, action);
     }
 }
 

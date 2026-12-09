@@ -22,7 +22,7 @@ Code health rules apply to every crate:
 - `rustfmt.toml` and `rust-toolchain.toml` (pinned toolchain, edition 2024) are at the root.
 - Dependency versions live in `[workspace.dependencies]`; crates use `name.workspace = true`.
 - A new crate goes in `crates/` and inherits all of the above.
-- Functions in `crates/ocd` that predate these rules carry `#[expect(..., reason = "predates the workspace lint rules...")]`. Do not add new ones; remove them as the code is cleaned up.
+- No hand-written code is exempt from the lints. Only the two generated LALRPOP parser modules carry an `#[allow]`.
 
 ## Architecture
 
