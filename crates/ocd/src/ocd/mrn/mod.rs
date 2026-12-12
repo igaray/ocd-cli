@@ -90,7 +90,7 @@ fn apply_program(config: &MassRenameArgs, program: Program, plan: &mut Plan) -> 
                 println!("    action:      {}", action);
                 println!("    instruction: {}", instruction);
             }
-            apply_instruction(config, index, src.as_path(), instruction, action);
+            apply_instruction(config, index, src.as_path(), instruction, action)?;
         }
     }
     plan.clean();
@@ -103,10 +103,10 @@ fn apply_instruction(
     src: &Path,
     instruction: &Instruction,
     action: &mut Action,
-) {
+) -> Result<()> {
     if let Action::Rename { path } = action {
-        let filename = path.file_stem().unwrap();
-        let filename = filename.to_str().unwrap();
+        let filename = file_stem(path)?;
+        let filename = filename.as_str();
         match instruction {
             Instruction::Sanitize => {
                 let filename = apply_sanitize(filename);
@@ -168,7 +168,8 @@ fn apply_instruction(
                 match_pattern: pattern,
                 replace_pattern: replace,
             } => {
-                let filename = pattern_match::apply(config, index, src, filename, pattern, replace);
+                let filename =
+                    pattern_match::apply(config, index, src, filename, pattern, replace)?;
                 rename_file(path, filename);
             }
             Instruction::ExtensionAdd(extension) => {
@@ -178,9 +179,21 @@ fn apply_instruction(
                 path.set_extension("");
             }
             Instruction::Reorder => {
-                let filename = apply_interactive_reorder(filename);
+                let filename = apply_interactive_reorder(filename)?;
                 rename_file(path, filename);
             }
         };
     }
+    Ok(())
+}
+
+/// The file name of `path` without its extension, as text.
+fn file_stem(path: &Path) -> Result<String> {
+    let stem = path
+        .file_stem()
+        .ok_or_else(|| anyhow!("{} has no file name", path.display()))?;
+    let stem = stem
+        .to_str()
+        .ok_or_else(|| anyhow!("the name of {} is not valid UTF-8", path.display()))?;
+    Ok(stem.to_string())
 }

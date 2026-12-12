@@ -3,11 +3,14 @@
 //! A date can come from the file name, from EXIF data or from the filesystem
 //! metadata. [`DateSource`] records which one was used.
 
+use anyhow::Result;
+use anyhow::anyhow;
 use chrono::Datelike;
 use chrono::NaiveDateTime;
 use exif::In;
 use exif::Tag;
 use exif::Value;
+use regex::Captures;
 use regex::Regex;
 use std::path::Path;
 use std::path::PathBuf;
@@ -15,9 +18,6 @@ use std::sync::LazyLock;
 
 // The default date regex string.
 pub(crate) const DATE_FLORB_REGEX_STR: &str = r"(?<date>[0-9];{4}.?[0-9]{2}.?[0-9]{2}|(?:(?:\d{1,2})\s(?i)(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s(?:\d{1,4})))";
-pub(crate) static DATE_FLORB_REGEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(DEFAULT_DATEFINDER_REGEX_STR).unwrap());
-
 /// The default datefinder reges string is the same as the default date regex but includes non-alphanumeric catch-all patterns before and after.
 /// Case A: a date in the format YYYY?MM?DD or YYYYMMDD
 /// `(?<a>(?<y1>1\d\d\d|20\d\d).?(?<m1>0[1-9]|1[012]).?(?<d1>0[1-9]|[12]\d|30|31))`
@@ -25,8 +25,15 @@ pub(crate) static DATE_FLORB_REGEX: LazyLock<Regex> =
 /// where MONTH may be the full month name or the three letter short version.
 /// `(?i)(?<b>(?<d2>\d{1,2})\s(?<m2>jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s(?<y2>\d{1,4}))`
 const DEFAULT_DATEFINDER_REGEX_STR: &str = r"\D*(?<a>(?<y1>1\d\d\d|20\d\d).?(?<m1>0[1-9]|1[012]).?(?<d1>0[1-9]|[12]\d|30|31))|(?i)(?<b>(?<d2>\d{1,2})\s(?<m2>jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s(?<y2>\d{1,4}))\D*";
-pub(crate) static DEFAULT_DATEFINDER_REGEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(DEFAULT_DATEFINDER_REGEX_STR).unwrap());
+static DEFAULT_DATEFINDER_REGEX: LazyLock<Result<Regex, regex::Error>> =
+    LazyLock::new(|| Regex::new(DEFAULT_DATEFINDER_REGEX_STR));
+
+/// The compiled default datefinder regex.
+pub(crate) fn datefinder_regex() -> Result<&'static Regex> {
+    DEFAULT_DATEFINDER_REGEX
+        .as_ref()
+        .map_err(|error| anyhow!("invalid built-in date pattern: {error}"))
+}
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum DateSource {
@@ -35,31 +42,28 @@ pub(crate) enum DateSource {
     Filesystem,
 }
 
-pub(crate) fn regex_date(haystack: &str) -> Option<(u32, u32, u32)> {
-    DEFAULT_DATEFINDER_REGEX.captures(haystack).map(|capture| {
-        if capture.name("a").is_some() {
-            let year = capture.get(2).unwrap().as_str().parse::<u32>().unwrap();
-            let month = capture.get(3).unwrap().as_str().parse::<u32>().unwrap();
-            let day = capture.get(4).unwrap().as_str().parse::<u32>().unwrap();
-            (year, month, day)
-        } else if capture.name("b").is_some() {
-            let year = capture.get(8).unwrap().as_str().parse::<u32>().unwrap();
-            let month = capture.get(7).unwrap().as_str();
-            let month = english_month_to_number(month);
-            let day = capture.get(6).unwrap().as_str().parse::<u32>().unwrap();
-            (year, month, day)
-        } else {
-            // This branch is unreachable because if there are no captures,
-            // `map` will pass the `None` value directly. If the value was `Some`
-            // and the map closure was applied, there was a capture and either
-            // `a` or `b` will match.
-            unreachable!()
-        }
-    })
+/// Finds the first date in `haystack`, as year, month and day.
+pub(crate) fn regex_date(haystack: &str) -> Result<Option<(u32, u32, u32)>> {
+    Ok(datefinder_regex()?
+        .captures(haystack)
+        .and_then(|capture| captured_date(&capture)))
 }
 
-fn english_month_to_number(month: &str) -> u32 {
-    match month.to_lowercase().as_str() {
+/// Reads the date out of a datefinder match: case A is numeric, case B names
+/// the month. `None` when a group is missing or its number does not fit.
+fn captured_date(capture: &Captures) -> Option<(u32, u32, u32)> {
+    let text = |name: &str| capture.name(name).map(|group| group.as_str());
+    let number = |name: &str| text(name)?.parse::<u32>().ok();
+    if capture.name("a").is_some() {
+        Some((number("y1")?, number("m1")?, number("d1")?))
+    } else {
+        let month = english_month_to_number(text("m2")?)?;
+        Some((number("y2")?, month, number("d2")?))
+    }
+}
+
+fn english_month_to_number(month: &str) -> Option<u32> {
+    let number = match month.to_lowercase().as_str() {
         "jan" | "january" => 1,
         "feb" | "february" => 2,
         "mar" | "march" => 3,
@@ -72,18 +76,19 @@ fn english_month_to_number(month: &str) -> u32 {
         "oct" | "october" => 10,
         "nov" | "november" => 11,
         "dec" | "december" => 12,
-        unexpected => {
-            panic!("Unknown month value! {}", unexpected);
-        }
-    }
+        _ => return None,
+    };
+    Some(number)
 }
 
 /// Given a filename, extracts a date by matching against a regex.
-pub(crate) fn filename_date(file_name: &Path) -> Option<(DateSource, u32, u32, u32)> {
-    file_name
-        .to_str()
-        .and_then(crate::ocd::date::regex_date)
-        .map(|(year, month, day)| (DateSource::Filename, year, month, day))
+/// A file name that is not valid UTF-8 has no date.
+pub(crate) fn filename_date(file_name: &Path) -> Result<Option<(DateSource, u32, u32, u32)>> {
+    let Some(file_name) = file_name.to_str() else {
+        return Ok(None);
+    };
+    let date = regex_date(file_name)?;
+    Ok(date.map(|(year, month, day)| (DateSource::Filename, year, month, day)))
 }
 
 /// Attempts to extract the creation data from the EXIF data in an image file.
@@ -106,7 +111,7 @@ pub(crate) fn exif_date(path: &PathBuf) -> Option<(DateSource, u32, u32, u32)> {
     let Value::Ascii(text) = &datetimeoriginal.value else {
         return None;
     };
-    let text = String::from_utf8(text[0].clone()).unwrap();
+    let text = String::from_utf8(text.first()?.clone()).ok()?;
     let (year, month, day) = match NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S") {
         Ok(parsed) => (parsed.year() as u32, parsed.month(), parsed.day()),
         Err(_) => {
@@ -149,7 +154,7 @@ mod test {
     fn filename_date1() {
         let file_name = Path::new("An image file from 2024-12-31.jpg");
         let expected = Some((DateSource::Filename, 2024, 12, 31));
-        let result = filename_date(file_name);
+        let result = filename_date(file_name).unwrap();
         assert_eq!(expected, result);
     }
 
@@ -157,7 +162,7 @@ mod test {
     fn filename_date2() {
         let file_name = Path::new("An image file from 20241231.jpg");
         let expected = Some((DateSource::Filename, 2024, 12, 31));
-        let result = filename_date(file_name);
+        let result = filename_date(file_name).unwrap();
         assert_eq!(expected, result);
     }
 
@@ -165,7 +170,29 @@ mod test {
     fn filename_date3() {
         let file_name = Path::new("An image file from 2024-12-01 to 2024-12-31.jpg");
         let expected = Some((DateSource::Filename, 2024, 12, 1));
-        let result = filename_date(file_name);
+        let result = filename_date(file_name).unwrap();
         assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn built_in_date_pattern_compiles() {
+        assert!(datefinder_regex().is_ok());
+    }
+
+    #[test]
+    fn regex_date_reads_a_named_month() {
+        assert_eq!(regex_date("3 March 2021").unwrap(), Some((2021, 3, 3)));
+        assert_eq!(regex_date("21 dec 1999").unwrap(), Some((1999, 12, 21)));
+    }
+
+    #[test]
+    fn regex_date_finds_nothing_in_text_without_a_date() {
+        assert_eq!(regex_date("holiday photos").unwrap(), None);
+    }
+
+    #[test]
+    fn unknown_month_names_are_not_a_month() {
+        assert_eq!(english_month_to_number("Smarch"), None);
+        assert_eq!(english_month_to_number("SEPTEMBER"), Some(9));
     }
 }

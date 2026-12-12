@@ -2,6 +2,8 @@
 
 use anyhow::Context;
 use anyhow::Result;
+use anyhow::anyhow;
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -27,28 +29,34 @@ pub(crate) fn create_directory(directory: &Path) -> Result<()> {
 
 /// Given source and destination paths, will move the source to the destination.
 pub(crate) fn move_file(src: &Path, dir: &Path) -> Result<()> {
-    let dst = dir.join(src.file_name().unwrap());
+    let dst = dir.join(file_name(src)?);
     std::fs::rename(src, &dst)
         .with_context(|| format!("failed to move {} to {}", src.display(), dst.display()))
 }
 
+/// Replaces the file stem of `path` with `filename` and keeps the extension.
 pub(crate) fn rename_file(path: &mut PathBuf, filename: String) {
-    let extension = match path.extension() {
-        None => String::new(),
-        Some(extension) => String::from(extension.to_str().unwrap()),
-    };
+    let extension = path
+        .extension()
+        .map(OsStr::to_os_string)
+        .unwrap_or_default();
     path.set_file_name(filename);
     path.set_extension(extension);
 }
 
+/// The last component of `path`. Paths such as `/` and `..` have none.
+pub(crate) fn file_name(path: &Path) -> Result<&OsStr> {
+    path.file_name()
+        .ok_or_else(|| anyhow!("{} has no file name", path.display()))
+}
+
 pub(crate) fn fs_rename_file(use_git: bool, src: &PathBuf, dst: &PathBuf) -> Result<()> {
     if use_git {
-        let src = src.to_str().unwrap();
-        let dst = dst.to_str().unwrap();
         let _output = Command::new("git")
-            .args(["mv", src, dst])
+            .arg("mv")
+            .args([src, dst])
             .output()
-            .expect("Error invoking git.");
+            .context("failed to run `git mv`; install git and ensure it is on PATH")?;
         // TODO: do something with the output
     } else {
         fs::rename(src, dst)

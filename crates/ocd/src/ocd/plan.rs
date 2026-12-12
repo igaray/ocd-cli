@@ -3,6 +3,7 @@
 
 use crate::ocd::date::DateSource;
 use crate::ocd::files::create_directory;
+use crate::ocd::files::file_name;
 use crate::ocd::files::fs_rename_file;
 use crate::ocd::files::move_file;
 use anyhow::Context;
@@ -176,14 +177,12 @@ impl Plan {
             .context("failed to write undo.sh")
     }
 
-    fn write_undo(&self, undo_file: &mut impl Write) -> std::io::Result<()> {
+    fn write_undo(&self, undo_file: &mut impl Write) -> Result<()> {
         let git = if self.use_git { "git " } else { "" };
         for (src, action) in &self.actions {
             match action {
                 Action::Move { path, .. } => {
-                    let mut dst_path = PathBuf::new();
-                    dst_path.push(path);
-                    dst_path.push(src.file_name().unwrap());
+                    let dst_path = path.join(file_name(src)?);
                     writeln!(
                         undo_file,
                         "{}mv \"{}\" \"{}\"",
@@ -210,10 +209,7 @@ impl Plan {
     }
 }
 
+/// The number of characters `path` takes when displayed.
 fn path_length(path: &Path) -> usize {
-    path.as_os_str()
-        .to_str()
-        .expect("Unable to convert file path into string.")
-        .chars()
-        .count()
+    path.display().to_string().chars().count()
 }

@@ -126,3 +126,15 @@ fn silent_prints_nothing() {
         .stdout("");
     assert_eq!(listing(&dir), ["2024-2-29/", "2024-2-29/20240229_x.png"]);
 }
+
+/// This used to panic.
+#[test]
+fn source_option_is_reported_as_not_implemented() {
+    let dir = tree(&["20240229_x.png"]);
+    ocd(&dir)
+        .args(["tss", "--yes", "--source"])
+        .assert()
+        .code(1)
+        .stderr("Error: --source is not implemented yet\n");
+    assert_eq!(listing(&dir), ["20240229_x.png"]);
+}

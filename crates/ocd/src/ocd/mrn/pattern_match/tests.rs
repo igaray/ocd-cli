@@ -29,7 +29,8 @@ fn test_pattern(
             filename,
             &match_pattern,
             &replace_pattern,
-        );
+        )
+        .unwrap();
         assert_eq!(expected, result);
     } else {
         panic!()
@@ -559,4 +560,23 @@ fn pattern_match_5() {
         "{2} {1} {3}",
         "2019-10-21 Bahia Blanca FooBarBaz",
     )
+}
+
+#[test]
+fn sha_digest_is_the_first_64_characters() {
+    let digest = "a".repeat(64);
+    let stdout = format!("{digest}  some file.txt\n");
+    assert_eq!(super::sha_digest(stdout.as_bytes()).unwrap(), digest);
+}
+
+#[test]
+fn sha_digest_rejects_short_output() {
+    assert!(super::sha_digest(b"abc").is_err());
+    assert!(super::sha_digest(b"").is_err());
+}
+
+#[test]
+fn invalid_match_pattern_is_an_error() {
+    let error = super::extract_florb_matches("name", "^a{2,1}$").unwrap_err();
+    assert!(error.to_string().contains("invalid match pattern"));
 }

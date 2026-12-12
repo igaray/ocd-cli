@@ -22,6 +22,7 @@ Code health rules apply to every crate:
 - `rustfmt.toml` and `rust-toolchain.toml` (pinned toolchain, edition 2024) are at the root.
 - Dependency versions live in `[workspace.dependencies]`; crates use `name.workspace = true`.
 - A new crate goes in `crates/` and inherits all of the above.
+- Non-test code does not panic: no `unwrap`, `expect`, `panic!` or `todo!`. Return an `anyhow` error with context instead.
 - No hand-written code is exempt from the lints. Only the two generated LALRPOP parser modules carry an `#[allow]`.
 
 ## Architecture
@@ -33,7 +34,7 @@ Code health rules apply to every crate:
 `crates/ocd/build.rs` does two things that matter when editing:
 
 1. Runs LALRPOP over all `.lalrpop` grammar files, generating parsers into `OUT_DIR`. The generated modules are pulled in via `include!(concat!(env!("OUT_DIR"), ...))` in `crates/ocd/src/ocd/mrn/lalrpop/mod.rs` and `crates/ocd/src/ocd/mrn/pattern_match/mod.rs` — so grammar changes require a rebuild, and grammar files won't show up in plain grep of compiled symbols.
-2. Embeds the git commit hash into the `VERSION_STR` env var, used by clap's `#[clap(version)]`. The output of `git rev-parse HEAD` is unwrapped: the build panics if `git` is not installed, and produces a malformed version string (e.g. `0.0.1-`) when building outside a git repo.
+2. Embeds the git commit hash into the `VERSION_STR` env var, used by clap's `#[clap(version)]`. Without `git`, or outside a git checkout, the version is the plain crate version.
 
 ### Parsing pipeline (mrn)
 

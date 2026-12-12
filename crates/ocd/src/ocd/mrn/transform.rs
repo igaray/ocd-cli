@@ -3,22 +3,20 @@
 
 use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
+use anyhow::Result;
+use anyhow::anyhow;
 use heck::ToKebabCase;
 use heck::ToSnakeCase;
 use heck::ToTitleCase;
 use heck::ToUpperCamelCase;
-use regex::Regex;
-use std::sync::LazyLock;
 
+/// Keeps the runs of ASCII letters and digits, joined by single spaces.
 pub(super) fn apply_sanitize(filename: &str) -> String {
-    static ALPHANUMERIC_REGEX: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"([a-zA-Z0-9])+").unwrap());
-
-    let mut all = Vec::new();
-    for capture in ALPHANUMERIC_REGEX.captures_iter(filename) {
-        all.push(String::from(&capture[0]));
-    }
-    all.join(" ")
+    filename
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|run| !run.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub(super) fn apply_lower_case(filename: &str) -> String {
@@ -154,7 +152,7 @@ pub(super) fn apply_delete(filename: &str, from_idx: usize, to: &Position) -> St
     s
 }
 
-pub(super) fn apply_interactive_reorder(filename: &str) -> String {
+pub(super) fn apply_interactive_reorder(filename: &str) -> Result<String> {
     // split filename into fields
     let fields: Vec<_> = filename.split(' ').collect();
 
@@ -168,26 +166,26 @@ pub(super) fn apply_interactive_reorder(filename: &str) -> String {
     println!("    {}", filename);
     println!("    {}", idx_line);
 
-    // read user input & process  into a series of indices
-    let input = crate::ocd::prompt::user_input();
-    let input = input.split(' ').map(str::parse::<usize>);
+    let input = crate::ocd::prompt::user_input()?;
+    reorder_fields(&fields, &input)
+}
 
-    // all the integers must be parseable and also valid indexes into fields.
-    if input
-        .clone()
-        .any(|e| e.is_err() || e.as_ref().unwrap() > &fields.len())
-    {
-        panic!("Unable to parse user input or invalid index.")
+/// Joins the fields named by `input`, a space-separated list of 1-based indexes.
+pub(super) fn reorder_fields(fields: &[&str], input: &str) -> Result<String> {
+    let mut selected = Vec::new();
+    for token in input.split(' ') {
+        let field = token
+            .parse::<usize>()
+            .ok()
+            .and_then(|index| index.checked_sub(1))
+            .and_then(|index| fields.get(index))
+            .ok_or_else(|| {
+                anyhow!(
+                    "invalid field index `{token}`: expected a number from 1 to {}",
+                    fields.len()
+                )
+            })?;
+        selected.push(*field);
     }
-    let input: Vec<_> = input.map(|e| e.unwrap()).collect();
-
-    // generate new string
-    let mut result = String::new();
-    for i in input.iter().take(input.len() - 1) {
-        result.push_str(fields[i - 1]);
-        result.push(' ');
-    }
-    result.push_str(fields[*input.last().unwrap() - 1]);
-
-    result
+    Ok(selected.join(" "))
 }

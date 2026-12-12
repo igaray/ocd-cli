@@ -4,6 +4,7 @@ use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::options::Mode;
 use anyhow::Context;
 use anyhow::Result;
+use anyhow::anyhow;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -30,7 +31,7 @@ use walkdir::WalkDir;
 /// F       | some | a    | 9
 pub(super) fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>> {
     match (&config.glob, config.recurse) {
-        (Some(glob_input), _) => Ok(glob_entries(&config.dir, glob_input, config.mode)),
+        (Some(glob_input), _) => glob_entries(&config.dir, glob_input, config.mode),
         (None, false) => dir_entries(&config.dir, config.mode),
         (None, true) => walk_entries(&config.dir, config.mode),
     }
@@ -63,12 +64,15 @@ impl FileKind for walkdir::FileType {
 }
 
 /// Whether `mode` keeps an entry. The file type is looked up only when needed.
-fn mode_accepts<K: FileKind>(mode: Mode, file_type: impl FnOnce() -> K) -> bool {
-    match mode {
+fn mode_accepts<K: FileKind>(
+    mode: Mode,
+    file_type: impl FnOnce() -> std::io::Result<K>,
+) -> std::io::Result<bool> {
+    Ok(match mode {
         Mode::All => true,
-        Mode::Files => file_type().is_file(),
-        Mode::Directories => file_type().is_dir(),
-    }
+        Mode::Files => file_type()?.is_file(),
+        Mode::Directories => file_type()?.is_dir(),
+    })
 }
 
 /// Cases 1 to 3: the direct children of `dir`.
@@ -77,7 +81,7 @@ fn dir_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>> {
     let mut entries_vec = Vec::new();
     for entry in fs::read_dir(dir).with_context(list_error)? {
         let entry = entry.with_context(list_error)?;
-        if mode_accepts(mode, || entry.file_type().unwrap()) {
+        if mode_accepts(mode, || entry.file_type()).with_context(list_error)? {
             entries_vec.push(entry.path());
         }
     }
@@ -90,7 +94,7 @@ fn walk_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>> {
     for entry in WalkDir::new(dir) {
         let entry =
             entry.with_context(|| format!("failed to list files below {}", dir.display()))?;
-        if mode_accepts(mode, || entry.file_type()) {
+        if mode_accepts(mode, || Ok(entry.file_type()))? {
             entries_vec.push(entry.into_path());
         }
     }
@@ -99,14 +103,23 @@ fn walk_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>> {
 
 /// Cases 7 to 9: the paths matching `dir` joined with the glob pattern.
 /// Unreadable matches are skipped.
-fn glob_entries(dir: &Path, glob_input: &str, mode: Mode) -> Vec<PathBuf> {
+fn glob_entries(dir: &Path, glob_input: &str, mode: Mode) -> Result<Vec<PathBuf>> {
     let path = dir.join(glob_input);
-    let glob_path = path.to_str().unwrap();
-    glob::glob(glob_path)
-        .unwrap()
-        .filter_map(Result::ok)
-        .filter(|entry| mode_accepts(mode, || fs::metadata(entry).unwrap().file_type()))
-        .collect()
+    let glob_path = path
+        .to_str()
+        .ok_or_else(|| anyhow!("{} is not valid UTF-8", path.display()))?;
+    let matches =
+        glob::glob(glob_path).with_context(|| format!("invalid glob pattern `{glob_path}`"))?;
+    let mut entries_vec = Vec::new();
+    for entry in matches.filter_map(Result::ok) {
+        let file_type = || fs::metadata(&entry).map(|metadata| metadata.file_type());
+        if mode_accepts(mode, file_type)
+            .with_context(|| format!("failed to inspect {}", entry.display()))?
+        {
+            entries_vec.push(entry);
+        }
+    }
+    Ok(entries_vec)
 }
 
 #[cfg(test)]

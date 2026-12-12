@@ -1,5 +1,7 @@
 //! Interactive prompts.
 
+use anyhow::Context;
+use anyhow::Result;
 use dialoguer::Confirm;
 use dialoguer::Input;
 
@@ -11,6 +13,9 @@ pub(crate) fn user_confirm() -> bool {
         .unwrap_or(false)
 }
 
-pub(crate) fn user_input() -> String {
-    Input::new().with_prompt(">").interact_text().unwrap()
+pub(crate) fn user_input() -> Result<String> {
+    Input::new()
+        .with_prompt(">")
+        .interact_text()
+        .context("failed to read input")
 }

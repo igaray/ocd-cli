@@ -162,3 +162,29 @@ fn missing_directory_is_an_error() {
             "Error: failed to list files in missing: ",
         ));
 }
+
+/// This used to panic.
+#[test]
+fn invalid_match_pattern_is_an_error() {
+    let dir = tree(&["One File.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "p 'a{2,1}' 'x'"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::starts_with(
+            "Error: invalid match pattern \"^a{2,1}$\": ",
+        ));
+    assert_eq!(listing(&dir), ["One File.txt"]);
+}
+
+#[test]
+fn invalid_glob_is_an_error() {
+    let dir = tree(&["One File.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "rsu", "["])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::starts_with(
+            "Error: invalid glob pattern `./[`: ",
+        ));
+}

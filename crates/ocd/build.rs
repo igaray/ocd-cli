@@ -18,13 +18,20 @@ fn main() {
         }
     }
 
-    // Get the current git commit hash.
-    // Taken from https://stackoverflow.com/questions/43753491/include-git-commit-hash-as-string-into-rust-program
-    let output = Command::new("git")
+    // Append the current git commit hash to the version. Without git, or
+    // outside a git checkout (for example a published crate), the version is
+    // the plain crate version.
+    let git_hash = Command::new("git")
         .args(["rev-parse", "HEAD"])
         .output()
-        .unwrap();
-    let git_hash = String::from_utf8(output.stdout).unwrap();
-    let version_string = format!("{}-{}", crate_version!(), git_hash);
+        .ok()
+        .filter(|output| output.status.success())
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .map(|hash| hash.trim().to_string())
+        .filter(|hash| !hash.is_empty());
+    let version_string = match git_hash {
+        Some(hash) => format!("{}-{}", crate_version!(), hash),
+        None => crate_version!().to_string(),
+    };
     println!("cargo:rustc-env=VERSION_STR={}", version_string);
 }

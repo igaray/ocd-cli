@@ -20,11 +20,10 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | Location | Pending work |
 |---|---|
 | `crates/ocd/src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
-| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:87` | Reject invalid replacement florb indexes instead of silently dropping them |
-| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:156` | Return invalid match regex errors instead of panicking |
-| `crates/ocd/src/ocd/mrn/pattern_match/tests.rs:232,254` | Assert specific RNG parse errors instead of using `#[should_panic]` |
-| `crates/ocd/src/ocd/files.rs:56` | Check and report `git mv` failures |
-| `crates/ocd/src/ocd/tss/mod.rs:75` | Implement `tss --source` instead of panicking |
+| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:90` | Reject invalid replacement florb indexes instead of silently dropping them |
+| `crates/ocd/src/ocd/mrn/pattern_match/tests.rs:233,255` | Assert specific RNG parse errors instead of using `#[should_panic]` |
+| `crates/ocd/src/ocd/files.rs:60` | Check and report `git mv` failures |
+| `crates/ocd/src/ocd/tss/mod.rs:76` | Implement `tss --source`; it is rejected with an error today |
 
 ### Open GitHub issues
 
@@ -91,12 +90,13 @@ Do these before adding features.
   directories. Shell-escape every path, write through a temporary file, and
   atomically install the finished script. This provides recovery from returned
   errors, not crash-safe journaling.
-- **External SHA command:** report spawn/non-zero failures and avoid slicing
-  `stdout[0..64]` without checking its length. Decide separately whether to
-  replace the Linux-specific `sha256sum` invocation for portability.
-- **Path failures:** remove `to_str()`/`unwrap()` panics in plan presentation,
-  glob traversal, rename execution, and non-UTF-8 paths. Use lossy conversion
-  only for display; propagate operational errors.
+- **External SHA command:** report non-zero exits; a failed `sha256sum` is
+  skipped silently today. Spawn failures and short output are already errors.
+  Decide separately whether to replace the Linux-specific `sha256sum`
+  invocation for portability.
+- **Path failures:** done. Plan presentation, glob traversal, rename execution
+  and non-UTF-8 paths return errors instead of panicking; lossy conversion is
+  used only for display.
 
 **Checks:** focused plan/rename tests, then `cargo test`, format, and Clippy.
 

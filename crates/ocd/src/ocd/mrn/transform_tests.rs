@@ -75,3 +75,20 @@ test!(replace_under_period_test:
     apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Period) => "aa.bb.cc.dd");
 test!(replace_under_space_test:
     apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Space) => "aa bb cc dd");
+
+#[test]
+fn reorder_joins_the_selected_fields() {
+    let fields = ["a", "b", "c"];
+    assert_eq!(reorder_fields(&fields, "3 1 2").unwrap(), "c a b");
+    assert_eq!(reorder_fields(&fields, "2").unwrap(), "b");
+    assert_eq!(reorder_fields(&fields, "1 1").unwrap(), "a a");
+}
+
+#[test]
+fn reorder_rejects_indexes_that_are_not_fields() {
+    let fields = ["a", "b", "c"];
+    for input in ["0", "4", "x", "1  2", ""] {
+        let error = reorder_fields(&fields, input).unwrap_err().to_string();
+        assert!(error.contains("expected a number from 1 to 3"), "{error}");
+    }
+}

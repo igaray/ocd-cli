@@ -11,6 +11,9 @@ use crate::ocd::mrn::program::ReplacePattern;
 use crate::ocd::mrn::program::ReplacePatternComponent;
 use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::anyhow;
 use rand::distributions::Distribution;
 use rand::distributions::Uniform;
 use regex::Regex;
@@ -70,8 +73,8 @@ pub fn apply(
     filename: &str,
     match_pattern: &str,
     replace_pattern: &ReplacePattern,
-) -> String {
-    let florb_matches = extract_florb_matches(filename, match_pattern);
+) -> Result<String> {
+    let florb_matches = extract_florb_matches(filename, match_pattern)?;
     if config.verbosity() == Verbosity::Debug {
         println!("    Pattern match instruction debug information:");
         println!("        filename:        {filename:?}");
@@ -97,10 +100,9 @@ pub fn apply(
                 let output = Command::new("sha256sum")
                     .args([src.as_os_str()])
                     .output()
-                    .expect("Error invoking sha256sum.");
+                    .context("failed to run `sha256sum`; ensure it is on PATH")?;
                 if output.status.success() {
-                    let sha = String::from_utf8(output.stdout[0..64].to_vec()).unwrap();
-                    new_filename.push_str(&sha);
+                    new_filename.push_str(sha_digest(&output.stdout)?);
                 }
             }
             ReplacePatternComponent::RandomNumberGenerator {
@@ -124,43 +126,41 @@ pub fn apply(
             }
         }
     }
-    new_filename
+    Ok(new_filename)
+}
+
+/// The 64 hexadecimal digits that start the output of `sha256sum`.
+fn sha_digest(stdout: &[u8]) -> Result<&str> {
+    stdout
+        .get(..64)
+        .and_then(|digest| std::str::from_utf8(digest).ok())
+        .ok_or_else(|| anyhow!("unexpected output from `sha256sum`"))
 }
 
 /// Extract data from filename using the match pattern
-fn extract_florb_matches(filename: &str, match_pattern: &str) -> Vec<String> {
-    match Regex::new(match_pattern) {
-        Ok(match_regex) => match match_regex.captures(filename) {
-            None => {
-                eprintln!(
-                    "No captures found for \n    regex {match_pattern:?} \n    in filename {filename:?}"
-                );
-                vec![]
-            }
-            Some(captures) => captures
-                .iter()
-                .skip(1)
-                .filter(|e| e.is_some())
-                .map(|e| {
-                    let e = e.unwrap().as_str();
-                    if crate::ocd::date::DATE_FLORB_REGEX.is_match(e) {
-                        let (year, month, day) = crate::ocd::date::regex_date(e).unwrap();
-                        format!("{year}-{month}-{day}")
-                    } else {
-                        e.to_string()
-                    }
-                })
-                .collect::<Vec<_>>(),
-        },
-        Err(e) => {
-            // TODO handle this error better
-            eprintln!("{:?}", e);
-            panic!(
-                "Could not compile the match pattern regex: {:?}",
-                match_pattern
-            );
-        }
-    }
+fn extract_florb_matches(filename: &str, match_pattern: &str) -> Result<Vec<String>> {
+    let match_regex = Regex::new(match_pattern)
+        .with_context(|| format!("invalid match pattern {match_pattern:?}"))?;
+    let Some(captures) = match_regex.captures(filename) else {
+        eprintln!(
+            "No captures found for \n    regex {match_pattern:?} \n    in filename {filename:?}"
+        );
+        return Ok(vec![]);
+    };
+    captures
+        .iter()
+        .skip(1)
+        .flatten()
+        .map(|capture| florb_text(capture.as_str()))
+        .collect()
+}
+
+/// The text a florb captured. A date is rewritten as `year-month-day`.
+fn florb_text(captured: &str) -> Result<String> {
+    Ok(match crate::ocd::date::regex_date(captured)? {
+        Some((year, month, day)) => format!("{year}-{month}-{day}"),
+        None => captured.to_string(),
+    })
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
 use anyhow::Context;
 use anyhow::Result;
+use anyhow::bail;
 use clap::Args;
 use std::path::Path;
 use std::path::PathBuf;
@@ -73,7 +74,7 @@ impl Speaker for TimeStampSortArgs {
 
 pub fn run(config: &TimeStampSortArgs) -> Result<()> {
     if config.source {
-        todo!("Selection of date source is not implemented yet!");
+        bail!("--source is not implemented yet");
     }
 
     // Initialize plan
@@ -146,16 +147,14 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
     // version 5
     let mut plan = Plan::new();
     let max_depth = if config.recurse { usize::MAX } else { 1 };
-    WalkDir::new(&config.dir)
+    let walker = WalkDir::new(&config.dir)
         .max_depth(max_depth)
-        .sort_by_file_name()
-        .into_iter()
-        .try_for_each(|entry| {
-            entry.map(|entry| {
-                maybe_insert(config, &mut plan, entry);
-            })
-        })
-        .with_context(|| format!("failed to list files in {}", config.dir.display()))?;
+        .sort_by_file_name();
+    for entry in walker {
+        let entry =
+            entry.with_context(|| format!("failed to list files in {}", config.dir.display()))?;
+        maybe_insert(config, &mut plan, entry)?;
+    }
     Ok(plan)
 }
 
@@ -178,12 +177,12 @@ fn is_image(entry: &Path) -> bool {
 /// relocated to their destinations, if the entry is a regular file, is not
 /// hidden, is an image, and a date can be extracted from the file either from
 /// its filename, exif data, or if its creation date is not today.
-fn maybe_insert(config: &TimeStampSortArgs, plan: &mut Plan, entry: DirEntry) {
+fn maybe_insert(config: &TimeStampSortArgs, plan: &mut Plan, entry: DirEntry) -> Result<()> {
     let entry_path = entry.into_path();
     if entry_path.is_file()
         && !crate::ocd::files::is_hidden(&entry_path)
         && is_image(&entry_path)
-        && let Some((source, path)) = destination(config, &entry_path)
+        && let Some((source, path)) = destination(config, &entry_path)?
     {
         let action = Action::Move {
             date_source: Some(source),
@@ -191,6 +190,7 @@ fn maybe_insert(config: &TimeStampSortArgs, plan: &mut Plan, entry: DirEntry) {
         };
         plan.insert(entry_path, action);
     }
+    Ok(())
 }
 
 /// This function tries to determine a destination for a given file.
@@ -199,12 +199,15 @@ fn maybe_insert(config: &TimeStampSortArgs, plan: &mut Plan, entry: DirEntry) {
 /// - If that fails, it tries to figure out a data from the filesystem metadata,
 ///   by looking at the created date field. If however the creation date is today,
 ///   it is discarded as we can assume that the original creation date has been lost.
-fn destination(config: &TimeStampSortArgs, path: &PathBuf) -> Option<(DateSource, PathBuf)> {
-    filename_date(path)
+fn destination(
+    config: &TimeStampSortArgs,
+    path: &PathBuf,
+) -> Result<Option<(DateSource, PathBuf)>> {
+    let date = filename_date(path)?
         .or_else(|| exif_date(path))
-        .or_else(|| metadata_date(path))
-        .map(|(source, year, month, day)| {
-            let pathbuf = config.dir.join(format!("{year}-{month}-{day}"));
-            (source, pathbuf)
-        })
+        .or_else(|| metadata_date(path));
+    Ok(date.map(|(source, year, month, day)| {
+        let pathbuf = config.dir.join(format!("{year}-{month}-{day}"));
+        (source, pathbuf)
+    }))
 }
