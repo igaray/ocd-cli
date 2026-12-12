@@ -194,6 +194,7 @@ Complete. This section records what was done and the rules that now apply.
 
 - Workspace `Cargo.toml` (`[workspace.lints]`, inherited by every crate): `cognitive_complexity = "deny"`, `excessive_nesting = "deny"`.
 - `clippy.toml`: `cognitive-complexity-threshold = 10`, `excessive-nesting-threshold = 4`.
+- rustc lints: `unsafe_code` is denied and `missing_docs` warns, which `cargo lint` turns into an error.
 - `pedantic` and `nursery` are denied, plus `arithmetic_side_effects`, `indexing_slicing`, `string_slice`, `as_conversions`, `panic_in_result_fn`, `exit` and `unchecked_time_subtraction`.
 - Panics are denied outside tests: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `unreachable`.
 - `cargo lint` runs `clippy --workspace --all-targets --all-features --locked -- -D warnings`.
@@ -201,7 +202,7 @@ Complete. This section records what was done and the rules that now apply.
 - `excessive_nesting` counts closures and `async` blocks. Prefer named functions to nested closures.
 - Do not add `#[allow]` for either lint.
 
-The configuration follows `~/src/txakurra-hero`, with a nesting limit of 4 where that project uses 5. Its `unsafe_code` and `missing_docs` rustc lints are not adopted.
+The configuration follows `~/src/txakurra-hero`, with a nesting limit of 4 where that project uses 5.
 
 ### 6.2 Result
 

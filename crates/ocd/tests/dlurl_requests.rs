@@ -1,3 +1,6 @@
+//! Command-line tests for `ocd pkb dlurl` against a local HTTP server, with a
+//! stub `rumdl` on `PATH`. No network access or installed formatter is needed.
+
 // Tests may panic: a failed `unwrap` is a failed test. The workspace lints
 // exempt `#[test]` functions but not the helper functions of an integration
 // test, so this file opts out as a whole.

@@ -18,7 +18,7 @@ This is a Cargo workspace. `crates/ocd` (package `ocd-cli`) is the main crate an
 
 Code health rules apply to every crate:
 
-- Lints live in `[workspace.lints]` in the root `Cargo.toml`; each crate declares `[lints] workspace = true`. Clippy's `pedantic` and `nursery` groups are denied, plus `arithmetic_side_effects`, `indexing_slicing`, `string_slice`, `as_conversions`, `panic_in_result_fn`, `exit` and `unchecked_time_subtraction`. Complexity thresholds are in `clippy.toml` (cognitive complexity 10, nesting 4).
+- Lints live in `[workspace.lints]` in the root `Cargo.toml`; each crate declares `[lints] workspace = true`. rustc's `unsafe_code` is denied and `missing_docs` is required for public items. Clippy's `pedantic` and `nursery` groups are denied, plus `arithmetic_side_effects`, `indexing_slicing`, `string_slice`, `as_conversions`, `panic_in_result_fn`, `exit` and `unchecked_time_subtraction`. Complexity thresholds are in `clippy.toml` (cognitive complexity 10, nesting 4).
 - `rustfmt.toml` and `rust-toolchain.toml` (pinned toolchain, edition 2024) are at the root.
 - Dependency versions live in `[workspace.dependencies]`; crates use `name.workspace = true`.
 - A new crate goes in `crates/` and inherits all of the above.
