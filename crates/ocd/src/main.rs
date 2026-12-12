@@ -4,8 +4,8 @@
 //! its own module under `ocd`: `mrn` (mass rename), `tss` (time stamp sort) and
 //! `pkb` (personal knowledge base utilities).
 
-use crate::ocd::Cli;
-use crate::ocd::OcdCommand;
+use crate::ocd::cli::Cli;
+use crate::ocd::cli::OcdCommand;
 use crate::ocd::pkb::PkbCommand;
 use clap::Parser;
 use std::error::Error;

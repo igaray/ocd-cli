@@ -89,8 +89,8 @@ pub(crate) fn run(args: &DlurlArgs) -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use crate::ocd::Cli;
-    use crate::ocd::OcdCommand;
+    use crate::ocd::cli::Cli;
+    use crate::ocd::cli::OcdCommand;
     use crate::ocd::pkb::PkbCommand;
     use clap::Parser;
 

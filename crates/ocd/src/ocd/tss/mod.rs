@@ -2,14 +2,14 @@
 //!
 //! This command sorts image files into folders named after a date extracted from the image.
 
-use crate::ocd::Action;
-use crate::ocd::Plan;
-use crate::ocd::Speaker;
-use crate::ocd::Verbosity;
 use crate::ocd::date::DateSource;
 use crate::ocd::date::exif_date;
 use crate::ocd::date::filename_date;
 use crate::ocd::date::metadata_date;
+use crate::ocd::options::Speaker;
+use crate::ocd::options::Verbosity;
+use crate::ocd::plan::Action;
+use crate::ocd::plan::Plan;
 use clap::Args;
 use std::error::Error;
 use std::path::Path;
@@ -66,7 +66,7 @@ Default is low, one medium, two high, three or more debug."#)]
 
 impl Speaker for TimeStampSortArgs {
     fn verbosity(&self) -> Verbosity {
-        crate::ocd::Verbosity::new(self.silent, self.verbosity)
+        crate::ocd::options::Verbosity::new(self.silent, self.verbosity)
     }
 }
 
@@ -97,7 +97,7 @@ pub fn run(config: &TimeStampSortArgs) -> Result<(), Box<dyn Error>> {
     }
 
     // Skip if dry run, execute unconditionally or ask for confirmation
-    if !config.dry_run && (config.yes || crate::ocd::user_confirm()) {
+    if !config.dry_run && (config.yes || crate::ocd::prompt::user_confirm()) {
         plan.execute()?;
     }
     Ok(())
@@ -179,7 +179,7 @@ fn is_image(entry: &Path) -> bool {
 fn maybe_insert(config: &TimeStampSortArgs, plan: &mut Plan, entry: DirEntry) {
     let entry_path = entry.into_path();
     if entry_path.is_file()
-        && !crate::ocd::is_hidden(&entry_path)
+        && !crate::ocd::files::is_hidden(&entry_path)
         && is_image(&entry_path)
         && let Some((source, path)) = destination(config, &entry_path)
     {
