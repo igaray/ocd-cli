@@ -17,6 +17,9 @@ use crate::ocd::pkb::bmcleaner::paths::validate_destination;
 use crate::ocd::pkb::bmcleaner::paths::validate_distinct_paths;
 use crate::ocd::pkb::bmcleaner::title::REQUEST_TIMEOUT;
 use crate::ocd::pkb::bmcleaner::title::complete_title;
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::anyhow;
 use clap::Args;
 use futures::StreamExt;
 use futures::stream;
@@ -24,9 +27,7 @@ use indicatif::ProgressBar;
 use regex::Regex;
 use reqwest::Client;
 use scraper::Selector;
-use std::error::Error;
 use std::fs::File;
-use std::io;
 use std::io::BufRead;
 use std::io::BufReader;
 use std::io::Write;
@@ -52,24 +53,32 @@ pub(crate) struct BookmarkCleanerArgs {
     pub(crate) log: PathBuf,
 }
 
-pub(crate) fn run(args: &BookmarkCleanerArgs) -> Result<(), Box<dyn Error>> {
+pub(crate) fn run(args: &BookmarkCleanerArgs) -> Result<()> {
     validate_distinct_paths(&args.input, &args.output, &args.log)?;
     validate_destination(&args.output)?;
     validate_destination(&args.log)?;
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()?;
+        .build()
+        .context("failed to start the async runtime")?;
     runtime.block_on(process(args))
 }
 
-async fn process(args: &BookmarkCleanerArgs) -> Result<(), Box<dyn Error>> {
+async fn process(args: &BookmarkCleanerArgs) -> Result<()> {
     let regex = Regex::new(LINK_PATTERN)?;
-    let selector = Selector::parse("title")
-        .map_err(|error| io::Error::other(format!("invalid title selector: {error}")))?;
-    let client = Client::builder().timeout(REQUEST_TIMEOUT).build()?;
-    let input = File::open(&args.input)?;
-    let raw_lines: Vec<String> = BufReader::new(input).lines().collect::<Result<_, _>>()?;
+    let selector =
+        Selector::parse("title").map_err(|error| anyhow!("invalid title selector: {error}"))?;
+    let client = Client::builder()
+        .timeout(REQUEST_TIMEOUT)
+        .build()
+        .context("failed to configure the HTTP client")?;
+    let input = File::open(&args.input)
+        .with_context(|| format!("failed to open {}", args.input.display()))?;
+    let raw_lines: Vec<String> = BufReader::new(input)
+        .lines()
+        .collect::<std::io::Result<_>>()
+        .with_context(|| format!("failed to read {}", args.input.display()))?;
 
     println!("Classifying...");
     let classify_bar = ProgressBar::new(raw_lines.len().try_into()?);
@@ -101,17 +110,19 @@ async fn process(args: &BookmarkCleanerArgs) -> Result<(), Box<dyn Error>> {
     .await;
     process_bar.finish();
 
+    let write_output = || format!("failed to write {}", args.output.display());
+    let write_log = || format!("failed to write {}", args.log.display());
     let mut output = temporary_file_for(&args.output)?;
     let mut log = temporary_file_for(&args.log)?;
     for (line, error) in results {
-        writeln!(output, "{}", render_line(&line))?;
+        writeln!(output, "{}", render_line(&line)).with_context(write_output)?;
         if let Some(error) = error {
-            writeln!(log, "{error}")?;
+            writeln!(log, "{error}").with_context(write_log)?;
         }
     }
-    output.flush()?;
-    log.flush()?;
-    log.persist(&args.log)?;
-    output.persist(&args.output)?;
+    output.flush().with_context(write_output)?;
+    log.flush().with_context(write_log)?;
+    log.persist(&args.log).with_context(write_log)?;
+    output.persist(&args.output).with_context(write_output)?;
     Ok(())
 }

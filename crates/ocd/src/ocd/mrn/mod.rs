@@ -12,7 +12,8 @@ use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
-use std::error::Error;
+use anyhow::Result;
+use anyhow::anyhow;
 use std::path::Path;
 
 pub(crate) mod args;
@@ -24,7 +25,7 @@ mod transform;
 #[cfg(test)]
 mod transform_tests;
 
-pub(crate) fn run(config: &MassRenameArgs) -> Result<(), Box<dyn Error + '_>> {
+pub(crate) fn run(config: &MassRenameArgs) -> Result<()> {
     if config.verbosity() >= Verbosity::Silent {
         println!("Verbosity: {:?}", config.verbosity())
     }
@@ -59,25 +60,24 @@ pub(crate) fn run(config: &MassRenameArgs) -> Result<(), Box<dyn Error + '_>> {
     Ok(())
 }
 
-fn parse_with_lalrpop(config: &MassRenameArgs) -> Result<Program, Box<dyn Error + '_>> {
+fn parse_with_lalrpop(config: &MassRenameArgs) -> Result<Program> {
     let lexer = crate::ocd::mrn::lalrpop::mrn_lexer::Lexer::new(&config.input);
     let parser = crate::ocd::mrn::lalrpop::mrn_parser::ProgramParser::new();
-    let instructions = parser.parse(lexer)?;
+    // The parse error borrows the input, so it is rendered here.
+    let instructions = parser
+        .parse(lexer)
+        .map_err(|error| anyhow!("invalid rules `{}`: {error}", config.input))?;
     let mut program = Program::new(instructions);
     program.check()?;
     Ok(program)
 }
 
-fn create_plan(config: &MassRenameArgs) -> Result<Plan, Box<dyn Error>> {
+fn create_plan(config: &MassRenameArgs) -> Result<Plan> {
     let files = listing::entries(config)?;
     Ok(Plan::new().with_git(config.git).with_files(files))
 }
 
-fn apply_program(
-    config: &MassRenameArgs,
-    program: Program,
-    plan: &mut Plan,
-) -> Result<(), Box<dyn Error>> {
+fn apply_program(config: &MassRenameArgs, program: Program, plan: &mut Plan) -> Result<()> {
     for instruction in program.instructions() {
         for (index, (src, action)) in plan.actions.iter_mut().enumerate() {
             if config.verbosity() == Verbosity::Debug {

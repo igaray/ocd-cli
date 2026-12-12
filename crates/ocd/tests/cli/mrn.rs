@@ -135,7 +135,8 @@ fn silent_prints_only_the_verbosity_line() {
     assert_eq!(listing(&dir), ["One_File.txt"]);
 }
 
-/// CURRENT BEHAVIOR: the error names neither the rule text nor the position.
+/// CURRENT BEHAVIOR: the error quotes the rules but not the position of the
+/// invalid token.
 #[test]
 fn invalid_rules_fail_without_touching_files() {
     let dir = tree(&["One File.txt"]);
@@ -145,7 +146,7 @@ fn invalid_rules_fail_without_touching_files() {
             .assert()
             .code(1)
             .stdout("Verbosity: Low\n")
-            .stderr("Error: InvalidToken\n");
+            .stderr(format!("Error: invalid rules `{rules}`: InvalidToken\n"));
     }
     assert_eq!(listing(&dir), ["One File.txt"]);
 }
@@ -158,6 +159,6 @@ fn missing_directory_is_an_error() {
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(
-            "Error: Error while listing files",
+            "Error: failed to list files in missing: ",
         ));
 }

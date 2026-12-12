@@ -5,12 +5,12 @@ use crate::ocd::date::DateSource;
 use crate::ocd::files::create_directory;
 use crate::ocd::files::fs_rename_file;
 use crate::ocd::files::move_file;
+use anyhow::Context;
+use anyhow::Result;
 use std::collections::BTreeMap;
 use std::collections::HashSet;
-use std::error::Error;
 use std::fmt;
 use std::fmt::Display;
-use std::io;
 use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
@@ -155,7 +155,7 @@ impl Plan {
         }
     }
 
-    pub(crate) fn execute(&self) -> Result<(), Box<dyn Error>> {
+    pub(crate) fn execute(&self) -> Result<()> {
         for (src, action) in &self.actions {
             match action {
                 Action::Move { path, .. } => {
@@ -170,9 +170,14 @@ impl Plan {
         Ok(())
     }
 
-    pub(crate) fn create_undo(&self) -> io::Result<()> {
+    pub(crate) fn create_undo(&self) -> Result<()> {
+        let mut undo_file = std::fs::File::create("undo.sh").context("failed to create undo.sh")?;
+        self.write_undo(&mut undo_file)
+            .context("failed to write undo.sh")
+    }
+
+    fn write_undo(&self, undo_file: &mut impl Write) -> std::io::Result<()> {
         let git = if self.use_git { "git " } else { "" };
-        let mut undo_file = std::fs::File::create("undo.sh")?;
         for (src, action) in &self.actions {
             match action {
                 Action::Move { path, .. } => {

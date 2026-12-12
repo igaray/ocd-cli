@@ -2,7 +2,8 @@
 
 use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::options::Mode;
-use std::error::Error;
+use anyhow::Context;
+use anyhow::Result;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -27,7 +28,7 @@ use walkdir::WalkDir;
 /// T       | some | d    | 8
 /// T       | some | a    | 9
 /// F       | some | a    | 9
-pub(super) fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+pub(super) fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>> {
     match (&config.glob, config.recurse) {
         (Some(glob_input), _) => Ok(glob_entries(&config.dir, glob_input, config.mode)),
         (None, false) => dir_entries(&config.dir, config.mode),
@@ -71,11 +72,11 @@ fn mode_accepts<K: FileKind>(mode: Mode, file_type: impl FnOnce() -> K) -> bool 
 }
 
 /// Cases 1 to 3: the direct children of `dir`.
-fn dir_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-    let list_error = |err: std::io::Error| format!("Error while listing files: {:?}", err);
+fn dir_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>> {
+    let list_error = || format!("failed to list files in {}", dir.display());
     let mut entries_vec = Vec::new();
-    for entry in fs::read_dir(dir).map_err(list_error)? {
-        let entry = entry.map_err(list_error)?;
+    for entry in fs::read_dir(dir).with_context(list_error)? {
+        let entry = entry.with_context(list_error)?;
         if mode_accepts(mode, || entry.file_type().unwrap()) {
             entries_vec.push(entry.path());
         }
@@ -84,10 +85,11 @@ fn dir_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>, Box<dyn Error>> {
 }
 
 /// Cases 4 to 6: `dir` itself and everything below it.
-fn walk_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+fn walk_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>> {
     let mut entries_vec = Vec::new();
     for entry in WalkDir::new(dir) {
-        let entry = entry.map_err(|_err| "Error listing files")?;
+        let entry =
+            entry.with_context(|| format!("failed to list files below {}", dir.display()))?;
         if mode_accepts(mode, || entry.file_type()) {
             entries_vec.push(entry.into_path());
         }
@@ -196,7 +198,10 @@ mod test {
         for recurse in [false, true] {
             for mode in [Mode::Files, Mode::Directories, Mode::All] {
                 let error = entries(&config(&missing, mode, recurse, None)).unwrap_err();
-                assert!(error.to_string().contains("listing files"), "{error}");
+                assert!(
+                    error.to_string().contains("failed to list files"),
+                    "{error}"
+                );
             }
         }
     }

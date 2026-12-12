@@ -1,7 +1,7 @@
 //! The parsed form of an `mrn` rule string: a [`Program`] is a list of
 //! [`Instruction`]s, applied in order to each file name.
 
-use std::error::Error;
+use anyhow::Result;
 use std::fmt::Debug;
 
 #[derive(Debug)]
@@ -16,7 +16,7 @@ impl Program {
         &self.0
     }
 
-    pub fn check(&mut self) -> Result<(), Box<dyn Error>> {
+    pub fn check(&mut self) -> Result<()> {
         Ok(())
     }
 }

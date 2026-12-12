@@ -1,10 +1,10 @@
 //! `ocd pkb dlurl`: command line for the `dlurl` library crate. This file owns
 //! only argument parsing and the call into the library.
 
+use anyhow::Context;
+use anyhow::Result;
 use clap::Args;
 use clap::ValueEnum;
-use std::error::Error;
-use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 use url::Url;
@@ -65,7 +65,7 @@ impl From<ExtractMode> for dlurl::ExtractMode {
     }
 }
 
-pub(crate) fn run(args: &DlurlArgs) -> Result<(), Box<dyn Error>> {
+pub(crate) fn run(args: &DlurlArgs) -> Result<()> {
     let options = dlurl::Options {
         output: &args.output,
         timeout: Duration::from_secs(args.timeout),
@@ -78,11 +78,9 @@ pub(crate) fn run(args: &DlurlArgs) -> Result<(), Box<dyn Error>> {
     };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()?;
-    // `{:#}` keeps the whole cause chain; `main` prints only the top-level message.
-    let markdown_path = runtime
-        .block_on(dlurl::run(&args.url, &options))
-        .map_err(|error| io::Error::other(format!("{error:#}")))?;
+        .build()
+        .context("failed to start the async runtime")?;
+    let markdown_path = runtime.block_on(dlurl::run(&args.url, &options))?;
     println!("saved {}", markdown_path.display());
     Ok(())
 }

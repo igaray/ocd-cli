@@ -10,8 +10,9 @@ use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
+use anyhow::Context;
+use anyhow::Result;
 use clap::Args;
-use std::error::Error;
 use std::path::Path;
 use std::path::PathBuf;
 use walkdir::DirEntry;
@@ -70,7 +71,7 @@ impl Speaker for TimeStampSortArgs {
     }
 }
 
-pub fn run(config: &TimeStampSortArgs) -> Result<(), Box<dyn Error>> {
+pub fn run(config: &TimeStampSortArgs) -> Result<()> {
     if config.source {
         todo!("Selection of date source is not implemented yet!");
     }
@@ -103,7 +104,7 @@ pub fn run(config: &TimeStampSortArgs) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn create_plan(config: &TimeStampSortArgs) -> Result<Plan, Box<dyn Error>> {
+fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
     // version 1
     // for entry in WalkDir::new(&config.dir) {
     //     match entry {
@@ -153,7 +154,8 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan, Box<dyn Error>> {
             entry.map(|entry| {
                 maybe_insert(config, &mut plan, entry);
             })
-        })?;
+        })
+        .with_context(|| format!("failed to list files in {}", config.dir.display()))?;
     Ok(plan)
 }
 
