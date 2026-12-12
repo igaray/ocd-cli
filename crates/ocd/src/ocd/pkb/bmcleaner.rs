@@ -1,3 +1,10 @@
+//! `ocd pkb bmcleaner`: adds page titles to untitled links in a Markdown
+//! bookmark list.
+//!
+//! Titles are fetched concurrently with a per-request timeout. A failed fetch
+//! is logged and does not stop the run. Output and log are written to temporary
+//! files and published only when processing succeeds.
+
 use clap::Args;
 use futures::StreamExt;
 use futures::stream;

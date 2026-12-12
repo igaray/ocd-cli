@@ -7,7 +7,6 @@ authors = ["Iñaki Garay <igarai@gmail.com>"]
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
-homepage = "https://github.com/igaray/ocd-cli"
 repository = "https://github.com/igaray/ocd-cli"
 
 [workspace.dependencies]

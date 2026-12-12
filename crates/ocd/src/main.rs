@@ -1,13 +1,13 @@
-extern crate clap;
-extern crate exif;
-extern crate lalrpop_util;
-extern crate regex;
-extern crate walkdir;
+//! `ocd`: a command-line swiss army knife for working with files.
+//!
+//! This file holds only argument parsing and dispatch. Each subcommand lives in
+//! its own module under `ocd`: `mrn` (mass rename), `tss` (time stamp sort) and
+//! `pkb` (personal knowledge base utilities).
 
-use crate::clap::Parser;
 use crate::ocd::Cli;
 use crate::ocd::OcdCommand;
 use crate::ocd::pkb::PkbCommand;
+use clap::Parser;
 use std::error::Error;
 use std::io;
 use std::process::ExitCode;

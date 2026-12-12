@@ -1,5 +1,5 @@
-extern crate clap;
-extern crate lalrpop;
+//! Build script: generates the LALRPOP parsers and sets `VERSION_STR`, the
+//! crate version followed by the current git commit hash.
 
 use clap::crate_version;
 use std::process::Command;

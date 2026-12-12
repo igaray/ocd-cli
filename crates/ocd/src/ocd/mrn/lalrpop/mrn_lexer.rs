@@ -1,3 +1,6 @@
+//! Adapts the Logos token stream of the `mrn` instruction language to the
+//! spanned iterator LALRPOP expects.
+
 use crate::ocd::mrn::lalrpop::mrn_tokens::{LexicalError, Token};
 use logos::{Logos, SpannedIter};
 

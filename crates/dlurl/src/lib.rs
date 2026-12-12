@@ -9,7 +9,7 @@
 //!
 //! Archives use a readable title slug and twelve hex digits of the final URL's
 //! SHA-256 hash. Existing paths are never reused: atomic directory reservation
-//! adds `-2`, `-3`, etc. See [`storage::create_archive_folder`] for the complete naming,
+//! adds `-2`, `-3`, etc. See `storage::create_archive_folder` for the complete naming,
 //! fallback, collision, concurrency, and failure policy.
 //!
 //! This file holds only the public options and the pipeline; the `ocd` binary
