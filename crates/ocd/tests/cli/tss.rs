@@ -3,7 +3,9 @@
 //! change only on purpose.
 //!
 //! Every image here has a date in its name. An image without one falls back to
-//! EXIF data and then to the file creation time, which a test cannot fix.
+//! EXIF data and then to the file creation time. A file a test creates is
+//! created today and is skipped, unless the run crosses midnight, so that
+//! fallback is covered by unit tests in `date.rs` instead.
 
 use crate::common::listing;
 use crate::common::ocd;

@@ -151,24 +151,24 @@ pub fn exif_date(path: &Path) -> Option<(DateSource, Date)> {
     Some((DateSource::Exif, date))
 }
 
-/// Attempts to extract the date from the filesystem metadata.
-/// In order, this function tries to:
-/// - obtain the file metadata
-/// - get the `created` field
-/// - check whether the created is the same as the current date
+/// The date a file was created, from the filesystem metadata, in the machine's
+/// local time. `None` when the file was created today: such a file was most
+/// likely just copied, so its original creation date is lost.
 pub fn metadata_date(path: &Path) -> Option<(DateSource, Date)> {
-    std::fs::metadata(path).ok().and_then(|metadata| {
-        metadata.created().ok().and_then(|system_time| {
-            let today: chrono::DateTime<chrono::offset::Local> = chrono::Local::now();
-            let creation_date: chrono::DateTime<chrono::offset::Local> =
-                chrono::DateTime::from(system_time);
-            if creation_date == today {
-                None
-            } else {
-                Some((DateSource::Filesystem, Date::of(&creation_date)?))
-            }
-        })
-    })
+    let created = std::fs::metadata(path).ok()?.created().ok()?;
+    let created = chrono::DateTime::<chrono::Local>::from(created).naive_local();
+    let now = chrono::Local::now().naive_local();
+    Some((DateSource::Filesystem, earlier_day(created, now)?))
+}
+
+/// The date of `created`, unless it falls on the same calendar day as `now`.
+/// Both are local times.
+fn earlier_day(created: NaiveDateTime, now: NaiveDateTime) -> Option<Date> {
+    if created.date() == now.date() {
+        None
+    } else {
+        Date::of(&created)
+    }
 }
 
 #[cfg(test)]
@@ -230,5 +230,43 @@ mod test {
     fn unknown_month_names_are_not_a_month() {
         assert_eq!(english_month_to_number("Smarch"), None);
         assert_eq!(english_month_to_number("SEPTEMBER"), Some(9));
+    }
+
+    fn local(text: &str) -> NaiveDateTime {
+        NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").unwrap()
+    }
+
+    #[test]
+    fn a_file_created_on_an_earlier_day_has_its_creation_date() {
+        let now = local("2024-03-10 12:00:00");
+        assert_eq!(
+            earlier_day(local("2024-03-09 12:00:00"), now),
+            Some(date(2024, 3, 9))
+        );
+        assert_eq!(
+            earlier_day(local("2019-12-31 23:59:59"), now),
+            Some(date(2019, 12, 31))
+        );
+    }
+
+    #[test]
+    fn a_file_created_today_has_no_date() {
+        let now = local("2024-03-10 12:00:00");
+        for created in [
+            "2024-03-10 00:00:00",
+            "2024-03-10 11:59:59",
+            "2024-03-10 12:00:00",
+            "2024-03-10 23:59:59",
+        ] {
+            assert_eq!(earlier_day(local(created), now), None, "{created}");
+        }
+    }
+
+    #[test]
+    fn the_day_changes_at_local_midnight() {
+        let just_before = local("2024-03-09 23:59:59");
+        let just_after = local("2024-03-10 00:00:00");
+        assert_eq!(earlier_day(just_before, just_after), Some(date(2024, 3, 9)));
+        assert_eq!(earlier_day(just_after, just_after), None);
     }
 }

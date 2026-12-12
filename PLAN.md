@@ -173,8 +173,6 @@ This phase covers issue #25 and the unfinished TSS options in `TODO.md`.
 - Make image extension matching exact and ASCII-case-insensitive.
 - Fix/simplify `is_hidden`; `(s != "." || s != "./")` is a tautology, and entry
   paths should have explicit, tested hidden-file behavior.
-- Compare creation dates by calendar date rather than nanosecond-precise
-  `DateTime`, so files created today are actually skipped as documented.
 - Format destination dates as `YYYY-MM-DD` with zero-padded month/day.
 - Make `regex_date` use named captures instead of fragile numeric offsets.
 - Fix the `{D}` typo (`[0-9];{4}`), use one canonical date regex, and test its
@@ -189,9 +187,9 @@ This phase covers issue #25 and the unfinished TSS options in `TODO.md`.
   vectors, invalid UTF-8, invalid dates, and NUL-terminated values need focused
   tests and must fall through to the next configured source.
 - Add #25 tests for source precedence/filtering, image filtering, recursion,
-  date padding, filename dates, EXIF fallback where practical, metadata's
-  today guard, hidden files, no-date files, dated parent directories, calendar
-  validation, and malformed EXIF payloads.
+  date padding, filename dates, EXIF fallback where practical, hidden files,
+  no-date files, dated parent directories, calendar validation, and malformed
+  EXIF payloads.
 
 Do not collapse TSS into MRN here; that is the separate #47 architecture
 choice in Phase 7.
