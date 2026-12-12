@@ -35,6 +35,15 @@ pub enum Action {
     },
 }
 
+impl Action {
+    /// Where the action sends its file: the new name, or the directory.
+    pub(crate) fn path(&self) -> &Path {
+        match self {
+            Self::Move { path, .. } | Self::Rename { path } => path,
+        }
+    }
+}
+
 impl Display for Action {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{self:?}")
@@ -46,14 +55,11 @@ impl Display for Action {
 /// file will be moved to said directory, or a rename.
 /// The plan also stores some metadata, such as the set of directories that are
 /// created (to include deletion instructions in an undo file), whether or not
-/// git is to be used to perform actions on the filesystem, and string lengths
-/// for presentation.
+/// git is to be used to perform actions on the filesystem.
 pub struct Plan {
     pub(crate) actions: BTreeMap<PathBuf, Action>,
     dirs: HashSet<PathBuf>,
     use_git: bool,
-    max_src_len: usize,
-    max_dst_len: usize,
 }
 
 impl Plan {
@@ -62,8 +68,6 @@ impl Plan {
             dirs: HashSet::new(),
             actions: BTreeMap::new(),
             use_git: false,
-            max_src_len: 0,
-            max_dst_len: 0,
         }
     }
 
@@ -91,69 +95,59 @@ impl Plan {
     }
 
     pub(crate) fn insert(&mut self, src: PathBuf, action: Action) {
-        let path = match action {
-            Action::Move { ref path, .. } => {
-                // In the case of a move, the program will have created a
-                // directory into which the file will be moved, and it must be
-                // remembered so that the undo script can remove it.
-                self.dirs.insert(path.clone());
-                path
-            }
-            Action::Rename { ref path } => path,
-        };
-
-        // Maximum source character length
-        let msl = path_length(&src);
-        if msl > self.max_src_len {
-            self.max_src_len = msl;
-        }
-        // Maximum destination character length
-        let mdl = path_length(path);
-        if mdl > self.max_dst_len {
-            self.max_dst_len = mdl;
+        if let Action::Move { path, .. } = &action {
+            // In the case of a move, the program will have created a
+            // directory into which the file will be moved, and it must be
+            // remembered so that the undo script can remove it.
+            self.dirs.insert(path.clone());
         }
         self.actions.insert(src, action);
     }
 
-    pub(crate) fn present_short(&self) {
-        let msl = self.max_src_len;
-        let mdl = self.max_dst_len;
-        for (src, action) in &self.actions {
-            match action {
-                Action::Move { path, .. } => {
-                    println!("{:<msl$} moved to {:<mdl$}", src.display(), path.display());
-                }
-                Action::Rename { path } => {
-                    println!(
-                        "{:<msl$} renamed to {:<mdl$}",
-                        src.display(),
-                        path.display(),
-                    );
-                }
-            }
-        }
+    /// One line per action, with sources and destinations in aligned columns.
+    pub(crate) fn render_short(&self) -> String {
+        let widest = |lengths: &mut dyn Iterator<Item = usize>| lengths.max().unwrap_or(0);
+        let msl = widest(&mut self.actions.keys().map(|src| path_length(src)));
+        let mdl = widest(
+            &mut self
+                .actions
+                .values()
+                .map(|action| path_length(action.path())),
+        );
+        let lines: Vec<String> = self
+            .actions
+            .iter()
+            .map(|(src, action)| {
+                let verb = match action {
+                    Action::Move { .. } => "moved to",
+                    Action::Rename { .. } => "renamed to",
+                };
+                let (src, dst) = (src.display(), action.path().display());
+                format!("{src:<msl$} {verb} {dst:<mdl$}")
+            })
+            .collect();
+        text_of(&lines)
     }
 
-    pub(crate) fn present_long(&self) {
-        println!(
-            "--------------------------------------------------------------------------------"
-        );
-        println!("Result:");
+    /// A block of lines per action, under a `Result:` heading.
+    pub(crate) fn render_long(&self) -> String {
+        let mut lines = vec!["-".repeat(80), "Result:".to_string()];
         for (src, action) in &self.actions {
             match action {
                 Action::Move { date_source, path } => {
-                    println!("  move");
-                    println!("    * date source: {date_source:?}");
-                    println!("    - {}", src.display());
-                    println!("    > {}", path.display());
+                    lines.push("  move".to_string());
+                    lines.push(format!("    * date source: {date_source:?}"));
+                    lines.push(format!("    - {}", src.display()));
+                    lines.push(format!("    > {}", path.display()));
                 }
                 Action::Rename { path } => {
-                    println!("  rename");
-                    println!("    - {}", src.display());
-                    println!("    + {}", path.display());
+                    lines.push("  rename".to_string());
+                    lines.push(format!("    - {}", src.display()));
+                    lines.push(format!("    + {}", path.display()));
                 }
             }
         }
+        text_of(&lines)
     }
 
     pub(crate) fn execute(&self) -> Result<()> {
@@ -209,7 +203,84 @@ impl Plan {
     }
 }
 
+/// The lines as one text, each ended by a newline.
+fn text_of(lines: &[String]) -> String {
+    let mut text = lines.join("\n");
+    if !lines.is_empty() {
+        text.push('\n');
+    }
+    text
+}
+
 /// The number of characters `path` takes when displayed.
 fn path_length(path: &Path) -> usize {
     path.display().to_string().chars().count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rename(plan: &mut Plan, src: &str, dst: &str) {
+        let path = PathBuf::from(dst);
+        plan.insert(PathBuf::from(src), Action::Rename { path });
+    }
+
+    fn move_to(plan: &mut Plan, src: &str, dir: &str) {
+        let action = Action::Move {
+            date_source: Some(DateSource::Filename),
+            path: PathBuf::from(dir),
+        };
+        plan.insert(PathBuf::from(src), action);
+    }
+
+    #[test]
+    fn an_empty_plan_renders_no_short_lines() {
+        assert_eq!(Plan::new().render_short(), "");
+    }
+
+    #[test]
+    fn short_rendering_aligns_both_columns_in_source_order() {
+        let mut plan = Plan::new();
+        move_to(&mut plan, "./long name.jpg", "./2024-2-29");
+        move_to(&mut plan, "./b.jpg", "./2021-3-3");
+        rename(&mut plan, "./a.txt", "./c.txt");
+        assert_eq!(
+            plan.render_short(),
+            "./a.txt         renamed to ./c.txt    \n\
+             ./b.jpg         moved to ./2021-3-3 \n\
+             ./long name.jpg moved to ./2024-2-29\n"
+        );
+    }
+
+    #[test]
+    fn column_widths_count_characters_not_bytes() {
+        let mut plan = Plan::new();
+        rename(&mut plan, "é", "x");
+        rename(&mut plan, "ab", "y");
+        assert_eq!(plan.render_short(), "ab renamed to y\né  renamed to x\n");
+    }
+
+    #[test]
+    fn long_rendering_lists_each_action_under_a_heading() {
+        let mut plan = Plan::new();
+        rename(&mut plan, "./a.txt", "./c.txt");
+        move_to(&mut plan, "./b.jpg", "./2021-3-3");
+        let rule = "-".repeat(80);
+        let expected = format!(
+            "{rule}\nResult:\n  rename\n    - ./a.txt\n    + ./c.txt\n  move\n    \
+             * date source: Some(Filename)\n    - ./b.jpg\n    > ./2021-3-3\n"
+        );
+        assert_eq!(plan.render_long(), expected);
+    }
+
+    #[test]
+    fn clean_drops_renames_that_change_nothing_and_keeps_moves() {
+        let mut plan = Plan::new().with_files(vec!["./same.txt".into(), "./old.txt".into()]);
+        rename(&mut plan, "./old.txt", "./new.txt");
+        move_to(&mut plan, "./b.jpg", "./2021-3-3");
+        plan.clean();
+        let sources: Vec<_> = plan.actions.keys().collect();
+        assert_eq!(sources, [Path::new("./b.jpg"), Path::new("./old.txt")]);
+    }
 }

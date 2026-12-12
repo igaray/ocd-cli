@@ -47,7 +47,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     // Apply intructions
     apply_program(config, &program, &mut plan)?;
     if !config.verbosity().is_silent() {
-        plan.present_long();
+        print!("{}", plan.render_long());
     }
 
     // Maybe create undo script

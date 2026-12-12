@@ -88,10 +88,10 @@ pub fn run(config: &TimeStampSortArgs) -> Result<()> {
     // If verbosity is Low or Medium use the short presentation.
     // If verbosity is High or Debug use the long presentation.
     if Verbosity::Silent < config.verbosity() && config.verbosity() < Verbosity::High {
-        plan.present_short();
+        print!("{}", plan.render_short());
     }
     if Verbosity::Medium < config.verbosity() {
-        plan.present_long();
+        print!("{}", plan.render_long());
     }
 
     // Maybe create undo script
