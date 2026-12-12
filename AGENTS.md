@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `cargo fmt --all -- --check` — format check (CI enforces this)
 - `cargo lint` — clippy over the whole workspace, all targets, `-D warnings` (CI enforces this)
 - `make complexity` — rank functions by cognitive complexity
-- `make install` / `make uninstall` — copy/remove the release binary in `~/.local/bin/`
+- `make install` / `make uninstall` — `cargo install --locked --path crates/ocd` / `cargo uninstall ocd-cli`; the binary goes to `~/.cargo/bin/`
 
 ## Workspace
 

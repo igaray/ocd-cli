@@ -5,21 +5,23 @@ default: usage
 usage:
 	@echo "usage:"
 	@echo "    build:     build the command"
-	@echo "    install:   installs the command binary executable into $HOME/.local/bin/"
-	@echo "    uninstall: removes the command binary executable from $HOME/.local/bin/"
+	@echo "    install:   build in release mode and install ocd with cargo install"
+	@echo "    uninstall: remove the ocd installed by cargo install"
 	@echo "    complexity: rank functions by cognitive complexity"
 
 .PHONY: build
 build:
 	cargo build --release
 
+# The workspace root has no package of its own, so cargo install needs the
+# path of the crate that builds the binary.
 .PHONY: install
-install: uninstall build
-	@cp target/release/ocd ${HOME}/.local/bin/
+install:
+	cargo install --locked --path crates/ocd
 
 .PHONY: uninstall
 uninstall:
-	@rm -f ${HOME}/.local/bin/ocd
+	cargo uninstall ocd-cli
 
 .PHONY: complexity
 # Rank functions by Clippy cognitive complexity, worst first. The enforced limit
