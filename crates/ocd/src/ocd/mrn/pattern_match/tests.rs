@@ -1,14 +1,12 @@
 //! Tests for the pattern match instruction: match florbs, replace pattern
 //! parsing and generators.
 
-use crate::ocd::cli::Cli;
-use crate::ocd::cli::OcdCommand;
 use crate::ocd::mrn::pattern_match::replace_pattern_lexer;
 use crate::ocd::mrn::pattern_match::replace_pattern_parser;
 use crate::ocd::mrn::pattern_match::replace_pattern_tokens;
 use crate::ocd::mrn::pattern_match::replace_pattern_tokens::Token;
 use crate::ocd::mrn::program::ReplacePatternComponent;
-use clap::Parser;
+use crate::ocd::options::Verbosity;
 use std::path::Path;
 
 fn test_pattern(
@@ -18,23 +16,18 @@ fn test_pattern(
     replace_pattern_str: &str,
     expected: &str,
 ) {
-    let config = Cli::parse_from(vec!["ocd", "mrn", "-vvv", ""]);
-    if let OcdCommand::MassRename(config) = config.command {
-        let match_pattern = super::process_match(match_pattern_str);
-        let replace_pattern = super::process_replace(replace_pattern_str).unwrap();
-        let result = super::apply(
-            &config,
-            index,
-            Path::new(filename),
-            filename,
-            &match_pattern,
-            &replace_pattern,
-        )
-        .unwrap();
-        assert_eq!(expected, result);
-    } else {
-        panic!()
-    }
+    let match_pattern = super::process_match(match_pattern_str);
+    let replace_pattern = super::process_replace(replace_pattern_str).unwrap();
+    let result = super::apply(
+        Verbosity::Debug,
+        index,
+        Path::new(filename),
+        filename,
+        &match_pattern,
+        &replace_pattern,
+    )
+    .unwrap();
+    assert_eq!(expected, result);
 }
 
 /*

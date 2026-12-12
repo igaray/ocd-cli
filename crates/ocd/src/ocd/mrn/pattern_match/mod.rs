@@ -6,10 +6,8 @@
 //! `replace_pattern_parser`, generated at build time from
 //! `replace_pattern_parser.lalrpop`.
 
-use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::mrn::program::ReplacePattern;
 use crate::ocd::mrn::program::ReplacePatternComponent;
-use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use anyhow::Context;
 use anyhow::Result;
@@ -73,7 +71,7 @@ pub fn process_replace(
 }
 
 pub fn apply(
-    config: &MassRenameArgs,
+    verbosity: Verbosity,
     index: usize,
     src: &Path,
     filename: &str,
@@ -81,7 +79,7 @@ pub fn apply(
     replace_pattern: &ReplacePattern,
 ) -> Result<String> {
     let florb_matches = extract_florb_matches(filename, match_pattern)?;
-    if config.verbosity() == Verbosity::Debug {
+    if verbosity == Verbosity::Debug {
         println!("    Pattern match instruction debug information:");
         println!("        filename:        {filename:?}");
         println!("        match_pattern:   {match_pattern:?}");

@@ -29,6 +29,8 @@ mod lalrpop;
 mod listing;
 mod pattern_match;
 mod program;
+#[cfg(test)]
+mod program_tests;
 mod transform;
 #[cfg(test)]
 mod transform_tests;
@@ -39,7 +41,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     }
 
     // Parse instructions
-    let program = parse_with_lalrpop(config)?;
+    let program = parse_program(&config.input)?;
     if config.verbosity() >= Verbosity::Debug {
         println!("{program:#?}");
     }
@@ -48,7 +50,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     let mut plan = create_plan(config)?;
 
     // Apply intructions
-    apply_program(config, &program, &mut plan)?;
+    apply_program(config.verbosity(), &program, &mut plan)?;
 
     let presentation = (!config.verbosity().is_silent()).then_some(Presentation::Long);
     let options = Execution {
@@ -60,26 +62,34 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     carry_out(&plan, presentation, options)
 }
 
-fn parse_with_lalrpop(config: &MassRenameArgs) -> Result<Program> {
-    let lexer = crate::ocd::mrn::lalrpop::mrn_lexer::Lexer::new(&config.input);
+/// Parses a rule string such as `"cl,rsu"` into a program.
+fn parse_program(input: &str) -> Result<Program> {
+    let lexer = crate::ocd::mrn::lalrpop::mrn_lexer::Lexer::new(input);
     let parser = crate::ocd::mrn::lalrpop::mrn_parser::ProgramParser::new();
     // The parse error borrows the input, so it is rendered here.
     let instructions = parser
         .parse(lexer)
-        .map_err(|error| anyhow!("invalid rules `{}`: {error}", config.input))?;
+        .map_err(|error| anyhow!("invalid rules `{input}`: {error}"))?;
     let program = Program::new(instructions);
     Ok(program)
 }
 
 fn create_plan(config: &MassRenameArgs) -> Result<Plan> {
-    let files = listing::entries(config)?;
+    let files = listing::entries(
+        &config.dir,
+        config.glob.as_deref(),
+        config.mode,
+        config.recurse,
+    )?;
     Ok(Plan::new().with_git(config.git).with_files(files))
 }
 
-fn apply_program(config: &MassRenameArgs, program: &Program, plan: &mut Plan) -> Result<()> {
+/// Applies every instruction to every file in the plan, then drops the files
+/// whose name did not change.
+fn apply_program(verbosity: Verbosity, program: &Program, plan: &mut Plan) -> Result<()> {
     for instruction in program.instructions() {
         for (index, (src, action)) in plan.actions.iter_mut().enumerate() {
-            if config.verbosity() == Verbosity::Debug {
+            if verbosity == Verbosity::Debug {
                 println!(
                     "--------------------------------------------------------------------------------"
                 );
@@ -89,7 +99,7 @@ fn apply_program(config: &MassRenameArgs, program: &Program, plan: &mut Plan) ->
                 println!("    action:      {action}");
                 println!("    instruction: {instruction}");
             }
-            apply_instruction(config, index, src.as_path(), instruction, action)?;
+            apply_instruction(verbosity, index, src.as_path(), instruction, action)?;
         }
     }
     plan.clean();
@@ -97,7 +107,7 @@ fn apply_program(config: &MassRenameArgs, program: &Program, plan: &mut Plan) ->
 }
 
 fn apply_instruction(
-    config: &MassRenameArgs,
+    verbosity: Verbosity,
     index: usize,
     src: &Path,
     instruction: &Instruction,
@@ -168,7 +178,7 @@ fn apply_instruction(
                 replace_pattern: replace,
             } => {
                 let filename =
-                    pattern_match::apply(config, index, src, filename, pattern, replace)?;
+                    pattern_match::apply(verbosity, index, src, filename, pattern, replace)?;
                 rename_file(path, filename);
             }
             Instruction::ExtensionAdd(extension) => {

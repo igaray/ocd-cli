@@ -1,6 +1,5 @@
 //! Selects the files and directories that `ocd mrn` operates on.
 
-use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::options::Mode;
 use anyhow::Context;
 use anyhow::Result;
@@ -29,11 +28,16 @@ use walkdir::WalkDir;
 /// T       | some | d    | 8
 /// T       | some | a    | 9
 /// F       | some | a    | 9
-pub(super) fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>> {
-    match (&config.glob, config.recurse) {
-        (Some(glob_input), _) => glob_entries(&config.dir, glob_input, config.mode),
-        (None, false) => dir_entries(&config.dir, config.mode),
-        (None, true) => walk_entries(&config.dir, config.mode),
+pub(super) fn entries(
+    dir: &Path,
+    glob: Option<&str>,
+    mode: Mode,
+    recurse: bool,
+) -> Result<Vec<PathBuf>> {
+    match (glob, recurse) {
+        (Some(glob_input), _) => glob_entries(dir, glob_input, mode),
+        (None, false) => dir_entries(dir, mode),
+        (None, true) => walk_entries(dir, mode),
     }
 }
 
@@ -126,22 +130,6 @@ fn glob_entries(dir: &Path, glob_input: &str, mode: Mode) -> Result<Vec<PathBuf>
 mod test {
     use super::*;
 
-    fn config(dir: &Path, mode: Mode, recurse: bool, glob: Option<&str>) -> MassRenameArgs {
-        MassRenameArgs {
-            verbosity: 0,
-            silent: true,
-            dir: dir.to_path_buf(),
-            dry_run: true,
-            undo: false,
-            yes: true,
-            git: false,
-            mode,
-            recurse,
-            input: String::new(),
-            glob: glob.map(String::from),
-        }
-    }
-
     /// `a.txt`, `b.md`, `sub/c.txt` and the empty directory `sub/deep`.
     fn tree() -> tempfile::TempDir {
         let root = tempfile::tempdir().unwrap();
@@ -154,7 +142,7 @@ mod test {
 
     /// Sorted entry paths relative to `dir`; `dir` itself is the empty string.
     fn listed(dir: &Path, mode: Mode, recurse: bool, glob: Option<&str>) -> Vec<String> {
-        let mut names: Vec<String> = entries(&config(dir, mode, recurse, glob))
+        let mut names: Vec<String> = entries(dir, glob, mode, recurse)
             .unwrap()
             .iter()
             .map(|path| {
@@ -210,7 +198,7 @@ mod test {
         let missing = root.path().join("missing");
         for recurse in [false, true] {
             for mode in [Mode::Files, Mode::Directories, Mode::All] {
-                let error = entries(&config(&missing, mode, recurse, None)).unwrap_err();
+                let error = entries(&missing, None, mode, recurse).unwrap_err();
                 assert!(
                     error.to_string().contains("failed to list files"),
                     "{error}"
