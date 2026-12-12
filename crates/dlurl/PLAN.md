@@ -195,6 +195,7 @@ Complete. This section records what was done and the rules that now apply.
 
 - Workspace `Cargo.toml` (`[workspace.lints]`, inherited by every crate): `cognitive_complexity = "deny"`, `excessive_nesting = "deny"`.
 - `clippy.toml`: `cognitive-complexity-threshold = 10`, `excessive-nesting-threshold = 4`.
+- Panics are denied outside tests: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `unreachable`.
 - `cargo lint` runs `clippy --workspace --all-targets --all-features --locked -- -D warnings`.
 - `make complexity` ranks functions by score.
 - `excessive_nesting` counts closures and `async` blocks. Prefer named functions to nested closures.

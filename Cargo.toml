@@ -50,3 +50,11 @@ walkdir = "3"
 # COMPLEXITY (thresholds live in clippy.toml). cognitive_complexity is a nursery lint.
 cognitive_complexity = "deny"
 excessive_nesting = "deny"
+# NO PANICS in non-test code: return an error instead. Tests are exempt
+# through the allow-*-in-tests switches in clippy.toml.
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+unwrap_used = "deny"

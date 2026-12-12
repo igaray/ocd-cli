@@ -22,8 +22,8 @@ Code health rules apply to every crate:
 - `rustfmt.toml` and `rust-toolchain.toml` (pinned toolchain, edition 2024) are at the root.
 - Dependency versions live in `[workspace.dependencies]`; crates use `name.workspace = true`.
 - A new crate goes in `crates/` and inherits all of the above.
-- Non-test code does not panic: no `unwrap`, `expect`, `panic!` or `todo!`. Return an `anyhow` error with context instead.
-- No hand-written code is exempt from the lints. Only the two generated LALRPOP parser modules carry an `#[allow]`.
+- Non-test code does not panic: `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!` and `unreachable!` are denied by clippy. Return an `anyhow` error with context instead. Unit tests are exempt (`clippy.toml`); integration test files opt out with a crate-level `#![allow]`.
+- No hand-written code is exempt from the lints. Only the two generated LALRPOP parser modules carry an `#[allow]`, for all clippy groups.
 
 ## Architecture
 
