@@ -5,6 +5,7 @@
 
 use anyhow::{Context, Result, anyhow};
 use sha2::{Digest, Sha256};
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
 use url::Url;
@@ -103,7 +104,7 @@ pub async fn create_archive_folder(parent: &Path, title: &str, final_url: &Url) 
         let folder = parent.join(name);
         match tokio::fs::create_dir(&folder).await {
             Ok(()) => return Ok(folder),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(error) => {
                 return Err(error)
                     .with_context(|| format!("failed to create archive {}", folder.display()));
@@ -128,17 +129,19 @@ fn archive_folder_name(title: &str, final_url: &Url) -> String {
         final_url.host_str().unwrap_or("page")
     });
     if slug.len() > SLUG_LIMIT {
-        let end = slug[..SLUG_LIMIT]
-            .rfind('-')
+        let end = slug
+            .get(..SLUG_LIMIT)
+            .and_then(|head| head.rfind('-'))
             .filter(|&index| index > 0)
             .unwrap_or(SLUG_LIMIT);
         slug.truncate(end);
     }
     let digest = Sha256::digest(final_url.as_str().as_bytes());
-    let hash = digest[..6]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+    let hash = digest.iter().take(6).fold(String::new(), |mut hash, byte| {
+        // Writing to a String cannot fail.
+        let _ = write!(hash, "{byte:02x}");
+        hash
+    });
     format!("{slug}-{hash}")
 }
 

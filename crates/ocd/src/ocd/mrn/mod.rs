@@ -7,7 +7,12 @@ use crate::ocd::files::rename_file;
 use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Program;
-use crate::ocd::mrn::transform::*;
+use crate::ocd::mrn::transform::{
+    apply_delete, apply_insert, apply_interactive_reorder, apply_join_camel_case,
+    apply_join_kebab_case, apply_join_snake_case, apply_lower_case, apply_replace, apply_sanitize,
+    apply_sentence_case, apply_split_camel_case, apply_split_kebab_case, apply_split_snake_case,
+    apply_title_case, apply_upper_case,
+};
 use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use crate::ocd::plan::Action;
@@ -16,7 +21,7 @@ use anyhow::Result;
 use anyhow::anyhow;
 use std::path::Path;
 
-pub(crate) mod args;
+pub mod args;
 mod lalrpop;
 mod listing;
 mod pattern_match;
@@ -25,24 +30,24 @@ mod transform;
 #[cfg(test)]
 mod transform_tests;
 
-pub(crate) fn run(config: &MassRenameArgs) -> Result<()> {
+pub fn run(config: &MassRenameArgs) -> Result<()> {
     if config.verbosity() >= Verbosity::Silent {
-        println!("Verbosity: {:?}", config.verbosity())
+        println!("Verbosity: {:?}", config.verbosity());
     }
 
     // Parse instructions
     let program = parse_with_lalrpop(config)?;
     if config.verbosity() >= Verbosity::Debug {
-        println!("{:#?}", program);
+        println!("{program:#?}");
     }
 
     // Initialize plan
     let mut plan = create_plan(config)?;
 
     // Apply intructions
-    apply_program(config, program, &mut plan)?;
+    apply_program(config, &program, &mut plan)?;
     if !config.verbosity().is_silent() {
-        plan.present_long()
+        plan.present_long();
     }
 
     // Maybe create undo script
@@ -67,8 +72,7 @@ fn parse_with_lalrpop(config: &MassRenameArgs) -> Result<Program> {
     let instructions = parser
         .parse(lexer)
         .map_err(|error| anyhow!("invalid rules `{}`: {error}", config.input))?;
-    let mut program = Program::new(instructions);
-    program.check()?;
+    let program = Program::new(instructions);
     Ok(program)
 }
 
@@ -77,7 +81,7 @@ fn create_plan(config: &MassRenameArgs) -> Result<Plan> {
     Ok(Plan::new().with_git(config.git).with_files(files))
 }
 
-fn apply_program(config: &MassRenameArgs, program: Program, plan: &mut Plan) -> Result<()> {
+fn apply_program(config: &MassRenameArgs, program: &Program, plan: &mut Plan) -> Result<()> {
     for instruction in program.instructions() {
         for (index, (src, action)) in plan.actions.iter_mut().enumerate() {
             if config.verbosity() == Verbosity::Debug {
@@ -85,10 +89,10 @@ fn apply_program(config: &MassRenameArgs, program: Program, plan: &mut Plan) -> 
                     "--------------------------------------------------------------------------------"
                 );
                 println!("Applying");
-                println!("    index:       {}", index);
-                println!("    src:         {:?}", src);
-                println!("    action:      {}", action);
-                println!("    instruction: {}", instruction);
+                println!("    index:       {index}");
+                println!("    src:         {}", src.display());
+                println!("    action:      {action}");
+                println!("    instruction: {instruction}");
             }
             apply_instruction(config, index, src.as_path(), instruction, action)?;
         }
@@ -182,7 +186,7 @@ fn apply_instruction(
                 let filename = apply_interactive_reorder(filename)?;
                 rename_file(path, filename);
             }
-        };
+        }
     }
     Ok(())
 }

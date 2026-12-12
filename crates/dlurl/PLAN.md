@@ -126,14 +126,13 @@ Structure, tests, docs:
 - [x] Edition 2024, pinned toolchain 1.100.1.
 - [x] Complexity limits enforced: cognitive complexity 10, nesting 4. `cargo lint` passes (section 6).
 - [x] Raw HTML kept in the archive has a stable attribute order.
+- [x] Stricter lints from txakurra-hero: `pedantic`, `nursery`, arithmetic, slicing and conversion lints.
 
 ### Pending
 
 Code health:
 
 - [ ] CI: `cargo fmt --check`, `cargo lint`, `cargo test`.
-- [ ] Stricter lints from txakurra-hero (`pedantic`, `nursery`, panic lints). 42 findings today:
-      10 `arithmetic_side_effects`, 8 `string_slice`, 2 `as_conversions`, 1 `indexing_slicing`, 21 style.
 - [ ] Compile constant selectors once. Only `markdown.rs` does this.
 - [ ] Commit `Cargo.lock`. `.gitignore` excludes it, and `--locked` depends on it.
 - [ ] Remove the tracked `test.html` (1.4 MB), `test.md` and `rumdl.txt`. Ignore `.rumdl_cache/` and `.DS_Store`.
@@ -195,13 +194,14 @@ Complete. This section records what was done and the rules that now apply.
 
 - Workspace `Cargo.toml` (`[workspace.lints]`, inherited by every crate): `cognitive_complexity = "deny"`, `excessive_nesting = "deny"`.
 - `clippy.toml`: `cognitive-complexity-threshold = 10`, `excessive-nesting-threshold = 4`.
+- `pedantic` and `nursery` are denied, plus `arithmetic_side_effects`, `indexing_slicing`, `string_slice`, `as_conversions`, `panic_in_result_fn`, `exit` and `unchecked_time_subtraction`.
 - Panics are denied outside tests: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `unreachable`.
 - `cargo lint` runs `clippy --workspace --all-targets --all-features --locked -- -D warnings`.
 - `make complexity` ranks functions by score.
 - `excessive_nesting` counts closures and `async` blocks. Prefer named functions to nested closures.
 - Do not add `#[allow]` for either lint.
 
-The configuration follows `~/src/txakurra-hero`, with a nesting limit of 4 where that project uses 5.
+The configuration follows `~/src/txakurra-hero`, with a nesting limit of 4 where that project uses 5. Its `unsafe_code` and `missing_docs` rustc lints are not adopted.
 
 ### 6.2 Result
 

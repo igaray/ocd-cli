@@ -20,8 +20,8 @@ fn test_pattern(
 ) {
     let config = Cli::parse_from(vec!["ocd", "mrn", "-vvv", ""]);
     if let OcdCommand::MassRename(config) = config.command {
-        let match_pattern = super::process_match(String::from(match_pattern_str));
-        let replace_pattern = super::process_replace(String::from(replace_pattern_str)).unwrap();
+        let match_pattern = super::process_match(match_pattern_str);
+        let replace_pattern = super::process_replace(replace_pattern_str).unwrap();
         let result = super::apply(
             &config,
             index,
@@ -65,9 +65,26 @@ fn lex(input: &str) -> Vec<replace_pattern_tokens::Token> {
 }
 
 fn parse(input: &str) -> Vec<ReplacePatternComponent> {
+    try_parse(input).unwrap()
+}
+
+type ParseError = lalrpop_util::ParseError<usize, Token, replace_pattern_tokens::LexicalError>;
+
+fn try_parse(input: &str) -> Result<Vec<ReplacePatternComponent>, ParseError> {
     let lexer = replace_pattern_lexer::Lexer::new(input);
     let parser = replace_pattern_parser::ReplacePatternParser::new();
-    parser.parse(lexer).unwrap()
+    parser.parse(lexer)
+}
+
+/// Whether the parser stopped at the dash: a range needs a start before it.
+fn rejects_the_dash(input: &str) -> bool {
+    matches!(
+        try_parse(input),
+        Err(ParseError::UnrecognizedToken {
+            token: (_, Token::Dash, _),
+            ..
+        })
+    )
 }
 
 #[test]
@@ -230,10 +247,8 @@ fn rng_case5_lex() {
 }
 
 #[test]
-#[should_panic] // TODO: Removed the unwrap from .parse() and verify the error is correct
 fn rng_case5_parse() {
-    let input = "{rng-10}";
-    let _result = parse(input);
+    assert!(rejects_the_dash("{rng-10}"));
 }
 
 #[test]
@@ -252,10 +267,8 @@ fn rng_case6_lex() {
 }
 
 #[test]
-#[should_panic] // TODO: Removed the unwrap from .parse() and verify the error is correct
 fn rng_case6_parse() {
-    let input = "{rng-10,5}";
-    let _result = parse(input);
+    assert!(rejects_the_dash("{rng-10,5}"));
 }
 
 #[test]
@@ -526,7 +539,7 @@ fn pattern_match_2() {
         "{X} - {N}. {X}",
         "{1} {2} {3}",
         "Dave Brubeck 01 Take five",
-    )
+    );
 }
 
 #[test]
@@ -537,7 +550,7 @@ fn pattern_match_3() {
         "{X}, {D}",
         "{2} {1}",
         "2019-10-21 Bahia Blanca",
-    )
+    );
 }
 
 #[test]
@@ -548,7 +561,7 @@ fn pattern_match_4() {
         "{A} {N} {X}",
         "{3} {2} {1}",
         "B_a_r 123 Foo",
-    )
+    );
 }
 
 #[test]
@@ -559,7 +572,7 @@ fn pattern_match_5() {
         "{X}, {D}, {X}",
         "{2} {1} {3}",
         "2019-10-21 Bahia Blanca FooBarBaz",
-    )
+    );
 }
 
 #[test]

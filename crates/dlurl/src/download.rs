@@ -41,8 +41,8 @@ pub async fn download_images(
         .buffer_unordered(CONCURRENCY);
 
     let mut replacements = HashMap::new();
-    let mut failed = 0;
-    let mut skipped = 0;
+    let mut failed: usize = 0;
+    let mut skipped: usize = 0;
     let mut storage_error = None;
     // Drain in-flight writes so they can clean up temporary files before returning.
     while let Some(result) = downloads.next().await {
@@ -50,10 +50,10 @@ pub async fn download_images(
             Ok(ImageOutcome::Downloaded { src, file_name }) => {
                 replacements.insert(src, file_name);
             }
-            Ok(ImageOutcome::Failed) => failed += 1,
-            Ok(ImageOutcome::Skipped) => skipped += 1,
+            Ok(ImageOutcome::Failed) => failed = failed.saturating_add(1),
+            Ok(ImageOutcome::Skipped) => skipped = skipped.saturating_add(1),
             Err(error) => {
-                failed += 1;
+                failed = failed.saturating_add(1);
                 storage_error.get_or_insert(error);
             }
         }
@@ -127,7 +127,7 @@ fn image_file_name(index: usize, url: &Url, content_type: Option<&str>) -> Strin
         name.push_str(ext);
     }
 
-    format!("{:03}-{}", index + 1, name)
+    format!("{:03}-{}", index.saturating_add(1), name)
 }
 
 fn extension_from_content_type(content_type: Option<&str>) -> Option<&'static str> {

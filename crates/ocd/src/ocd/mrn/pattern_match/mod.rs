@@ -38,7 +38,7 @@ pub mod replace_pattern_parser {
     ));
 }
 
-pub fn process_match(match_pattern: String) -> String {
+pub fn process_match(match_pattern: &str) -> String {
     let match_pattern = match_pattern.replace('.', r"\.");
     let match_pattern = match_pattern.replace('[', r"\[");
     let match_pattern = match_pattern.replace(']', r"\]");
@@ -56,7 +56,7 @@ pub fn process_match(match_pattern: String) -> String {
 }
 
 pub fn process_replace(
-    replace_pattern: String,
+    replace_pattern: &str,
 ) -> Result<
     ReplacePattern,
     lalrpop_util::ParseError<
@@ -65,7 +65,7 @@ pub fn process_replace(
         replace_pattern_tokens::LexicalError,
     >,
 > {
-    let lexer = crate::ocd::mrn::pattern_match::replace_pattern_lexer::Lexer::new(&replace_pattern);
+    let lexer = crate::ocd::mrn::pattern_match::replace_pattern_lexer::Lexer::new(replace_pattern);
     let parser =
         crate::ocd::mrn::pattern_match::replace_pattern_parser::ReplacePatternParser::new();
     let components = parser.parse(lexer)?;
@@ -95,8 +95,11 @@ pub fn apply(
             ReplacePatternComponent::Florb(index) => {
                 // TODO error/warning message if the else happens, and in general check florb indexes
                 // if a florb index was not there, perhaps it should cancel the entire apply and just return the input
-                if let Some(florb_match) = florb_matches.get(*index - 1) {
-                    new_filename.push_str(florb_match.as_str())
+                if let Some(florb_match) = index
+                    .checked_sub(1)
+                    .and_then(|position| florb_matches.get(position))
+                {
+                    new_filename.push_str(florb_match.as_str());
                 }
             }
             ReplacePatternComponent::Literal(literal) => {
@@ -119,7 +122,7 @@ pub fn apply(
                 let between = Uniform::new(start, end);
                 let mut rng = rand::thread_rng();
                 let n: usize = between.sample(&mut rng);
-                let num = format!("{:0padding$}", n);
+                let num = format!("{n:0padding$}");
                 new_filename.push_str(num.as_str());
             }
             ReplacePatternComponent::SequentialNumberGenerator {
@@ -127,7 +130,11 @@ pub fn apply(
                 step,
                 padding,
             } => {
-                let num = format!("{:0padding$}", start + (index * step));
+                let number = index
+                    .checked_mul(*step)
+                    .and_then(|offset| start.checked_add(offset))
+                    .ok_or_else(|| anyhow!("sequence number is too large"))?;
+                let num = format!("{number:0padding$}");
                 new_filename.push_str(num.as_str());
             }
         }

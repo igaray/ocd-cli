@@ -25,7 +25,7 @@ use std::path::PathBuf;
 /// the `Move` variant which is only used in the Time Stamp Sorted utility, it
 /// is inluded there.
 #[derive(Debug)]
-pub(crate) enum Action {
+pub enum Action {
     Move {
         date_source: Option<DateSource>,
         path: PathBuf,
@@ -37,7 +37,7 @@ pub(crate) enum Action {
 
 impl Display for Action {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{:?}", self)
+        write!(f, "{self:?}")
     }
 }
 
@@ -48,7 +48,7 @@ impl Display for Action {
 /// created (to include deletion instructions in an undo file), whether or not
 /// git is to be used to perform actions on the filesystem, and string lengths
 /// for presentation.
-pub(crate) struct Plan {
+pub struct Plan {
     pub(crate) actions: BTreeMap<PathBuf, Action>,
     dirs: HashSet<PathBuf>,
     use_git: bool,
@@ -58,7 +58,7 @@ pub(crate) struct Plan {
 
 impl Plan {
     pub(crate) fn new() -> Self {
-        Plan {
+        Self {
             dirs: HashSet::new(),
             actions: BTreeMap::new(),
             use_git: false,
@@ -67,14 +67,14 @@ impl Plan {
         }
     }
 
-    pub(crate) fn with_git(mut self, use_git: bool) -> Self {
+    pub(crate) const fn with_git(mut self, use_git: bool) -> Self {
         self.use_git = use_git;
         self
     }
 
     pub(crate) fn with_files(mut self, files: Vec<PathBuf>) -> Self {
         for file in files {
-            self.insert(file.clone(), Action::Rename { path: file.clone() });
+            self.insert(file.clone(), Action::Rename { path: file });
         }
         self
     }
@@ -87,7 +87,7 @@ impl Plan {
         self.actions.retain(|src, action| match action {
             Action::Move { .. } => true,
             Action::Rename { path } => src != path,
-        })
+        });
     }
 
     pub(crate) fn insert(&mut self, src: PathBuf, action: Action) {
@@ -105,12 +105,12 @@ impl Plan {
         // Maximum source character length
         let msl = path_length(&src);
         if msl > self.max_src_len {
-            self.max_src_len = msl
+            self.max_src_len = msl;
         }
         // Maximum destination character length
         let mdl = path_length(path);
         if mdl > self.max_dst_len {
-            self.max_dst_len = mdl
+            self.max_dst_len = mdl;
         }
         self.actions.insert(src, action);
     }
@@ -121,7 +121,7 @@ impl Plan {
         for (src, action) in &self.actions {
             match action {
                 Action::Move { path, .. } => {
-                    println!("{:<msl$} moved to {:<mdl$}", src.display(), path.display(),);
+                    println!("{:<msl$} moved to {:<mdl$}", src.display(), path.display());
                 }
                 Action::Rename { path } => {
                     println!(
@@ -166,7 +166,7 @@ impl Plan {
                 Action::Rename { path } => {
                     fs_rename_file(self.use_git, src, path)?;
                 }
-            };
+            }
         }
         Ok(())
     }
@@ -200,7 +200,7 @@ impl Plan {
                         src.display()
                     )?;
                 }
-            };
+            }
         }
         for dir in &self.dirs {
             writeln!(undo_file, "rmdir {}", dir.display())?;

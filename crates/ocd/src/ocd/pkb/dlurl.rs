@@ -10,7 +10,7 @@ use std::time::Duration;
 use url::Url;
 
 #[derive(Clone, Debug, Args)]
-pub(crate) struct DlurlArgs {
+pub struct DlurlArgs {
     /// URL of the webpage to download
     pub(crate) url: Url,
 
@@ -49,7 +49,7 @@ pub(crate) struct DlurlArgs {
 
 /// Command-line mirror of [`dlurl::ExtractMode`], which stays free of clap.
 #[derive(Clone, Copy, Debug, ValueEnum)]
-pub(crate) enum ExtractMode {
+pub enum ExtractMode {
     /// Prefer a unique article/main, otherwise warn and retain the body.
     Auto,
     /// Keep all prepared body content, including comments and navigation.
@@ -65,7 +65,7 @@ impl From<ExtractMode> for dlurl::ExtractMode {
     }
 }
 
-pub(crate) fn run(args: &DlurlArgs) -> Result<()> {
+pub fn run(args: &DlurlArgs) -> Result<()> {
     let options = dlurl::Options {
         output: &args.output,
         timeout: Duration::from_secs(args.timeout),
@@ -73,7 +73,7 @@ pub(crate) fn run(args: &DlurlArgs) -> Result<()> {
         max_page_bytes: args.max_page_bytes,
         max_image_bytes: args.max_image_bytes,
         rumdl_timeout: Duration::from_secs(args.rumdl_timeout),
-        extract: args.extract.map(Into::into).unwrap_or_default(),
+        extract: args.extract.map_or_default(Into::into),
         content_selector: args.content_selector.as_deref(),
     };
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -100,13 +100,20 @@ mod tests {
                 .into_iter()
                 .chain(extra.iter().copied()),
         )?;
-        let OcdCommand::Pkb(args) = cli.command else {
-            panic!("expected pkb command");
-        };
-        let PkbCommand::Dlurl(args) = args.command else {
-            panic!("expected dlurl command");
-        };
-        Ok(args)
+        match cli.command {
+            OcdCommand::Pkb(args) => match args.command {
+                PkbCommand::Dlurl(args) => Ok(args),
+                PkbCommand::BookmarkCleaner(_) => Err(wrong_command()),
+            },
+            _ => Err(wrong_command()),
+        }
+    }
+
+    fn wrong_command() -> clap::Error {
+        clap::Error::raw(
+            clap::error::ErrorKind::InvalidSubcommand,
+            "expected pkb dlurl",
+        )
     }
 
     #[test]

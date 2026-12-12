@@ -42,7 +42,7 @@ mod title;
 const CONCURRENCY: usize = 32;
 
 #[derive(Clone, Debug, Args)]
-pub(crate) struct BookmarkCleanerArgs {
+pub struct BookmarkCleanerArgs {
     /// Markdown bookmark file to process.
     pub(crate) input: PathBuf,
     /// Cleaned Markdown output path.
@@ -53,7 +53,7 @@ pub(crate) struct BookmarkCleanerArgs {
     pub(crate) log: PathBuf,
 }
 
-pub(crate) fn run(args: &BookmarkCleanerArgs) -> Result<()> {
+pub fn run(args: &BookmarkCleanerArgs) -> Result<()> {
     validate_distinct_paths(&args.input, &args.output, &args.log)?;
     validate_destination(&args.output)?;
     validate_destination(&args.log)?;

@@ -21,6 +21,10 @@ use walkdir::WalkDir;
 
 /// Arguments to the time stamp sort command.
 #[derive(Clone, Debug, Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each bool is an independent command-line flag"
+)]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct TimeStampSortArgs {
     #[arg(action = clap::ArgAction::Count)]

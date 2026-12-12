@@ -15,7 +15,7 @@ pub enum ResourceKind {
 }
 
 impl ResourceKind {
-    fn name(self) -> &'static str {
+    const fn name(self) -> &'static str {
         match self {
             Self::Page => "webpage",
             Self::Image => "image",
@@ -50,13 +50,13 @@ pub async fn fetch(
     kind: ResourceKind,
     max_bytes: u64,
 ) -> Result<Fetched> {
-    let mut attempt = 0;
+    let mut attempt: u32 = 0;
     loop {
         let failure = match fetch_once(client, url, kind, max_bytes).await {
             Ok(fetched) => return Ok(fetched),
             Err(failure) => failure,
         };
-        let number = attempt + 1;
+        let number = attempt.saturating_add(1);
         // retry_delay returns None on the last attempt, so the loop always ends.
         let Some(delay) = retry_delay(&failure.error, attempt, failure.retry_after) else {
             return Err(failure.error).with_context(|| {
@@ -75,6 +75,12 @@ pub async fn fetch(
         tokio::time::sleep(delay).await;
         attempt = number;
     }
+}
+
+/// A buffer length as a byte count. A length that does not fit is the maximum,
+/// so it is over every limit.
+fn byte_count(length: usize) -> u64 {
+    u64::try_from(length).unwrap_or(u64::MAX)
 }
 
 /// The wait before the next attempt, or `None` when the failure is final.
@@ -214,7 +220,7 @@ async fn read_checked(
         .await
         .context("failed to read the response body")?
     {
-        if chunk.len() as u64 > max_bytes.saturating_sub(bytes.len() as u64) {
+        if byte_count(chunk.len()) > max_bytes.saturating_sub(byte_count(bytes.len())) {
             return Err(too_large());
         }
         bytes

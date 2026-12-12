@@ -146,10 +146,8 @@ fn plain_prose(markdown: &str) -> String {
     let unescaped = markdown.replace('\\', "").replace(['<', '>'], "");
     let lines = unescaped.lines().map(|line| {
         let line = line.trim();
-        match line.strip_prefix("* ") {
-            Some(item) => format!("- {item}"),
-            None => line.to_owned(),
-        }
+        line.strip_prefix("* ")
+            .map_or_else(|| line.to_owned(), |item| format!("- {item}"))
     });
     crate::dom::collapse_whitespace(&lines.collect::<Vec<_>>().join(" "))
 }
@@ -181,8 +179,9 @@ fn supplied_article_retains_all_sections_and_normalized_prose() {
         .count();
     assert_eq!(headings, 31, "{md}");
     let expected = include_str!("../tests/fixtures/sql-antipatterns.expected.md");
-    let start = md.find("I was recently going through").unwrap();
-    assert_eq!(plain_prose(&md[start..]), plain_prose(expected));
+    let (_, article) = md.split_once("I was recently going through").unwrap();
+    let article = format!("I was recently going through{article}");
+    assert_eq!(plain_prose(&article), plain_prose(expected));
 }
 
 #[test]

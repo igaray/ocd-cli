@@ -45,21 +45,21 @@ trait FileKind {
 
 impl FileKind for fs::FileType {
     fn is_file(&self) -> bool {
-        fs::FileType::is_file(self)
+        Self::is_file(self)
     }
 
     fn is_dir(&self) -> bool {
-        fs::FileType::is_dir(self)
+        Self::is_dir(self)
     }
 }
 
 impl FileKind for walkdir::FileType {
     fn is_file(&self) -> bool {
-        walkdir::FileType::is_file(self)
+        Self::is_file(self)
     }
 
     fn is_dir(&self) -> bool {
-        walkdir::FileType::is_dir(self)
+        Self::is_dir(self)
     }
 }
 

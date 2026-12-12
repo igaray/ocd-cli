@@ -5,14 +5,14 @@ use std::fmt;
 
 /// File processing mode, filters only regular files, only directories, or both.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
-pub(crate) enum Mode {
+pub enum Mode {
     All,
     Directories,
     Files,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
-pub(crate) enum Verbosity {
+pub enum Verbosity {
     Silent,
     Low,
     Medium,
@@ -21,28 +21,28 @@ pub(crate) enum Verbosity {
 }
 
 impl Verbosity {
-    pub(crate) fn new(silent: bool, level: u8) -> Verbosity {
+    pub(crate) const fn new(silent: bool, level: u8) -> Self {
         match (silent, level) {
-            (true, _) => Verbosity::Silent,
-            (false, 0) => Verbosity::Low,
-            (false, 1) => Verbosity::Medium,
-            (false, 2) => Verbosity::High,
-            (false, _) => Verbosity::Debug,
+            (true, _) => Self::Silent,
+            (false, 0) => Self::Low,
+            (false, 1) => Self::Medium,
+            (false, 2) => Self::High,
+            (false, _) => Self::Debug,
         }
     }
 
-    pub(crate) fn is_silent(&self) -> bool {
-        matches!(self, Verbosity::Silent)
+    pub(crate) const fn is_silent(self) -> bool {
+        matches!(self, Self::Silent)
     }
 }
 
 impl fmt::Display for Verbosity {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{:?}", self)
+        write!(f, "{self:?}")
     }
 }
 
-pub(crate) trait Speaker {
+pub trait Speaker {
     /// Default implementation:
     /// ```
     /// impl Speaker for TimeStampSortArgs {

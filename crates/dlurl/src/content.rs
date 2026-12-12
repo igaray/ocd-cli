@@ -164,7 +164,7 @@ fn classify(node: NodeRef<'_, Node>, base_url: &Url) -> Action {
     }
 }
 
-/// Delimited LaTeX for the two MathJax script types. `None` for any other script.
+/// Delimited LaTeX for the two `MathJax` script types. `None` for any other script.
 fn math_script(node: NodeRef<'_, Node>, script: &Element) -> Option<String> {
     let delimiter = match script.attr("type")? {
         "math/tex" => "$",
@@ -181,13 +181,10 @@ fn embed_link(embed: &Element, base_url: &Url) -> Action {
         .attr("src")
         .or_else(|| embed.attr("data"))
         .and_then(|source| web_url(base_url, source));
-    match source {
-        Some(href) => Action::Link {
-            href,
-            label: embed.attr("title").unwrap_or("Embedded media").to_owned(),
-        },
-        None => Action::Detach,
-    }
+    source.map_or(Action::Detach, |href| Action::Link {
+        href,
+        label: embed.attr("title").unwrap_or("Embedded media").to_owned(),
+    })
 }
 
 fn apply(doc: &mut Html, id: NodeId, action: Action, base_url: &Url, warnings: &mut Vec<String>) {

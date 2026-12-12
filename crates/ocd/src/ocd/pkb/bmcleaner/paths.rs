@@ -83,13 +83,22 @@ fn probe_sibling_aliases(
     first_name: &std::ffi::OsStr,
     second_name: &std::ffi::OsStr,
 ) -> Result<bool> {
-    let probe = tempfile::tempdir_in(parent)
-        .with_context(|| format!("unable to create filesystem alias probe in {parent:?}"))?;
+    let probe = tempfile::tempdir_in(parent).with_context(|| {
+        format!(
+            "unable to create filesystem alias probe in {}",
+            parent.display()
+        )
+    })?;
     File::options()
         .write(true)
         .create_new(true)
         .open(probe.path().join(first_name))
-        .with_context(|| format!("unable to probe filesystem alias for {first_name:?}"))?;
+        .with_context(|| {
+            format!(
+                "unable to probe filesystem alias for {}",
+                first_name.display()
+            )
+        })?;
     match File::options()
         .write(true)
         .create_new(true)
@@ -97,8 +106,12 @@ fn probe_sibling_aliases(
     {
         Ok(_) => Ok(false),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(true),
-        Err(error) => Err(error)
-            .with_context(|| format!("unable to probe filesystem alias for {second_name:?}")),
+        Err(error) => Err(error).with_context(|| {
+            format!(
+                "unable to probe filesystem alias for {}",
+                second_name.display()
+            )
+        }),
     }
 }
 

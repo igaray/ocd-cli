@@ -159,12 +159,16 @@ pub(super) fn apply_interactive_reorder(filename: &str) -> Result<String> {
     // print each substring with its index below
     let mut idx_line = String::new();
     for (idx, field) in fields.iter().enumerate() {
-        let w = field.len() + 1;
-        let w = if idx < 10 { w } else { w - 1 };
-        idx_line.push_str(format!("{1:<0$}", w, idx + 1).as_str());
+        // One column narrower from index 10 on, since the index is one digit wider.
+        let w = if idx < 10 {
+            field.len().saturating_add(1)
+        } else {
+            field.len()
+        };
+        idx_line.push_str(format!("{1:<0$}", w, idx.saturating_add(1)).as_str());
     }
-    println!("    {}", filename);
-    println!("    {}", idx_line);
+    println!("    {filename}");
+    println!("    {idx_line}");
 
     let input = crate::ocd::prompt::user_input()?;
     reorder_fields(&fields, &input)

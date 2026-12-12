@@ -1,7 +1,7 @@
 //! Metadata extracted before destructive DOM cleanup.
 //!
 //! Only Article/BlogPosting JSON-LD objects contribute article fields. Arrays and
-//! `@graph` wrappers are traversed; unrelated WebSite objects are ignored. Invalid
+//! `@graph` wrappers are traversed; unrelated `WebSite` objects are ignored. Invalid
 //! JSON-LD produces a warning, never a failed download. Dates remain source strings
 //! (no locale guessing), and no author, description, or publication date is invented.
 //! Frontmatter uses JSON-encoded values, a YAML-compatible subset, rather than
@@ -33,12 +33,12 @@ pub struct Metadata {
 }
 
 /// Compile an internal CSS selector without panicking.
-pub(crate) fn selector(css: &str) -> Result<Selector> {
+pub fn selector(css: &str) -> Result<Selector> {
     Selector::parse(css).map_err(|error| anyhow::anyhow!("invalid CSS selector {css:?}: {error}"))
 }
 
 /// Resolve only HTTP(S) URLs. Used for canonical, social-image, and base URLs.
-pub(crate) fn web_url(base: &Url, value: &str) -> Option<Url> {
+pub fn web_url(base: &Url, value: &str) -> Option<Url> {
     base.join(value.trim())
         .ok()
         .filter(|url| matches!(url.scheme(), "http" | "https"))
@@ -46,7 +46,7 @@ pub(crate) fn web_url(base: &Url, value: &str) -> Option<Url> {
 
 /// Read original metadata without modifying the DOM.
 ///
-/// Title priority: OpenGraph, Twitter, article H1, other H1, HTML title, hostname.
+/// Title priority: `OpenGraph`, Twitter, article H1, other H1, HTML title, hostname.
 /// A titleless page uses the final URL hostname (or `page` without a hostname),
 /// so its archive folder has a recognizable fallback rather than a generic title.
 /// JSON-LD fills missing article fields. This intentionally does not implement a
@@ -95,7 +95,7 @@ impl MetaTags {
     }
 }
 
-/// Highest-priority source: OpenGraph, Twitter and plain meta tags.
+/// Highest-priority source: `OpenGraph`, Twitter and plain meta tags.
 fn from_meta_tags(doc: &Html, meta: &MetaTags, base: &Url) -> Result<Metadata> {
     let mut result = Metadata {
         published: meta.first(&["article:published_time", "datepublished"]),
@@ -147,7 +147,7 @@ fn apply_dom_fallbacks(doc: &Html, result: &mut Metadata) -> Result<()> {
     Ok(())
 }
 
-/// OpenGraph, Twitter, article H1, other H1, HTML title, then hostname or `page`.
+/// `OpenGraph`, Twitter, article H1, other H1, HTML title, then hostname or `page`.
 fn title(doc: &Html, meta: &MetaTags, final_url: &Url) -> Result<String> {
     if let Some(title) = meta.first(&["og:title", "twitter:title"]) {
         return Ok(title);
@@ -438,8 +438,8 @@ mod tests {
             authors(r#"["Ann",{"name":"Bob"},{"url":"x"},7,"Ann",""]"#),
             ["Ann", "Bob"]
         );
-        assert!(authors("null").is_empty());
-        assert!(authors(r#"{"name":["Ann"]}"#).is_empty());
+        assert_eq!(authors("null"), Vec::<String>::new());
+        assert_eq!(authors(r#"{"name":["Ann"]}"#), Vec::<String>::new());
     }
 
     #[test]
@@ -449,7 +449,7 @@ mod tests {
         };
         assert_eq!(tags(r#"" sql , rust,,sql ""#), ["sql", "rust"]);
         assert_eq!(tags(r#"["a, b", 3, " c ", "a, b"]"#), ["a, b", "c"]);
-        assert!(tags("7").is_empty());
+        assert_eq!(tags("7"), Vec::<String>::new());
     }
 
     #[test]

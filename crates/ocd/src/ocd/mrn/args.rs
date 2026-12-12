@@ -8,8 +8,12 @@ use std::path::PathBuf;
 
 /// Arguments to the Mass Re-Name
 #[derive(Clone, Debug, Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each bool is an independent command-line flag"
+)]
 #[command(args_conflicts_with_subcommands = true)]
-pub(crate) struct MassRenameArgs {
+pub struct MassRenameArgs {
     #[arg(action = clap::ArgAction::Count)]
     #[arg(help = r#"Sets the verbosity level.
 Default is low, one medium, two high, three or more debug."#)]
