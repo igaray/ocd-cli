@@ -19,7 +19,8 @@ Other work similar to this:
 * [Donearm/Renamer](https://github.com/Donearm/Renamer)
 
 ### Requirements
-Rust must be installed to compile the executable.
+Rust must be installed to compile the executable. `ocd pkb dlurl` also needs
+[`rumdl`](https://github.com/rvben/rumdl) on `PATH` at run time.
 
 ### Installation
 The Makefile provides `install` and `uninstall` targets which will compile in
@@ -259,3 +260,30 @@ does not replace the output. Directories and symbolic links are rejected as
 destinations. Retrieval failures are non-fatal: their links receive a
 `TITLE UNKNOWN` title and details are written to the log. Filesystem, setup, and
 publication failures are fatal and return a nonzero exit status.
+
+### URL downloader
+
+```text
+Usage: ocd pkb dlurl [OPTIONS] <URL>
+```
+
+Downloads a webpage as portable Markdown with local images, in a new
+title-slug/URL-hash folder below `--output` (default: the current directory).
+The article is selected and cleaned before images are downloaded, and the
+result is formatted with `rumdl`, which must be installed. Options, policies
+and failure behavior are documented in
+[`crates/dlurl/README.md`](crates/dlurl/README.md).
+
+## Development
+
+The repository is a Cargo workspace: `crates/ocd` builds the `ocd` binary and
+`crates/dlurl` is the library behind `ocd pkb dlurl`. Lints, formatting, the
+pinned toolchain and dependency versions are set once at the workspace root and
+apply to every crate.
+
+```sh
+cargo fmt --all --check
+cargo lint              # clippy, whole workspace, all targets, -D warnings
+cargo test --workspace
+make complexity         # rank functions by cognitive complexity
+```

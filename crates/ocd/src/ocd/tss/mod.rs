@@ -1,0 +1,278 @@
+//! Time Stamp Sorter
+//!
+//! This command sorts image files into folders named after a date extracted from the image.
+
+use crate::ocd::date::Date;
+use crate::ocd::date::DateSource;
+use crate::ocd::date::exif_date;
+use crate::ocd::date::filename_date;
+use crate::ocd::date::metadata_date;
+use crate::ocd::execution::Execution;
+use crate::ocd::execution::Presentation;
+use crate::ocd::execution::carry_out;
+use crate::ocd::options::Speaker;
+use crate::ocd::options::Verbosity;
+use crate::ocd::plan::Action;
+use crate::ocd::plan::Plan;
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::bail;
+use clap::Args;
+use std::path::Path;
+use std::path::PathBuf;
+use walkdir::WalkDir;
+
+/// Arguments to the time stamp sort command.
+#[derive(Clone, Debug, Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each bool is an independent command-line flag"
+)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct TimeStampSortArgs {
+    #[arg(action = clap::ArgAction::Count)]
+    #[arg(help = r#"Sets the verbosity level.
+Default is low, one medium, two high, three or more debug."#)]
+    #[arg(short = 'v')]
+    verbosity: u8,
+
+    #[arg(help = "Silences all output.")]
+    #[arg(long)]
+    silent: bool,
+
+    #[arg(default_value = "./")]
+    #[arg(help = "Run inside a given directory.")]
+    #[arg(long)]
+    #[arg(short = 'd')]
+    dir: PathBuf,
+
+    #[arg(help = "Do not effect any changes on the filesystem.")]
+    #[arg(long = "dry-run")]
+    dry_run: bool,
+
+    #[arg(help = "Create undo script.")]
+    #[arg(long)]
+    #[arg(short = 'u')]
+    undo: bool,
+
+    #[arg(help = "Do not ask for confirmation.")]
+    #[arg(long)]
+    yes: bool,
+
+    #[arg(help = "Rename files by calling `git mv`.")]
+    #[arg(long)]
+    git: bool,
+
+    #[arg(help = "Recurse directories.")]
+    #[arg(long)]
+    #[arg(short = 'r')]
+    recurse: bool,
+
+    #[arg(help = "Restricts sources for inferring the image date.")]
+    #[arg(long)]
+    source: bool,
+}
+
+impl Speaker for TimeStampSortArgs {
+    fn verbosity(&self) -> Verbosity {
+        crate::ocd::options::Verbosity::new(self.silent, self.verbosity)
+    }
+}
+
+pub fn run(config: &TimeStampSortArgs) -> Result<()> {
+    if config.source {
+        bail!("--source is not implemented yet");
+    }
+
+    // Initialize plan
+    let plan = create_plan(config)?;
+
+    // Low and Medium verbosity use the short presentation, High and Debug the
+    // long one.
+    let presentation = match config.verbosity() {
+        Verbosity::Silent => None,
+        Verbosity::Low | Verbosity::Medium => Some(Presentation::Short),
+        Verbosity::High | Verbosity::Debug => Some(Presentation::Long),
+    };
+    let options = Execution {
+        dry_run: config.dry_run,
+        undo: config.undo,
+        yes: config.yes,
+        verbosity: config.verbosity(),
+    };
+    carry_out(&plan, presentation, options)
+}
+
+/// Walks the directory and plans a move for every regular file that
+/// [`plan_moves`] accepts.
+fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
+    let max_depth = if config.recurse { usize::MAX } else { 1 };
+    let walker = WalkDir::new(&config.dir)
+        .max_depth(max_depth)
+        .sort_by_file_name();
+    let mut files = Vec::new();
+    for entry in walker {
+        let entry =
+            entry.with_context(|| format!("failed to list files in {}", config.dir.display()))?;
+        if entry.path().is_file() {
+            files.push(entry.into_path());
+        }
+    }
+    plan_moves(&config.dir, files, find_date)
+}
+
+/// Plans a move into a date directory below `dir` for every file that is an
+/// image, is not hidden, and for which `date_of` finds a date. `date_of`
+/// decides where dates come from, so this function does not read the files.
+fn plan_moves(
+    dir: &Path,
+    files: impl IntoIterator<Item = PathBuf>,
+    date_of: impl Fn(&Path) -> Result<Option<(DateSource, Date)>>,
+) -> Result<Plan> {
+    let mut plan = Plan::new();
+    for file in files {
+        if !crate::ocd::files::is_hidden(&file)
+            && is_image(&file)
+            && let Some((source, date)) = date_of(&file)?
+        {
+            let action = Action::Move {
+                date_source: Some(source),
+                path: date_directory(dir, date),
+            };
+            plan.insert(file, action);
+        }
+    }
+    Ok(plan)
+}
+
+/// The directory below `dir` that holds the files of `date`.
+fn date_directory(dir: &Path, date: Date) -> PathBuf {
+    dir.join(date.to_string())
+}
+
+/// Returns true if the directory entry has an extension of `jpg`, `jpeg`, `tif`, `tiff`, `webp`, or `png`.
+fn is_image(entry: &Path) -> bool {
+    entry
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|ext| {
+            ext.ends_with("jpg")
+                || ext.ends_with("jpeg")
+                || ext.ends_with("tif")
+                || ext.ends_with("tiff")
+                || ext.ends_with("webp")
+                || ext.ends_with("png")
+        })
+}
+
+/// Finds the date of a file.
+/// - It first tries to find a date in the file name, by matching it against a regex.
+/// - If that fails, it tries to examine the EXIF data to find a datetime field.
+/// - If that fails, it tries to figure out a data from the filesystem metadata,
+///   by looking at the created date field. If however the creation date is today,
+///   it is discarded as we can assume that the original creation date has been lost.
+fn find_date(path: &Path) -> Result<Option<(DateSource, Date)>> {
+    Ok(filename_date(path)?
+        .or_else(|| exif_date(path))
+        .or_else(|| metadata_date(path)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DATE: Date = Date {
+        year: 2024,
+        month: 2,
+        day: 29,
+    };
+
+    /// The planned moves as `(file, directory)`, with every file dated `DATE`.
+    fn moves(dir: &str, files: &[&str]) -> Vec<(String, String)> {
+        let files = files.iter().map(PathBuf::from);
+        let plan = plan_moves(Path::new(dir), files, |_| {
+            Ok(Some((DateSource::Exif, DATE)))
+        })
+        .unwrap();
+        plan.actions
+            .iter()
+            .map(|(src, action)| {
+                let file = src.display().to_string();
+                (file, action.path().display().to_string())
+            })
+            .collect()
+    }
+
+    fn pair(file: &str, directory: &str) -> (String, String) {
+        (file.to_string(), directory.to_string())
+    }
+
+    #[test]
+    fn image_extensions_are_recognized() {
+        for name in ["a.jpg", "a.jpeg", "a.tif", "a.tiff", "a.webp", "a.png"] {
+            assert!(is_image(Path::new(name)), "{name}");
+        }
+        for name in ["a.txt", "a.gif", "jpg", "a.jpg.txt", "a"] {
+            assert!(!is_image(Path::new(name)), "{name}");
+        }
+    }
+
+    /// CURRENT BEHAVIOR: matching is by suffix and is case-sensitive.
+    #[test]
+    fn image_matching_is_by_suffix_and_case_sensitive() {
+        assert!(is_image(Path::new("a.xjpg")));
+        assert!(!is_image(Path::new("a.JPG")));
+    }
+
+    #[test]
+    fn date_directory_is_named_after_the_date() {
+        assert_eq!(
+            date_directory(Path::new("./photos"), DATE),
+            Path::new("./photos/2024-02-29")
+        );
+    }
+
+    #[test]
+    fn images_move_to_the_date_directory_below_the_given_directory() {
+        assert_eq!(
+            moves("./in", &["./in/a.jpg", "./in/sub/b.png"]),
+            [
+                pair("./in/a.jpg", "./in/2024-02-29"),
+                pair("./in/sub/b.png", "./in/2024-02-29")
+            ]
+        );
+    }
+
+    #[test]
+    fn hidden_files_and_other_file_types_are_not_planned() {
+        assert_eq!(moves(".", &["./.hidden.jpg", "./notes.txt"]), []);
+    }
+
+    #[test]
+    fn files_without_a_date_are_not_planned() {
+        let files = vec![PathBuf::from("./a.jpg")];
+        let plan = plan_moves(Path::new("."), files, |_| Ok(None)).unwrap();
+        assert!(plan.actions.is_empty());
+    }
+
+    #[test]
+    fn the_date_source_is_recorded_on_the_move() {
+        let files = vec![PathBuf::from("./a.jpg")];
+        let plan = plan_moves(Path::new("."), files, |_| {
+            Ok(Some((DateSource::Filesystem, DATE)))
+        })
+        .unwrap();
+        let rendered = plan.render_long();
+        assert!(
+            rendered.contains("date source: Some(Filesystem)"),
+            "{rendered}"
+        );
+    }
+
+    #[test]
+    fn a_failing_date_lookup_stops_planning() {
+        let files = vec![PathBuf::from("./a.jpg")];
+        let failed = plan_moves(Path::new("."), files, |_| anyhow::bail!("no date"));
+        assert!(failed.is_err());
+    }
+}

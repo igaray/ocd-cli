@@ -1,0 +1,9 @@
+# Complexity limits. The lints are enabled in Cargo.toml. `make complexity` ranks functions.
+cognitive-complexity-threshold = 10
+excessive-nesting-threshold = 4
+
+# Panics are denied in Cargo.toml. Unit tests may still use them.
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
+allow-indexing-slicing-in-tests = true

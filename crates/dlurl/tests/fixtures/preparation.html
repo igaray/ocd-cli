@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><title>Fallback - Site</title>
+<base href="https://example.com/assets/">
+<meta property="og:title" content="Article: SQL &amp; Rust">
+<meta property="article:published_time" content="2022-09-06">
+<meta property="article:modified_time" content="2022-09-09">
+<link rel="canonical" href="/article">
+<script type="application/ld+json">{"@graph":[{"@type":"WebSite","author":"Wrong author"},{"@type":"Article","author":[{"name":"Horia"}],"keywords":["sql","book summary"]}]}</script>
+<style>body { color:red }</style><script>LEAKED_HEAD_SCRIPT</script></head>
+<body><nav>Preserve until article selection</nav>
+<article><h1>Article: SQL &amp; Rust</h1><p>Important introduction.</p>
+<figure><img src=cover.png alt="Book cover"><figcaption>Useful caption</figcaption></figure>
+<img src='./cover.png#duplicate'><img src="broken.png?x=1&amp;y=2">
+<p><a href="../reference">Reference</a> <a href="#note">Footnote</a></p>
+<pre><code class="language-html">&lt;script&gt;literal example&lt;/script&gt;
+
+keep whitespace</code></pre>
+<script type="math/tex; mode=display">x^2 + y^2</script>
+<aside hidden id="note">Important footnote</aside>
+<script>LEAKED_BODY_SCRIPT</script><p onclick="evil()" style="color:red">Keep text</p>
+<a href="java&#x0a;script:alert(1)">unsafe link text</a>
+<iframe title="Lecture" src="/lecture" srcdoc="evil"></iframe>
+</article><footer>Preserve attribution</footer></body></html>

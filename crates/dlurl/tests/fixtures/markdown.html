@@ -1,0 +1,43 @@
+<h1>Title with <code>code</code> and <em>emphasis</em></h1>
+<p>Intro paragraph with a <a href="https://example.com/a?x=1&amp;y=2">link</a>, <strong>bold</strong> and inline <code>let x = `y`;</code> code.</p>
+<p>Edge inline code: <code>`</code>, <code> padded </code>, <samp>samp ``two``</samp>, <code>a|b</code>.</p>
+<h2 id="lists">Lists</h2>
+<ul><li>One</li><li>Two<ul><li>Nested * star</li><li>Nested <code>* code</code></li></ul></li></ul>
+<ol><li>First</li><li>Second</li></ol>
+<p>* not a bullet in source</p>
+<h3>Code blocks</h3>
+<pre><code class="language-rust">fn main() {
+    let s = "```";
+
+    println!("{s}");
+}
+</code></pre>
+<pre data-language="sql">select *<br>from t<br>where a &lt; b;</pre>
+<pre class="highlight-source-python">print("no trailing newline")</pre>
+<pre class="highlight-text-html-basic"><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre>
+<pre><code class="language-bad!lang">ignored language</code></pre>
+<pre>plain
+  indented
+* star line</pre>
+<h4>Tables</h4>
+<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td>x | y</td><td>extra</td></tr><tr><td>line<br>break</td></tr></tbody></table>
+<table><tr><td colspan="2">merged</td></tr><tr><td>a</td><td>b</td></tr></table>
+<table><caption>Captioned</caption><tr><td>a</td></tr></table>
+<table><tr><td><code>code cell</code></td></tr></table>
+<table></table>
+<h5>Math</h5>
+<p>Inline <dlurl-math>$a_b &lt; c$</dlurl-math> and display:</p>
+<dlurl-math>$$\sum_{i=0}^n i$$</dlurl-math>
+<p>KaTeX <span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x^2</annotation></semantics></math></span></span> inline.</p>
+<span class="katex-display"><span class="katex"><math><semantics><annotation encoding="application/x-tex">E = mc^2</annotation></semantics></math></span></span>
+<math display="block"><semantics><mi>y</mi><annotation encoding="application/x-tex">y_1</annotation></semantics></math>
+<math><mi>unknown</mi></math>
+<mjx-container><svg></svg></mjx-container>
+<h6>Media</h6>
+<video src="https://example.com/v.mp4" poster="https://example.com/p.jpg">Fallback <a href="https://example.com/v.mp4">download</a></video>
+<audio><source src="https://example.com/a.mp3"></audio>
+<video></video>
+<hr>
+<blockquote><p>Quoted <code>code</code></p></blockquote>
+<h2>Heading with <dlurl-math>$z$</dlurl-math> and * star</h2>
+<p>Last paragraph.</p>

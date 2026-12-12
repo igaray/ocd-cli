@@ -1,0 +1,155 @@
+# rumdl 0.3.0: all 89 supported rules explicitly enabled, including opt-in rules.
+# Rule descriptions: https://rumdl.dev/rules/
+# Per-rule documentation: https://rumdl.dev/mdNNN/ (use the lowercase rule ID).
+# MD002, MD006, MD008, MD015, MD016 and MD017 are not implemented.
+# MD096: Table rows should be sorted by a named column.
+# MD096 appears in the current docs but is unavailable in rumdl 0.3.0.
+# After upgrading to a version that supports it, add "MD096" to enable
+# and configure [MD096] column to select the column to sort by.
+
+[global]
+# An explicit list also enables rules that are disabled by default.
+enable = [
+    "MD001", # Headings should only increment by one level at a time
+    "MD003", # Heading style should be consistent
+    "MD004", # Unordered list style
+    "MD005", # Inconsistent indentation for list items at the same level
+    "MD007", # Unordered list indentation
+    "MD009", # No trailing spaces
+    "MD010", # No hard tabs
+    "MD011", # Reversed link syntax
+    "MD012", # No multiple consecutive blank lines
+    "MD013", # Line length
+    "MD014", # Code blocks should show output when appropriate
+    "MD018", # No space after hash on atx style heading
+    "MD019", # Multiple spaces after hash on atx style heading
+    "MD020", # No space inside hashes on closed atx style heading
+    "MD021", # Multiple spaces inside hashes on closed atx style heading
+    "MD022", # Headings should be surrounded by blank lines
+    "MD023", # Headings must start at the beginning of the line
+    "MD024", # Multiple headings with the same content
+    "MD025", # Multiple top-level headings in the same document
+    "MD026", # Trailing punctuation in heading
+    "MD027", # Multiple spaces after blockquote symbol
+    "MD028", # Blank line inside blockquote
+    "MD029", # Ordered list item prefix
+    "MD030", # Spaces after list markers
+    "MD031", # Fenced code blocks should be surrounded by blank lines
+    "MD032", # Lists should be surrounded by blank lines
+    "MD033", # Inline HTML
+    "MD034", # Bare URL used
+    "MD035", # Horizontal rule style
+    "MD036", # Emphasis used instead of a heading
+    "MD037", # Spaces inside emphasis markers
+    "MD038", # Spaces inside code span elements
+    "MD039", # Spaces inside link text
+    "MD040", # Fenced code blocks should have a language specified
+    "MD041", # First line in a file should be a top-level heading
+    "MD042", # No empty links
+    "MD043", # Required heading structure
+    "MD044", # Proper names should have consistent capitalization
+    "MD045", # Images should have alternate text
+    "MD046", # Code block style
+    "MD047", # Files should end with a single newline character
+    "MD048", # Code fence style
+    "MD049", # Emphasis style should be consistent
+    "MD050", # Strong style should be consistent
+    "MD051", # Link fragments should be valid heading IDs
+    "MD052", # References should be defined
+    "MD053", # Link and image reference definitions should be needed
+    "MD054", # Link and image style
+    "MD055", # Table pipe style should be consistent
+    "MD056", # Table column count should be consistent
+    "MD057", # Relative links should exist
+    "MD058", # Tables should be surrounded by blank lines
+    "MD059", # Link text should be descriptive
+    "MD060", # Table formatting should be consistent
+    "MD061", # Certain terms should not be used
+    "MD062", # No whitespace in link destinations
+    "MD063", # Heading text capitalization style
+    "MD064", # Multiple consecutive spaces in content
+    "MD065", # Horizontal rules should be surrounded by blank lines
+    "MD066", # Footnote references should have definitions and vice versa
+    "MD067", # Footnote definitions should appear in order of reference
+    "MD068", # Footnote definitions should not be empty
+    "MD069", # Duplicate markers like `- - text` from copy-paste
+    "MD070", # Nested code fences should use a longer outer fence
+    "MD071", # Frontmatter should be followed by a blank line
+    "MD072", # Frontmatter keys should be sorted (YAML/TOML/JSON)
+    "MD073", # Table of Contents should match headings
+    "MD074", # Nav entries should point to existing files
+    "MD075", # Orphaned table rows or headerless pipe content
+    "MD076", # List item spacing should be consistent
+    "MD077", # List continuation content indentation
+    "MD078", # Executable Quarto chunks should have a label
+    "MD079", # Quarto chunk labels must not contain whitespace
+    "MD080", # Heading anchors (slugs) must be unique
+    "MD081", # Excessive bold/italic emphasis in prose
+    "MD082", # Headings must have content before the next heading
+    "MD083", # Detect mojibake due to encoding issues
+    "MD084", # Invisible or discouraged Unicode characters should be intentional
+    "MD085", # Paragraph continuation lines should not be indented
+    "MD086", # Comment openers should have a closer
+    "MD087", # Disable comments should suppress something
+    "MD088", # Quotes and dashes should be replaced with ASCII equivalents
+    "MD089", # CJK letters and Latin letters or digits should be separated by a space
+    "MD090", # Horizontal rules should not precede headings
+    "MD091", # Markdown in an HTML block renders as text
+    "MD092", # Unresolved conflicts prevent formatting
+    "MD093", # Headings should not contain inline formatting
+    "MD094", # File content should be valid UTF-8
+    "MD095", # Confusable non-ASCII characters in link destinations
+]
+disable = []
+
+# Preserve the existing file-selection policy. These exclude files, not rules.
+exclude = [
+    ".git",
+    ".github",
+    "node_modules",
+    "vendor",
+    "dist",
+    "build",
+    "target",
+    "CHANGELOG.md",
+    "LICENSE.md",
+]
+respect-gitignore = true
+flavor = "standard"
+
+# All other rule options use rumdl defaults.
+# Enabled does not mean applicable to every document:
+# - MD043 needs required heading patterns.
+# - MD044 needs proper names to check.
+# - MD061 needs forbidden terms to check.
+# - MD073 checks TOCs identified by supported markers.
+# - MD074 requires the mkdocs flavor and MkDocs navigation configuration.
+# - MD078 and MD079 apply to executable Quarto chunks.
+# Do not invent document structure or terminology just to activate a check.
+
+# MD004: Unordered list style.
+[MD004]
+style = "dash"
+
+# MD007: Unordered list indentation.
+[MD007]
+indent = 2
+
+# MD013: Line length. Preserve the existing exceptions for code and tables.
+[MD013]
+line-length = 80
+code-blocks = false
+tables = false
+headings = true
+
+# MD043: Required heading structure.
+[MD043]
+# headings = ["# Overview", "## Installation", "## Usage"]
+
+# MD044: Proper names should have consistent capitalization.
+[MD044]
+# names = ["rumdl", "Markdown", "GitHub"]
+
+# MD061: Certain terms should not be used.
+[MD061]
+# terms = ["TODO", "FIXME"]
