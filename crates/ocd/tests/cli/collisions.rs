@@ -1,5 +1,5 @@
-//! A plan that would overwrite or lose a file is rejected before anything
-//! changes, also under `--dry-run`.
+//! A plan that would overwrite or lose a file, or move one out of its
+//! directory, is rejected before anything changes, also under `--dry-run`.
 
 use crate::common::listing;
 use crate::common::ocd;
@@ -107,4 +107,17 @@ fn a_rename_that_only_changes_case_is_allowed() {
     let dir = tree(&["ABC.txt"]);
     ocd(&dir).args(["mrn", "--yes", "cl"]).assert().success();
     assert_eq!(listing(&dir), ["abc.txt"]);
+}
+
+#[test]
+fn a_rule_that_would_move_a_file_out_of_its_directory_is_refused() {
+    let dir = tree(&["sub/a b.txt"]);
+    for mode in ["--yes", "--dry-run"] {
+        ocd(&dir)
+            .args(["mrn", mode, "--dir", "sub", "i 0 '../'"])
+            .assert()
+            .code(1)
+            .stderr("Error: sub/a b.txt: `../a b` is not a plain file name\n");
+    }
+    assert_eq!(listing(&dir), ["sub/", "sub/a b.txt"]);
 }

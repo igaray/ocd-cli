@@ -22,7 +22,9 @@ use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
 use anyhow::Result;
 use anyhow::anyhow;
+use anyhow::bail;
 use std::path::Path;
+use std::path::PathBuf;
 
 pub mod args;
 mod lalrpop;
@@ -119,59 +121,59 @@ fn apply_instruction(
         match instruction {
             Instruction::Sanitize => {
                 let filename = apply_sanitize(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::CaseLower => {
                 let filename = apply_lower_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::CaseUpper => {
                 let filename = apply_upper_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::CaseTitle => {
                 let filename = apply_title_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::CaseSentence => {
                 let filename = apply_sentence_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::JoinCamel => {
                 let filename = apply_join_camel_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::JoinSnake => {
                 let filename = apply_join_snake_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::JoinKebab => {
                 let filename = apply_join_kebab_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::SplitCamel => {
                 let filename = apply_split_camel_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::SplitSnake => {
                 let filename = apply_split_snake_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::SplitKebab => {
                 let filename = apply_split_kebab_case(filename);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::Replace { pattern, replace } => {
                 let filename = apply_replace(filename, pattern, replace);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::Insert { position, text } => {
                 let filename = apply_insert(filename, text, position);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::Delete { from, to } => {
                 let filename = apply_delete(filename, *from, to);
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::PatternMatch {
                 match_pattern: pattern,
@@ -179,9 +181,13 @@ fn apply_instruction(
             } => {
                 let filename =
                     pattern_match::apply(verbosity, index, src, filename, pattern, replace)?;
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
             Instruction::ExtensionAdd(extension) => {
+                // `set_extension` panics on a path separator.
+                if extension.chars().any(std::path::is_separator) {
+                    bail!("{}: `{extension}` is not a plain extension", path.display());
+                }
                 path.set_extension(extension);
             }
             Instruction::ExtensionRemove => {
@@ -189,10 +195,30 @@ fn apply_instruction(
             }
             Instruction::Reorder => {
                 let filename = apply_interactive_reorder(filename)?;
-                rename_file(path, filename);
+                set_stem(path, &filename)?;
             }
         }
     }
+    Ok(())
+}
+
+/// Gives `path` the new stem `stem`, keeping its directory and extension.
+///
+/// The result must stay a plain file name in the same directory: a stem that
+/// is empty, is `.` or `..`, or contains a path separator is an error, so no
+/// rule text can move a file somewhere else. This holds after every
+/// instruction, not only at the end of the program.
+fn set_stem(path: &mut PathBuf, stem: &str) -> Result<()> {
+    let mut renamed = path.clone();
+    rename_file(&mut renamed, stem.to_string());
+    let plain = !stem.is_empty()
+        && !stem.chars().any(std::path::is_separator)
+        && renamed.file_name().is_some()
+        && renamed.parent() == path.parent();
+    if !plain {
+        bail!("{}: `{stem}` is not a plain file name", path.display());
+    }
+    *path = renamed;
     Ok(())
 }
 

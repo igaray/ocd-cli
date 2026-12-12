@@ -65,11 +65,14 @@ Do these before adding features.
   compared as written, so two different destinations that a case-insensitive
   filesystem treats as one name are not detected; and chained renames are
   refused, not reordered or staged.
-- **MRN destination confinement:** require every generated MRN filename to be
-  exactly one normal path component with the same parent as its source. Reject
-  absolute paths, separators, `.`/`..`, and extension or replacement text that
-  escapes the selected directory. Validate this after all transformations and
-  before presentation; TSS remains allowed to move files intentionally.
+- **MRN destination confinement:** done, in `mrn::set_stem`. A new name must
+  stay a plain file name in the same directory: an empty stem, `.`, `..`, a
+  path separator or an absolute path is an error, and so is a path separator
+  in an added extension (which used to panic). Remaining: the check runs after
+  every instruction, so a program whose intermediate name is empty or contains
+  a separator is refused even if a later instruction would repair it. Checking
+  only the final name needs the interpreter to work on the name as text rather
+  than on the path; do that together with #33.
 - **Git-aware shared execution:** in `fs_rename_file`, replace `.expect()` with
   `?`, check `output.status.success()`, and return an `io::Error` containing
   status and stderr. Do not continue executing a plan after a failed action.
