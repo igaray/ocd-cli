@@ -1,0 +1,110 @@
+//! A plan that would overwrite or lose a file is rejected before anything
+//! changes, also under `--dry-run`.
+
+use crate::common::listing;
+use crate::common::ocd;
+use crate::common::tree;
+use assert_fs::prelude::*;
+use predicates::prelude::*;
+
+/// Runs `ocd` with `args`, expects it to refuse the plan with `problem`, and
+/// returns nothing: the caller checks the tree.
+fn refused(dir: &assert_fs::TempDir, args: &[&str], problem: &str) {
+    ocd(dir)
+        .args(args)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::starts_with(
+            "Error: unsafe plan, nothing was changed:\n",
+        ))
+        .stderr(predicate::str::contains(problem));
+}
+
+#[test]
+fn two_files_that_would_get_the_same_name_are_refused() {
+    let dir = tree(&[]);
+    dir.child("a 1.txt").write_str("one").unwrap();
+    dir.child("a_1.txt").write_str("two").unwrap();
+    dir.child("b 2.txt").write_str("three").unwrap();
+    dir.child("b-2.txt").write_str("four").unwrap();
+    let problem = "`./b 2.txt` and `./b-2.txt` would both become `./b_2.txt`";
+    for mode in ["--yes", "--dry-run"] {
+        refused(&dir, &["mrn", mode, "rsu,rdu"], problem);
+    }
+    assert_eq!(listing(&dir), ["a 1.txt", "a_1.txt", "b 2.txt", "b-2.txt"]);
+    dir.child("a_1.txt").assert("two");
+}
+
+#[test]
+fn a_name_that_is_already_taken_is_refused() {
+    let dir = tree(&[]);
+    dir.child("a 1.txt").write_str("one").unwrap();
+    dir.child("a_1.txt").write_str("two").unwrap();
+    refused(
+        &dir,
+        &["mrn", "--yes", "rsu"],
+        "`./a 1.txt` would overwrite `./a_1.txt`, which already exists",
+    );
+    dir.child("a 1.txt").assert("one");
+    dir.child("a_1.txt").assert("two");
+}
+
+#[test]
+fn a_rename_onto_a_file_the_plan_also_renames_is_refused() {
+    let dir = tree(&["a.txt", "aa.txt"]);
+    refused(
+        &dir,
+        &["mrn", "--yes", "i 0 'a'"],
+        "`./a.txt` would become `./aa.txt`, which the plan also renames",
+    );
+    assert_eq!(listing(&dir), ["a.txt", "aa.txt"]);
+}
+
+#[test]
+fn renaming_a_directory_and_a_file_inside_it_is_refused() {
+    let dir = tree(&["Some Dir/Some File.txt"]);
+    refused(
+        &dir,
+        &["mrn", "--yes", "--recurse", "--mode", "all", "rsu"],
+        "`./Some Dir/Some File.txt` is inside `./Some Dir`, which the plan also renames",
+    );
+    assert_eq!(listing(&dir), ["Some Dir/", "Some Dir/Some File.txt"]);
+}
+
+#[test]
+fn images_with_the_same_name_and_date_are_refused() {
+    let dir = tree(&["one/2024-02-29.jpg", "two/2024-02-29.jpg"]);
+    refused(
+        &dir,
+        &["tss", "--yes", "--recurse"],
+        "`./one/2024-02-29.jpg` and `./two/2024-02-29.jpg` would both become \
+         `./2024-02-29/2024-02-29.jpg`",
+    );
+    assert_eq!(
+        listing(&dir),
+        ["one/", "one/2024-02-29.jpg", "two/", "two/2024-02-29.jpg"]
+    );
+}
+
+#[test]
+fn an_image_already_present_in_its_date_directory_is_refused() {
+    let dir = tree(&[]);
+    dir.child("2024-02-29.jpg").write_str("new").unwrap();
+    dir.child("2024-02-29/2024-02-29.jpg")
+        .write_str("old")
+        .unwrap();
+    refused(
+        &dir,
+        &["tss", "--yes"],
+        "`./2024-02-29.jpg` would overwrite `./2024-02-29/2024-02-29.jpg`, which already exists",
+    );
+    dir.child("2024-02-29/2024-02-29.jpg").assert("old");
+}
+
+/// On a case-insensitive filesystem the new name "exists": it is the file itself.
+#[test]
+fn a_rename_that_only_changes_case_is_allowed() {
+    let dir = tree(&["ABC.txt"]);
+    ocd(&dir).args(["mrn", "--yes", "cl"]).assert().success();
+    assert_eq!(listing(&dir), ["abc.txt"]);
+}

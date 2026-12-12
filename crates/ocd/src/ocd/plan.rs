@@ -43,6 +43,17 @@ impl Action {
     }
 }
 
+impl Action {
+    /// The complete path of `src` after the action: the new name, or the
+    /// directory joined with the file name of `src`.
+    pub(crate) fn destination(&self, src: &Path) -> Result<PathBuf> {
+        Ok(match self {
+            Self::Move { path, .. } => path.join(file_name(src)?),
+            Self::Rename { path } => path.clone(),
+        })
+    }
+}
+
 impl Display for Action {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{self:?}")
@@ -101,6 +112,14 @@ impl Plan {
             self.dirs.insert(path.clone());
         }
         self.actions.insert(src, action);
+    }
+
+    /// Every source with the complete path it ends up at.
+    pub(crate) fn final_destinations(&self) -> Result<BTreeMap<PathBuf, PathBuf>> {
+        self.actions
+            .iter()
+            .map(|(src, action)| Ok((src.clone(), action.destination(src)?)))
+            .collect()
     }
 
     /// One line per action, with sources and destinations in aligned columns.
@@ -170,10 +189,7 @@ impl Plan {
         let git = if self.use_git { "git " } else { "" };
         let mut lines = Vec::new();
         for (src, action) in &self.actions {
-            let current = match action {
-                Action::Move { path, .. } => path.join(file_name(src)?),
-                Action::Rename { path } => path.clone(),
-            };
+            let current = action.destination(src)?;
             lines.push(format!(
                 "{git}mv \"{}\" \"{}\"",
                 current.display(),

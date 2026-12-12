@@ -57,18 +57,14 @@ to closed issue #42; the open coverage issue is #43.
 
 Do these before adding features.
 
-- **Destination collision preflight:** validate a `Plan` before presentation or
-  execution. Resolve every action to its complete final destination first;
-  `Move(dir)` means `dir.join(source.file_name())`. Reject duplicate final
-  destinations and occupied destinations; `fs::rename` may otherwise overwrite
-  data, including when two TSS inputs share a basename and date.
-  Source-to-destination chains and cycles are also unsafe because
-  `Plan::execute()` follows `BTreeMap` source order. Initially reject any
-  destination that is another source in the plan; add temporary staging/order
-  resolution only if chained renames are required. Also reject plans that act
-  on both an ancestor directory and one of its descendants: renaming the parent
-  first invalidates the remaining source paths. Test occupied destinations,
-  duplicate TSS destinations, `A -> B -> C`, `A <-> B`, and nested directories.
+- **Destination collision preflight:** done, in `preflight.rs`, called from
+  `execution::carry_out` before presentation and also for `--dry-run`. A plan
+  is refused when two sources share a final destination, a destination exists
+  on disk as another file, a destination is another source of the plan (chains
+  and swaps), or a source is inside another source. Remaining: paths are
+  compared as written, so two different destinations that a case-insensitive
+  filesystem treats as one name are not detected; and chained renames are
+  refused, not reordered or staged.
 - **MRN destination confinement:** require every generated MRN filename to be
   exactly one normal path component with the same parent as its source. Reject
   absolute paths, separators, `.`/`..`, and extension or replacement text that

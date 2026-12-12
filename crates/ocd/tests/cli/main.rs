@@ -11,6 +11,7 @@
     reason = "test code"
 )]
 
+mod collisions;
 mod common;
 mod mrn;
 mod pkb;

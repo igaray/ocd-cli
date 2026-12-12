@@ -1,10 +1,11 @@
-//! Carries out a finished [`Plan`]: present it, write the undo script, ask for
+//! Carries out a finished [`Plan`]: check it, present it, write the undo script, ask for
 //! confirmation and execute. Shared by every command that builds a plan, so
 //! this is the one place where a plan reaches the terminal and the filesystem.
 
 use crate::ocd::files::write_undo_script;
 use crate::ocd::options::Verbosity;
 use crate::ocd::plan::Plan;
+use crate::ocd::preflight;
 use crate::ocd::prompt::user_confirm;
 use anyhow::Result;
 
@@ -30,13 +31,15 @@ pub struct Execution {
     pub verbosity: Verbosity,
 }
 
-/// Presents `plan`, then writes the undo script and executes unless this is a
+/// Checks that `plan` is safe, presents it, then writes the undo script and
+/// executes unless this is a dry run. An unsafe plan is an error, also in a
 /// dry run. Execution needs `yes` or a confirmation from the user.
 pub fn carry_out(
     plan: &Plan,
     presentation: Option<Presentation>,
     options: Execution,
 ) -> Result<()> {
+    preflight::check(plan)?;
     match presentation {
         Some(Presentation::Short) => print!("{}", plan.render_short()),
         Some(Presentation::Long) => print!("{}", plan.render_long()),
