@@ -12,6 +12,7 @@ use crate::ocd::options::Verbosity;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
+use anyhow::bail;
 use rand::distributions::Distribution;
 use rand::distributions::Uniform;
 use regex::Regex;
@@ -104,13 +105,7 @@ pub fn apply(
                 new_filename.push_str(literal.as_str());
             }
             ReplacePatternComponent::ShaGenerator => {
-                let output = Command::new("sha256sum")
-                    .args([src.as_os_str()])
-                    .output()
-                    .context("failed to run `sha256sum`; ensure it is on PATH")?;
-                if output.status.success() {
-                    new_filename.push_str(sha_digest(&output.stdout)?);
-                }
+                new_filename.push_str(&sha256(src)?);
             }
             ReplacePatternComponent::RandomNumberGenerator {
                 start,
@@ -138,6 +133,24 @@ pub fn apply(
         }
     }
     Ok(new_filename)
+}
+
+/// The SHA-256 digest of the file at `path`, computed by `sha256sum`.
+fn sha256(path: &Path) -> Result<String> {
+    let output = Command::new("sha256sum")
+        .arg(path)
+        .output()
+        .context("failed to run `sha256sum`; ensure it is on PATH")?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        bail!(
+            "`sha256sum {}` failed ({}): {}",
+            path.display(),
+            output.status,
+            stderr.trim()
+        );
+    }
+    Ok(sha_digest(&output.stdout)?.to_string())
 }
 
 /// The 64 hexadecimal digits that start the output of `sha256sum`.

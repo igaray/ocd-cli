@@ -85,10 +85,10 @@ Do these before adding features.
   directories. Shell-escape every path, write through a temporary file, and
   atomically install the finished script. This provides recovery from returned
   errors, not crash-safe journaling.
-- **External SHA command:** report non-zero exits; a failed `sha256sum` is
-  skipped silently today. Spawn failures and short output are already errors.
-  Decide separately whether to replace the Linux-specific `sha256sum`
-  invocation for portability.
+- **External SHA command:** done. A `sha256sum` that cannot start, exits
+  non-zero or prints too little is an error. Still open as a separate
+  decision: replace the external command with an in-process hash. Recent
+  macOS ships `/sbin/sha256sum`, older ones and Windows do not.
 - **Path failures:** done. Plan presentation, glob traversal, rename execution
   and non-UTF-8 paths return errors instead of panicking; lossy conversion is
   used only for display.

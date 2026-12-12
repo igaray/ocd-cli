@@ -209,3 +209,56 @@ fn invalid_glob_is_an_error() {
             "Error: invalid glob pattern `./[`: ",
         ));
 }
+
+/// Puts a `sha256sum` that runs `script` on the `PATH` of the returned command.
+#[cfg(unix)]
+fn with_sha256sum(dir: &assert_fs::TempDir, script: &str) -> assert_cmd::Command {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = dir.child(".bin");
+    bin.create_dir_all().unwrap();
+    let stub = bin.child("sha256sum");
+    stub.write_str(&format!("#!/bin/sh\n{script}\n")).unwrap();
+    std::fs::set_permissions(stub.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut command = ocd(dir);
+    command.env("PATH", bin.path());
+    command
+}
+
+#[cfg(unix)]
+#[test]
+fn sha_generator_names_the_file_after_its_digest() {
+    let dir = tree(&["a.txt"]);
+    let digest = "0123456789abcdef".repeat(4);
+    with_sha256sum(&dir, &format!("echo \"{digest}  $1\""))
+        .args(["mrn", "--yes", "p '{X}' '{sha}'"])
+        .assert()
+        .success();
+    dir.child(format!("{digest}.txt"))
+        .assert(predicate::path::exists());
+}
+
+/// This used to be ignored: the digest was left out of the new name.
+#[cfg(unix)]
+#[test]
+fn a_failing_sha256sum_is_an_error() {
+    let dir = tree(&["a.txt"]);
+    with_sha256sum(&dir, "echo 'cannot read' >&2; exit 3")
+        .args(["mrn", "--yes", "p '{X}' 'x{sha}'"])
+        .assert()
+        .code(1)
+        .stderr("Error: `sha256sum ./a.txt` failed (exit status: 3): cannot read\n");
+    dir.child("a.txt").assert(predicate::path::exists());
+}
+
+#[test]
+fn a_missing_sha256sum_is_an_error() {
+    let dir = tree(&["a.txt"]);
+    ocd(&dir)
+        .env("PATH", dir.path())
+        .args(["mrn", "--yes", "p '{X}' '{sha}'"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::starts_with(
+            "Error: failed to run `sha256sum`; ensure it is on PATH: ",
+        ));
+}
