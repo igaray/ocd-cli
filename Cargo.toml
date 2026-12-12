@@ -7,13 +7,14 @@ authors = ["Iñaki Garay <igarai@gmail.com>"]
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
-homepage = "https://github.com/igaray/ocd-cli"
 repository = "https://github.com/igaray/ocd-cli"
 
 [workspace.dependencies]
 dlurl = { path = "crates/dlurl" }
 
 anyhow = "1"
+assert_cmd = "2"
+assert_fs = "1"
 chrono = "0.4"
 clap = { version = "4", features = ["derive", "cargo"] }
 dateparser = "0.2"
@@ -29,6 +30,7 @@ kamadak-exif = "0.6"
 lalrpop = { version = "0.22", features = ["lexer"] }
 lalrpop-util = { version = "0.22", features = ["lexer"] }
 logos = "0.14.2"
+predicates = "3"
 rand = "0.8"
 regex = "1"
 reqwest = { version = "0.12.24", features = ["gzip", "brotli", "deflate", "zstd"] }
@@ -41,10 +43,31 @@ tokio = { version = "1.48.0", features = ["macros", "rt-multi-thread", "fs", "io
 tracing = "0.1"
 url = "2"
 uuid = { version = "1", features = ["v7"] }
-walkdir = "2"
+walkdir = "3"
 
 # Shared by every crate through `[lints] workspace = true`.
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
 [workspace.lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+arithmetic_side_effects = "deny"
+as_conversions = "deny"
+exit = "deny"
+indexing_slicing = "deny"
+panic_in_result_fn = "deny"
+string_slice = "deny"
+unchecked_time_subtraction = "deny"
 # COMPLEXITY (thresholds live in clippy.toml). cognitive_complexity is a nursery lint.
 cognitive_complexity = "deny"
 excessive_nesting = "deny"
+# NO PANICS in non-test code: return an error instead. Tests are exempt
+# through the allow-*-in-tests switches in clippy.toml.
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+unwrap_used = "deny"

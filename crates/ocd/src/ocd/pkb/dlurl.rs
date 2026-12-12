@@ -1,16 +1,16 @@
 //! `ocd pkb dlurl`: command line for the `dlurl` library crate. This file owns
 //! only argument parsing and the call into the library.
 
+use anyhow::Context;
+use anyhow::Result;
 use clap::Args;
 use clap::ValueEnum;
-use std::error::Error;
-use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 use url::Url;
 
 #[derive(Clone, Debug, Args)]
-pub(crate) struct DlurlArgs {
+pub struct DlurlArgs {
     /// URL of the webpage to download
     pub(crate) url: Url,
 
@@ -49,7 +49,7 @@ pub(crate) struct DlurlArgs {
 
 /// Command-line mirror of [`dlurl::ExtractMode`], which stays free of clap.
 #[derive(Clone, Copy, Debug, ValueEnum)]
-pub(crate) enum ExtractMode {
+pub enum ExtractMode {
     /// Prefer a unique article/main, otherwise warn and retain the body.
     Auto,
     /// Keep all prepared body content, including comments and navigation.
@@ -65,7 +65,7 @@ impl From<ExtractMode> for dlurl::ExtractMode {
     }
 }
 
-pub(crate) fn run(args: &DlurlArgs) -> Result<(), Box<dyn Error>> {
+pub fn run(args: &DlurlArgs) -> Result<()> {
     let options = dlurl::Options {
         output: &args.output,
         timeout: Duration::from_secs(args.timeout),
@@ -73,24 +73,22 @@ pub(crate) fn run(args: &DlurlArgs) -> Result<(), Box<dyn Error>> {
         max_page_bytes: args.max_page_bytes,
         max_image_bytes: args.max_image_bytes,
         rumdl_timeout: Duration::from_secs(args.rumdl_timeout),
-        extract: args.extract.map(Into::into).unwrap_or_default(),
+        extract: args.extract.map_or_default(Into::into),
         content_selector: args.content_selector.as_deref(),
     };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()?;
-    // `{:#}` keeps the whole cause chain; `main` prints only the top-level message.
-    let markdown_path = runtime
-        .block_on(dlurl::run(&args.url, &options))
-        .map_err(|error| io::Error::other(format!("{error:#}")))?;
+        .build()
+        .context("failed to start the async runtime")?;
+    let markdown_path = runtime.block_on(dlurl::run(&args.url, &options))?;
     println!("saved {}", markdown_path.display());
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::ocd::Cli;
-    use crate::ocd::OcdCommand;
+    use crate::ocd::cli::Cli;
+    use crate::ocd::cli::OcdCommand;
     use crate::ocd::pkb::PkbCommand;
     use clap::Parser;
 
@@ -102,13 +100,20 @@ mod tests {
                 .into_iter()
                 .chain(extra.iter().copied()),
         )?;
-        let OcdCommand::Pkb(args) = cli.command else {
-            panic!("expected pkb command");
-        };
-        let PkbCommand::Dlurl(args) = args.command else {
-            panic!("expected dlurl command");
-        };
-        Ok(args)
+        match cli.command {
+            OcdCommand::Pkb(args) => match args.command {
+                PkbCommand::Dlurl(args) => Ok(args),
+                PkbCommand::BookmarkCleaner(_) => Err(wrong_command()),
+            },
+            _ => Err(wrong_command()),
+        }
+    }
+
+    fn wrong_command() -> clap::Error {
+        clap::Error::raw(
+            clap::error::ErrorKind::InvalidSubcommand,
+            "expected pkb dlurl",
+        )
     }
 
     #[test]

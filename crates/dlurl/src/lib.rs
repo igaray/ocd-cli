@@ -9,7 +9,7 @@
 //!
 //! Archives use a readable title slug and twelve hex digits of the final URL's
 //! SHA-256 hash. Existing paths are never reused: atomic directory reservation
-//! adds `-2`, `-3`, etc. See [`storage::create_archive_folder`] for the complete naming,
+//! adds `-2`, `-3`, etc. See `storage::create_archive_folder` for the complete naming,
 //! fallback, collision, concurrency, and failure policy.
 //!
 //! This file holds only the public options and the pipeline; the `ocd` binary
@@ -71,6 +71,16 @@ pub struct Options<'a> {
 
 /// Download `url` into a new archive folder below `options.output`.
 /// Returns the path of the saved Markdown file.
+///
+/// # Errors
+///
+/// Fails when the page cannot be fetched or is not HTML, when no content can
+/// be selected, when the archive cannot be written, or when `rumdl` is missing,
+/// fails or times out. A failed image download is a warning, not an error.
+#[expect(
+    clippy::future_not_send,
+    reason = "the parsed page (scraper::Html) is not Send and is kept across the downloads; callers drive this with block_on"
+)]
 pub async fn run(url: &Url, options: &Options<'_>) -> Result<PathBuf> {
     let client = reqwest::Client::builder()
         .user_agent(options.user_agent)

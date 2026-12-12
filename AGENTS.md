@@ -18,11 +18,12 @@ This is a Cargo workspace. `crates/ocd` (package `ocd-cli`) is the main crate an
 
 Code health rules apply to every crate:
 
-- Lints live in `[workspace.lints]` in the root `Cargo.toml`; each crate declares `[lints] workspace = true`. Thresholds are in `clippy.toml` (cognitive complexity 10, nesting 4).
+- Lints live in `[workspace.lints]` in the root `Cargo.toml`; each crate declares `[lints] workspace = true`. rustc's `unsafe_code` is denied and `missing_docs` is required for public items. Clippy's `pedantic` and `nursery` groups are denied, plus `arithmetic_side_effects`, `indexing_slicing`, `string_slice`, `as_conversions`, `panic_in_result_fn`, `exit` and `unchecked_time_subtraction`. Complexity thresholds are in `clippy.toml` (cognitive complexity 10, nesting 4).
 - `rustfmt.toml` and `rust-toolchain.toml` (pinned toolchain, edition 2024) are at the root.
 - Dependency versions live in `[workspace.dependencies]`; crates use `name.workspace = true`.
 - A new crate goes in `crates/` and inherits all of the above.
-- No hand-written code is exempt from the lints. Only the two generated LALRPOP parser modules carry an `#[allow]`.
+- Non-test code does not panic: `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!` and `unreachable!` are denied by clippy. Return an `anyhow` error with context instead. Unit tests are exempt (`clippy.toml`); integration test files opt out with a crate-level `#![allow]`.
+- Exceptions are `#[expect(..., reason = "...")]` on the item, never a blanket allow. There are three: `clippy::future_not_send` on `dlurl::run` (the parsed page is not `Send`) and `clippy::struct_excessive_bools` on the `mrn` and `tss` argument structs (command-line flags). The two generated LALRPOP parser modules allow every clippy group.
 
 ## Architecture
 
@@ -33,24 +34,26 @@ Code health rules apply to every crate:
 `crates/ocd/build.rs` does two things that matter when editing:
 
 1. Runs LALRPOP over all `.lalrpop` grammar files, generating parsers into `OUT_DIR`. The generated modules are pulled in via `include!(concat!(env!("OUT_DIR"), ...))` in `crates/ocd/src/ocd/mrn/lalrpop/mod.rs` and `crates/ocd/src/ocd/mrn/pattern_match/mod.rs` — so grammar changes require a rebuild, and grammar files won't show up in plain grep of compiled symbols.
-2. Embeds the git commit hash into the `VERSION_STR` env var, used by clap's `#[clap(version)]`. The output of `git rev-parse HEAD` is unwrapped: the build panics if `git` is not installed, and produces a malformed version string (e.g. `0.0.1-`) when building outside a git repo.
+2. Embeds the git commit hash into the `VERSION_STR` env var, used by clap's `#[clap(version)]`. Without `git`, or outside a git checkout, the version is the plain crate version.
 
 ### Parsing pipeline (mrn)
 
 There are two separate grammars, each with a Logos-derived lexer feeding a LALRPOP parser. Token-matching rules live in `#[derive(Logos)]` annotations on the `Token` enums (`mrn_tokens.rs`, `replace_pattern_tokens.rs`); the `*_lexer.rs` files are only handwritten iterator wrappers adapting Logos output to what LALRPOP expects.
 
-- **MRN instruction language** (`crates/ocd/src/ocd/mrn/lalrpop/`): parses the comma-separated rule string (e.g. `"cl,rsu,i 0 'x'"`) into `Vec<Instruction>` (`crates/ocd/src/ocd/mrn/program.rs`). The `Instruction` enum is the central IR — adding a new rule means touching tokens, lexer, grammar, `Instruction`, and the `apply_*` logic in `crates/ocd/src/ocd/mrn/mod.rs`.
+- **MRN instruction language** (`crates/ocd/src/ocd/mrn/lalrpop/`): parses the comma-separated rule string (e.g. `"cl,rsu,i 0 'x'"`) into `Vec<Instruction>` (`crates/ocd/src/ocd/mrn/program.rs`). The `Instruction` enum is the central IR — adding a new rule means touching tokens, lexer, grammar, `Instruction`, `apply_instruction` in `crates/ocd/src/ocd/mrn/mod.rs`, and the `apply_*` function in `crates/ocd/src/ocd/mrn/transform.rs`.
 - **Replace pattern language** (`crates/ocd/src/ocd/mrn/pattern_match/`): used inside the `p '<match>' '<replace>'` instruction. The match side is not a grammar — `process_match()` rewrites "florbs" (`{A}`, `{N}`, `{X}`, `{D}`) into regex capture groups by string substitution. The replace side parses into `ReplacePatternComponent`s (capture references, literals, sequential/random number generators, sha generator).
 
 ### Plan / execute model
 
-Shared infrastructure lives in `crates/ocd/src/ocd/mod.rs`. Both commands build a `Plan` — a `BTreeMap<PathBuf, Action>` where `Action` is `Rename` (mrn) or `Move` (tss) — then: present it to the user, optionally write an `undo.sh` script, ask for confirmation (unless `--yes` or `--dry-run`), and execute. Renames can go through `git mv` with `--git`. No renames or moves happen until `Plan::execute()` — but note `--undo` writes `undo.sh` to disk before confirmation, so declining still leaves that file behind.
+Shared infrastructure lives in `crates/ocd/src/ocd/`: `plan.rs` (`Plan`, `Action`), `execution.rs` (`carry_out`), `files.rs` (rename and move helpers), `prompt.rs` (confirmation and input), `options.rs` (`Mode`, `Verbosity`, `Speaker`) and `cli.rs` (the top-level command line). Within `mrn`, `args.rs` holds the arguments, `listing.rs` selects the files, `transform.rs` holds the file name transformations, and `mod.rs` runs the program. Both commands build a `Plan` — a `BTreeMap<PathBuf, Action>` where `Action` is `Rename` (mrn) or `Move` (tss) — then hand it to `execution::carry_out`, which presents it, optionally writes an `undo.sh` script, asks for confirmation (unless `--yes` or `--dry-run`), and executes. Building a plan is kept free of side effects where possible: `Plan` renders its presentation and undo script as text, `mrn::apply_program` and `tss::plan_moves` take plain values, and only `Plan::execute` and `carry_out` touch the terminal and the filesystem. New safety checks on a plan belong in `carry_out`. Renames can go through `git mv` with `--git`. No renames or moves happen until `Plan::execute()` — but note `--undo` writes `undo.sh` to disk before confirmation, so declining still leaves that file behind.
 
-`crates/ocd/src/ocd/date.rs` is shared date extraction (filename regex, EXIF, filesystem metadata, tracked via `DateSource`) used both by tss and the `{D}` florb.
+`crates/ocd/src/ocd/date.rs` is shared date extraction (filename regex, EXIF, filesystem metadata, returning a `Date` tracked via `DateSource`) used both by tss and the `{D}` florb.
 
 ### Tests
 
-Tests are inline `#[cfg(test)]` modules: `crates/ocd/src/ocd/mrn/mod.rs` (the core transformations — case, insert, delete, replace, sanitize), `crates/ocd/src/ocd/mrn/lalrpop/mod.rs` (instruction parsing), `crates/ocd/src/ocd/mrn/pattern_match/mod.rs` (pattern matching/generators), and `crates/ocd/src/ocd/date.rs`.
+Unit tests sit next to the code. Large ones are in sibling files: `crates/ocd/src/ocd/mrn/transform_tests.rs` (the core transformations — case, insert, delete, replace, sanitize), `crates/ocd/src/ocd/mrn/lalrpop/tests.rs` (instruction parsing) and `crates/ocd/src/ocd/mrn/pattern_match/tests.rs` (pattern matching/generators). `crates/ocd/src/ocd/mrn/program_tests.rs` runs whole rule programs over a list of paths. Small ones are inline `#[cfg(test)]` modules, e.g. in `plan.rs`, `tss/mod.rs`, `mrn/listing.rs` and `date.rs`.
+
+Command-line tests live in `crates/ocd/tests/cli/` (one test binary: `mrn.rs`, `tss.rs`, `pkb.rs`, fixtures in `common.rs`). They run the built `ocd` binary in a temporary directory with `assert_cmd` and `assert_fs`, and compare the exact output and the resulting file tree. Tests marked `CURRENT BEHAVIOR` pin output that is questionable; change them only on purpose. `crates/ocd/tests/dlurl_requests.rs` covers `ocd pkb dlurl` against a local HTTP server.
 
 ## Notes
 

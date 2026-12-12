@@ -95,8 +95,8 @@ Operation: Instruction = {
     "er" => Instruction::ExtensionRemove,
     "o" => Instruction::Reorder,
     "p" <m:"stringvalue"> <r:"stringvalue"> =>? {
-        let m = process_match(m);
-        match process_replace(r) {
+        let m = process_match(&m);
+        match process_replace(&r) {
             Ok(r) => Ok(Instruction::PatternMatch{ match_pattern: m, replace_pattern: r }),
             Err(_e) => Err(ParseError::User{ error: LexicalError::InvalidReplacePattern }), // TOOD do something with this error
             }

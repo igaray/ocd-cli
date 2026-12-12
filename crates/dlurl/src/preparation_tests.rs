@@ -140,7 +140,7 @@ fn no_metadata_has_safe_defaults_and_code_is_not_dropped() {
 fn first_valid_base_is_used_and_non_article_schema_is_ignored() {
     let page = PreparedPage::prepare("<base href='javascript:bad'><base href='/assets/'><base href='/wrong/'><script type='application/ld+json'>{\"@type\":\"WebSite\",\"author\":\"Wrong\"}</script><img src=one.png>", &url()).unwrap();
     assert_eq!(page.base_url.as_str(), "https://example.com/assets/");
-    assert!(page.metadata.authors.is_empty());
+    assert_eq!(page.metadata.authors, Vec::<String>::new());
     assert_eq!(
         page.images().unwrap()[0].src,
         "https://example.com/assets/one.png"

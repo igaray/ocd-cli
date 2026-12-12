@@ -1,29 +1,28 @@
-extern crate clap;
-extern crate exif;
-extern crate lalrpop_util;
-extern crate regex;
-extern crate walkdir;
+//! `ocd`: a command-line swiss army knife for working with files.
+//!
+//! This file holds only argument parsing and dispatch. Each subcommand lives in
+//! its own module under `ocd`: `mrn` (mass rename), `tss` (time stamp sort) and
+//! `pkb` (personal knowledge base utilities).
 
-use crate::clap::Parser;
-use crate::ocd::Cli;
-use crate::ocd::OcdCommand;
+use crate::ocd::cli::Cli;
+use crate::ocd::cli::OcdCommand;
 use crate::ocd::pkb::PkbCommand;
-use std::error::Error;
-use std::io;
+use anyhow::Result;
+use anyhow::bail;
+use clap::Parser;
 use std::process::ExitCode;
 
 mod ocd;
 
-fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
+fn run(cli: Cli) -> Result<()> {
     match cli.command {
-        OcdCommand::MassRename(args) => crate::ocd::mrn::run(&args)
-            .map_err(|error| Box::<dyn Error>::from(io::Error::other(error.to_string()))),
+        OcdCommand::MassRename(args) => crate::ocd::mrn::run(&args),
         OcdCommand::TimeStampSort(args) => crate::ocd::tss::run(&args),
         OcdCommand::Pkb(args) => match args.command {
             PkbCommand::BookmarkCleaner(args) => crate::ocd::pkb::bmcleaner::run(&args),
             PkbCommand::Dlurl(args) => crate::ocd::pkb::dlurl::run(&args),
         },
-        _ => Err("This subcommand has not been implemented yet".into()),
+        _ => bail!("This subcommand has not been implemented yet"),
     }
 }
 
@@ -31,7 +30,8 @@ fn main() -> ExitCode {
     match run(Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("Error: {error}");
+            // `{:#}` prints the whole cause chain on one line.
+            eprintln!("Error: {error:#}");
             ExitCode::FAILURE
         }
     }

@@ -1,3 +1,6 @@
+//! Adapts the Logos token stream of the replace pattern language to the
+//! spanned iterator LALRPOP expects.
+
 use crate::ocd::mrn::pattern_match::replace_pattern_tokens::{LexicalError, Token};
 use logos::{Logos, SpannedIter};
 

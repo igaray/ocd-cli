@@ -20,11 +20,9 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | Location | Pending work |
 |---|---|
 | `crates/ocd/src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
-| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:78` | Reject invalid replacement florb indexes instead of silently dropping them |
-| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:145` | Return invalid match regex errors instead of panicking |
-| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:386,408` | Assert specific RNG parse errors instead of using `#[should_panic]` |
-| `crates/ocd/src/ocd/mod.rs:368` | Check and report `git mv` failures |
-| `crates/ocd/src/ocd/tss/mod.rs:75` | Implement `tss --source` instead of panicking |
+| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:96` | Reject invalid replacement florb indexes instead of silently dropping them |
+| `crates/ocd/src/ocd/files.rs:57` | Check and report `git mv` failures |
+| `crates/ocd/src/ocd/tss/mod.rs:81` | Implement `tss --source`; it is rejected with an error today |
 
 ### Open GitHub issues
 
@@ -91,12 +89,13 @@ Do these before adding features.
   directories. Shell-escape every path, write through a temporary file, and
   atomically install the finished script. This provides recovery from returned
   errors, not crash-safe journaling.
-- **External SHA command:** report spawn/non-zero failures and avoid slicing
-  `stdout[0..64]` without checking its length. Decide separately whether to
-  replace the Linux-specific `sha256sum` invocation for portability.
-- **Path failures:** remove `to_str()`/`unwrap()` panics in plan presentation,
-  glob traversal, rename execution, and non-UTF-8 paths. Use lossy conversion
-  only for display; propagate operational errors.
+- **External SHA command:** report non-zero exits; a failed `sha256sum` is
+  skipped silently today. Spawn failures and short output are already errors.
+  Decide separately whether to replace the Linux-specific `sha256sum`
+  invocation for portability.
+- **Path failures:** done. Plan presentation, glob traversal, rename execution
+  and non-UTF-8 paths return errors instead of panicking; lossy conversion is
+  used only for display.
 
 **Checks:** focused plan/rename tests, then `cargo test`, format, and Clippy.
 
@@ -127,8 +126,6 @@ per file.
 - Preserve the underlying replacement-pattern parse error in
   `mrn_parser.lalrpop` instead of replacing it with only
   `InvalidReplacePattern`.
-- Replace the two RNG `#[should_panic]` tests with assertions against the exact
-  `ParseError` variant.
 
 ### Lexer/parser diagnostics and failure tests
 
@@ -176,25 +173,22 @@ This phase covers issue #25 and the unfinished TSS options in `TODO.md`.
 - Make image extension matching exact and ASCII-case-insensitive.
 - Fix/simplify `is_hidden`; `(s != "." || s != "./")` is a tautology, and entry
   paths should have explicit, tested hidden-file behavior.
-- Compare creation dates by calendar date rather than nanosecond-precise
-  `DateTime`, so files created today are actually skipped as documented.
-- Format destination dates as `YYYY-MM-DD` with zero-padded month/day.
 - Make `regex_date` use named captures instead of fragile numeric offsets.
 - Fix the `{D}` typo (`[0-9];{4}`), use one canonical date regex, and test its
   integration with MRN.
 - Return a validated date type such as `NaiveDate` from shared date parsing
   rather than unchecked `(year, month, day)` tuples. Regexes should identify
   candidates, while calendar validation rejects impossible dates and accepts
-  valid leap days. Centralize zero-padded formatting for TSS and `{D}`.
+  valid leap days.
 - Make `filename_date()` inspect only `path.file_name()`, not the full path; a
   date in a parent directory must not suppress EXIF or metadata fallback.
 - Treat malformed EXIF as a failed source rather than a panic. Empty ASCII
   vectors, invalid UTF-8, invalid dates, and NUL-terminated values need focused
   tests and must fall through to the next configured source.
 - Add #25 tests for source precedence/filtering, image filtering, recursion,
-  date padding, filename dates, EXIF fallback where practical, metadata's
-  today guard, hidden files, no-date files, dated parent directories, calendar
-  validation, and malformed EXIF payloads.
+  date padding, filename dates, EXIF fallback where practical, hidden files,
+  no-date files, dated parent directories, calendar validation, and malformed
+  EXIF payloads.
 
 Do not collapse TSS into MRN here; that is the separate #47 architecture
 choice in Phase 7.
@@ -330,8 +324,11 @@ subcommand.
 - Deduplicate MRN/TSS Clap fields only after #47 is decided; otherwise this
   refactor creates avoidable churn.
 - Delete obsolete commented-out implementations when touching their functions.
-- Moving thread RNG into configuration is optional; do it only if deterministic
-  tests or injectable randomness are required.
+- Inject the side effects of the three MRN instructions that have them, so
+  whole rule programs can be unit tested: the SHA generator (runs `sha256sum`),
+  the random-number generator (thread RNG) and interactive reorder (prompts
+  the user). Pass a hasher, an RNG and a prompt into the interpreter. Deferred
+  from the `Plan` refactor; do it when Phase 2 touches these instructions.
 
 ## Phase 8 — Separate product features
 

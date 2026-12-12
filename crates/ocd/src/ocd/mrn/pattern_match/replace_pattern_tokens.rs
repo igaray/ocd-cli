@@ -1,8 +1,11 @@
+//! Tokens of the replace pattern language. The matching rules are the Logos
+//! attributes on [`Token`].
+
 use logos::Logos;
 use std::fmt;
 use std::num::ParseIntError;
 
-#[derive(Default, Debug, Clone, PartialEq)]
+#[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub enum LexicalError {
     InvalidInteger(ParseIntError),
     #[default]
@@ -11,17 +14,17 @@ pub enum LexicalError {
 
 impl fmt::Display for LexicalError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{:?}", self)
+        write!(f, "{self:?}")
     }
 }
 
 impl From<ParseIntError> for LexicalError {
     fn from(err: ParseIntError) -> Self {
-        LexicalError::InvalidInteger(err)
+        Self::InvalidInteger(err)
     }
 }
 
-#[derive(Logos, Clone, Debug, PartialEq)]
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
 #[logos(error = LexicalError)]
 pub enum Token {
     #[token(",", priority = 3)]
@@ -52,6 +55,6 @@ pub enum Token {
 
 impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{:?}", self)
+        write!(f, "{self:?}")
     }
 }

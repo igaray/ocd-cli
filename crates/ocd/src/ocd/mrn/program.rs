@@ -1,24 +1,22 @@
-use std::error::Error;
+//! The parsed form of an `mrn` rule string: a [`Program`] is a list of
+//! [`Instruction`]s, applied in order to each file name.
+
 use std::fmt::Debug;
 
 #[derive(Debug)]
 pub struct Program(Vec<Instruction>);
 
 impl Program {
-    pub fn new(instructions: Vec<Instruction>) -> Self {
-        Program(instructions)
+    pub const fn new(instructions: Vec<Instruction>) -> Self {
+        Self(instructions)
     }
 
-    pub fn instructions(&self) -> &Vec<Instruction> {
+    pub const fn instructions(&self) -> &Vec<Instruction> {
         &self.0
-    }
-
-    pub fn check(&mut self) -> Result<(), Box<dyn Error>> {
-        Ok(())
     }
 }
 
-#[derive(Debug, PartialEq, strum_macros::Display)]
+#[derive(Debug, PartialEq, Eq, strum_macros::Display)]
 pub enum Instruction {
     Sanitize,
     CaseLower,
@@ -52,7 +50,7 @@ pub enum Instruction {
     Reorder,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum ReplaceArg {
     Dash,
     Space,
@@ -62,29 +60,29 @@ pub enum ReplaceArg {
 }
 
 impl ReplaceArg {
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
-            ReplaceArg::Dash => "-",
-            ReplaceArg::Space => " ",
-            ReplaceArg::Period => ".",
-            ReplaceArg::Underscore => "_",
-            ReplaceArg::Text(text) => text.as_str(),
+            Self::Dash => "-",
+            Self::Space => " ",
+            Self::Period => ".",
+            Self::Underscore => "_",
+            Self::Text(text) => text.as_str(),
         }
     }
 }
 
-#[derive(Copy, Clone, Debug, PartialEq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Position {
     End,
     Index(usize),
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct ReplacePattern {
     pub components: Vec<ReplacePatternComponent>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum ReplacePatternComponent {
     Literal(String),
     Florb(usize),

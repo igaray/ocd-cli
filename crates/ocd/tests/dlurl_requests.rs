@@ -1,3 +1,16 @@
+//! Command-line tests for `ocd pkb dlurl` against a local HTTP server, with a
+//! stub `rumdl` on `PATH`. No network access or installed formatter is needed.
+
+// Tests may panic: a failed `unwrap` is a failed test. The workspace lints
+// exempt `#[test]` functions but not the helper functions of an integration
+// test, so this file opts out as a whole.
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "test code"
+)]
+
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
@@ -67,8 +80,9 @@ fn serve(mut socket: TcpStream, requests: &Requests, handler: &Handler) {
     };
     let index = {
         let mut requests = requests.lock().unwrap();
+        let index = requests.len();
         requests.push(request.clone());
-        requests.len() - 1
+        index
     };
     // Timeouts intentionally close clients before the fixture replies.
     let _ = socket.write_all(&handler(&request, index));
@@ -89,7 +103,7 @@ fn read_request(socket: &mut TcpStream) -> Option<String> {
             Ok(n) if n > 0 => n,
             _ => return None,
         };
-        request.extend_from_slice(&buf[..n]);
+        request.extend_from_slice(buf.get(..n)?);
         assert!(request.len() < 16 * 1024);
     }
     Some(String::from_utf8(request).unwrap())
@@ -167,7 +181,7 @@ impl Fixture {
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
-        let deadline = Instant::now() + Duration::from_secs(12);
+        let deadline = Instant::now().checked_add(Duration::from_secs(12)).unwrap();
         loop {
             if child.try_wait().unwrap().is_some() {
                 return child.wait_with_output().unwrap();
@@ -235,7 +249,7 @@ fn redirected_url_names_archives_and_repeated_downloads_never_overwrite() {
     fixture.rumdl("exit 0");
     let final_url = format!("{}/final?edition=2", server.url);
     let hash = format!("{:x}", Sha256::digest(final_url.as_bytes()));
-    let base = format!("article-{}", &hash[..12]);
+    let base = format!("article-{}", hash.get(..12).unwrap());
     let first = fixture.output.join(&base);
     let mut original = Vec::new();
     for number in 1..=3 {
@@ -557,7 +571,8 @@ fn storage_failure_stops_new_resource_requests() {
         } else {
             let images = (0..20)
                 .map(|index| format!("<img src='/{index:03}.png'>"))
-                .collect::<String>();
+                .collect::<Vec<_>>()
+                .concat();
             article(&images)
         }
     });

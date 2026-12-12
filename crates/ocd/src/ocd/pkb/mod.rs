@@ -1,19 +1,19 @@
 //! Personal knowledge base utilities.
 
-pub(crate) mod bmcleaner;
-pub(crate) mod dlurl;
+pub mod bmcleaner;
+pub mod dlurl;
 
 use clap::Args;
 use clap::Subcommand;
 
 #[derive(Clone, Debug, Args)]
-pub(crate) struct PkbArgs {
+pub struct PkbArgs {
     #[command(subcommand)]
     pub(crate) command: PkbCommand,
 }
 
 #[derive(Clone, Debug, Subcommand)]
-pub(crate) enum PkbCommand {
+pub enum PkbCommand {
     #[command(name = "bmcleaner", about = "Add titles to Markdown bookmark links")]
     BookmarkCleaner(bmcleaner::BookmarkCleanerArgs),
     #[command(

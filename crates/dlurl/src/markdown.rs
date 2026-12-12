@@ -95,11 +95,9 @@ fn dash_bullets(markdown: &str) -> String {
         .lines()
         .map(|line| {
             let text = line.trim_start();
-            let indent = &line[..line.len() - text.len()];
-            match text.strip_prefix("* ") {
-                Some(item) => format!("{indent}- {item}"),
-                None => line.to_owned(),
-            }
+            let indent = line.strip_suffix(text).unwrap_or("");
+            text.strip_prefix("* ")
+                .map_or_else(|| line.to_owned(), |item| format!("{indent}- {item}"))
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -125,13 +123,13 @@ fn heading_level(tag: &str) -> Option<usize> {
     ["h1", "h2", "h3", "h4", "h5", "h6"]
         .iter()
         .position(|name| *name == tag)
-        .map(|index| index + 1)
+        .map(|index| index.saturating_add(1))
 }
 
 /// A run of backticks longer than any run in the text, and at least `minimum` long.
 fn backtick_fence(text: &str, minimum: usize) -> String {
     let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
-    "`".repeat(minimum.max(longest + 1))
+    "`".repeat(minimum.max(longest.saturating_add(1)))
 }
 
 /// Text of a `pre` element with exact whitespace. Each `br` becomes a newline.
@@ -180,7 +178,7 @@ fn render_pre(pre: ElementRef<'_>, css: &Selectors) -> String {
     format!("\n\n{fence}{language}\n{code}{newline}{fence}\n\n")
 }
 
-/// Inline code span. Padding is added where CommonMark would otherwise strip
+/// Inline code span. Padding is added where `CommonMark` would otherwise strip
 /// or misread the edges: a leading or trailing backtick, or spaces on both sides.
 fn render_inline_code(text: &str) -> String {
     let fence = backtick_fence(text, 1);
@@ -274,8 +272,7 @@ fn render_media(media: ElementRef<'_>, css: &Selectors) -> String {
     let poster = media
         .value()
         .attr("poster")
-        .map(|poster| format!("![Media poster](<{poster}>)\n\n"))
-        .unwrap_or_default();
+        .map_or_default(|poster| format!("![Media poster](<{poster}>)\n\n"));
     format!("\n\n{poster}[{tag}](<{source}>)\n\n{fallback}\n\n")
 }
 

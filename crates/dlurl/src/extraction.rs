@@ -142,7 +142,7 @@ fn choose_root<'a>(doc: &'a Html, mode: ExtractMode, explicit: Option<&str>) -> 
 
 /// The fragment of an absolute link that points into the fetched page itself.
 /// `None` for other pages, links without a fragment, and unparsable values.
-pub(crate) fn same_page_fragment(href: &str, page_url: &Url) -> Option<String> {
+pub fn same_page_fragment(href: &str, page_url: &Url) -> Option<String> {
     let mut url = Url::parse(href).ok()?;
     let fragment = url.fragment()?.to_owned();
     url.set_fragment(None);

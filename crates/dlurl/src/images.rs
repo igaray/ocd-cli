@@ -173,8 +173,9 @@ pub fn best_srcset(input: &str) -> Option<String> {
         let end = rest
             .find(|c: char| c.is_whitespace() || (!data && c == ','))
             .unwrap_or(rest.len());
-        let token = &rest[..end];
-        rest = &rest[end..];
+        // `end` comes from `find`, so it is always a character boundary.
+        let (token, tail) = rest.split_at_checked(end).unwrap_or((rest, ""));
+        rest = tail;
         let ended = token.ends_with(',') || rest.starts_with(',');
         let url = token.trim_end_matches(',');
         let rank = if ended {
@@ -182,7 +183,8 @@ pub fn best_srcset(input: &str) -> Option<String> {
         } else {
             rest = rest.trim_start();
             let end = rest.find(',').unwrap_or(rest.len());
-            let descriptor = rest[..end].trim();
+            let (descriptor, tail) = rest.split_at_checked(end).unwrap_or((rest, ""));
+            let descriptor = descriptor.trim();
             let rank = if descriptor.is_empty() {
                 Some(1.0)
             } else {
@@ -191,7 +193,7 @@ pub fn best_srcset(input: &str) -> Option<String> {
                     .or_else(|| descriptor.strip_suffix('x'))
                     .and_then(|s| s.parse::<f64>().ok())
             };
-            rest = &rest[end..];
+            rest = tail;
             rank
         };
         if let Some(rank) = rank.filter(|n| n.is_finite() && *n > 0.0)
