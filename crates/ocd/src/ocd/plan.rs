@@ -226,14 +226,14 @@ mod tests {
     #[test]
     fn short_rendering_aligns_both_columns_in_source_order() {
         let mut plan = Plan::new();
-        move_to(&mut plan, "./long name.jpg", "./2024-2-29");
-        move_to(&mut plan, "./b.jpg", "./2021-3-3");
+        move_to(&mut plan, "./long name.jpg", "./2024-02-29");
+        move_to(&mut plan, "./b.jpg", "./2021-03-03");
         rename(&mut plan, "./a.txt", "./c.txt");
         assert_eq!(
             plan.render_short(),
-            "./a.txt         renamed to ./c.txt    \n\
-             ./b.jpg         moved to ./2021-3-3 \n\
-             ./long name.jpg moved to ./2024-2-29\n"
+            "./a.txt         renamed to ./c.txt     \n\
+             ./b.jpg         moved to ./2021-03-03\n\
+             ./long name.jpg moved to ./2024-02-29\n"
         );
     }
 
@@ -249,11 +249,11 @@ mod tests {
     fn long_rendering_lists_each_action_under_a_heading() {
         let mut plan = Plan::new();
         rename(&mut plan, "./a.txt", "./c.txt");
-        move_to(&mut plan, "./b.jpg", "./2021-3-3");
+        move_to(&mut plan, "./b.jpg", "./2021-03-03");
         let rule = "-".repeat(80);
         let expected = format!(
             "{rule}\nResult:\n  rename\n    - ./a.txt\n    + ./c.txt\n  move\n    \
-             * date source: Some(Filename)\n    - ./b.jpg\n    > ./2021-3-3\n"
+             * date source: Some(Filename)\n    - ./b.jpg\n    > ./2021-03-03\n"
         );
         assert_eq!(plan.render_long(), expected);
     }
@@ -262,7 +262,7 @@ mod tests {
     fn clean_drops_renames_that_change_nothing_and_keeps_moves() {
         let mut plan = Plan::new().with_files(vec!["./same.txt".into(), "./old.txt".into()]);
         rename(&mut plan, "./old.txt", "./new.txt");
-        move_to(&mut plan, "./b.jpg", "./2021-3-3");
+        move_to(&mut plan, "./b.jpg", "./2021-03-03");
         plan.clean();
         let sources: Vec<_> = plan.actions.keys().collect();
         assert_eq!(sources, [Path::new("./b.jpg"), Path::new("./old.txt")]);
@@ -271,18 +271,18 @@ mod tests {
     #[test]
     fn undo_script_moves_files_back_then_removes_directories_in_order() {
         let mut plan = Plan::new();
-        move_to(&mut plan, "./x.jpg", "./2024-2-29");
-        move_to(&mut plan, "./b.jpg", "./2021-3-3");
-        move_to(&mut plan, "./c.jpg", "./2021-3-3");
+        move_to(&mut plan, "./x.jpg", "./2024-02-29");
+        move_to(&mut plan, "./b.jpg", "./2021-03-03");
+        move_to(&mut plan, "./c.jpg", "./2021-03-03");
         rename(&mut plan, "./a b.txt", "./a_b.txt");
         assert_eq!(
             plan.undo_script().unwrap(),
             "mv \"./a_b.txt\" \"./a b.txt\"\n\
-             mv \"./2021-3-3/b.jpg\" \"./b.jpg\"\n\
-             mv \"./2021-3-3/c.jpg\" \"./c.jpg\"\n\
-             mv \"./2024-2-29/x.jpg\" \"./x.jpg\"\n\
-             rmdir ./2021-3-3\n\
-             rmdir ./2024-2-29\n"
+             mv \"./2021-03-03/b.jpg\" \"./b.jpg\"\n\
+             mv \"./2021-03-03/c.jpg\" \"./c.jpg\"\n\
+             mv \"./2024-02-29/x.jpg\" \"./x.jpg\"\n\
+             rmdir ./2021-03-03\n\
+             rmdir ./2024-02-29\n"
         );
     }
 
@@ -301,7 +301,7 @@ mod tests {
     #[test]
     fn undo_script_rejects_a_move_of_a_path_without_a_file_name() {
         let mut plan = Plan::new();
-        move_to(&mut plan, "/", "./2021-3-3");
+        move_to(&mut plan, "/", "./2021-03-03");
         assert!(plan.undo_script().is_err());
     }
 
@@ -316,14 +316,17 @@ mod tests {
         plan.insert(at("a.txt"), Action::Rename { path: at("c.txt") });
         let action = Action::Move {
             date_source: None,
-            path: at("2021-3-3"),
+            path: at("2021-03-03"),
         };
         plan.insert(at("b.jpg"), action);
         plan.execute().unwrap();
 
         assert!(!at("a.txt").exists() && !at("b.jpg").exists());
         assert_eq!(std::fs::read_to_string(at("c.txt")).unwrap(), "a");
-        assert_eq!(std::fs::read_to_string(at("2021-3-3/b.jpg")).unwrap(), "b");
+        assert_eq!(
+            std::fs::read_to_string(at("2021-03-03/b.jpg")).unwrap(),
+            "b"
+        );
     }
 
     #[test]

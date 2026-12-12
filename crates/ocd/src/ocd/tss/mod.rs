@@ -224,12 +224,11 @@ mod tests {
         assert!(!is_image(Path::new("a.JPG")));
     }
 
-    /// CURRENT BEHAVIOR: month and day are not zero-padded.
     #[test]
     fn date_directory_is_named_after_the_date() {
         assert_eq!(
             date_directory(Path::new("./photos"), DATE),
-            Path::new("./photos/2024-2-29")
+            Path::new("./photos/2024-02-29")
         );
     }
 
@@ -238,8 +237,8 @@ mod tests {
         assert_eq!(
             moves("./in", &["./in/a.jpg", "./in/sub/b.png"]),
             [
-                pair("./in/a.jpg", "./in/2024-2-29"),
-                pair("./in/sub/b.png", "./in/2024-2-29")
+                pair("./in/a.jpg", "./in/2024-02-29"),
+                pair("./in/sub/b.png", "./in/2024-02-29")
             ]
         );
     }

@@ -19,8 +19,7 @@ const IMAGES: [&str; 3] = [
     "IMG 2023-01-05 a.jpg",
 ];
 
-/// CURRENT BEHAVIOR: month and day are not zero-padded, and the destination
-/// column is padded with trailing spaces.
+/// Directories are named `YYYY-MM-DD`.
 #[test]
 fn dry_run_prints_the_plan_and_changes_nothing() {
     let dir = tree(&IMAGES);
@@ -29,9 +28,9 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
         .assert()
         .success()
         .stdout(
-            "./20240229_x.png       moved to ./2024-2-29\n\
-             ./3 March 2021.jpeg    moved to ./2021-3-3 \n\
-             ./IMG 2023-01-05 a.jpg moved to ./2023-1-5 \n",
+            "./20240229_x.png       moved to ./2024-02-29\n\
+             ./3 March 2021.jpeg    moved to ./2021-03-03\n\
+             ./IMG 2023-01-05 a.jpg moved to ./2023-01-05\n",
         )
         .stderr("");
     assert_eq!(listing(&dir), IMAGES);
@@ -42,7 +41,7 @@ fn high_verbosity_prints_the_long_plan_with_the_date_source() {
     let dir = tree(&["20240229_x.png"]);
     let rule = "-".repeat(80);
     let expected = format!(
-        "{rule}\nResult:\n  move\n    * date source: Some(Filename)\n    - ./20240229_x.png\n    > ./2024-2-29\n"
+        "{rule}\nResult:\n  move\n    * date source: Some(Filename)\n    - ./20240229_x.png\n    > ./2024-02-29\n"
     );
     ocd(&dir)
         .args(["tss", "--dry-run", "-vv"])
@@ -58,12 +57,12 @@ fn yes_moves_each_image_into_a_directory_named_after_its_date() {
     assert_eq!(
         listing(&dir),
         [
-            "2021-3-3/",
-            "2021-3-3/3 March 2021.jpeg",
-            "2023-1-5/",
-            "2023-1-5/IMG 2023-01-05 a.jpg",
-            "2024-2-29/",
-            "2024-2-29/20240229_x.png",
+            "2021-03-03/",
+            "2021-03-03/3 March 2021.jpeg",
+            "2023-01-05/",
+            "2023-01-05/IMG 2023-01-05 a.jpg",
+            "2024-02-29/",
+            "2024-02-29/20240229_x.png",
         ]
     );
 }
@@ -102,7 +101,7 @@ fn recurse_moves_images_from_subdirectories_to_the_top() {
         .success();
     assert_eq!(
         listing(&dir),
-        ["2024-2-29/", "2024-2-29/2024-02-29.jpg", "sub/"]
+        ["2024-02-29/", "2024-02-29/2024-02-29.jpg", "sub/"]
     );
 }
 
@@ -115,7 +114,7 @@ fn undo_script_moves_files_back_and_removes_the_directories() {
         .success()
         .stdout(predicate::str::contains("Creating undo script.\n"));
     dir.child("undo.sh")
-        .assert("mv \"./2024-2-29/20240229_x.png\" \"./20240229_x.png\"\nrmdir ./2024-2-29\n");
+        .assert("mv \"./2024-02-29/20240229_x.png\" \"./20240229_x.png\"\nrmdir ./2024-02-29\n");
 }
 
 #[test]
@@ -126,7 +125,7 @@ fn silent_prints_nothing() {
         .assert()
         .success()
         .stdout("");
-    assert_eq!(listing(&dir), ["2024-2-29/", "2024-2-29/20240229_x.png"]);
+    assert_eq!(listing(&dir), ["2024-02-29/", "2024-02-29/20240229_x.png"]);
 }
 
 /// This used to panic.

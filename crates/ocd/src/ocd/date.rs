@@ -57,10 +57,10 @@ impl Date {
     }
 }
 
-/// `year-month-day`, without zero padding.
+/// `YYYY-MM-DD`, zero-padded.
 impl fmt::Display for Date {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}-{}-{}", self.year, self.month, self.day)
+        write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
     }
 }
 
@@ -181,9 +181,10 @@ mod test {
     }
 
     #[test]
-    fn dates_display_without_zero_padding() {
-        assert_eq!(date(2024, 2, 9).to_string(), "2024-2-9");
+    fn dates_display_zero_padded() {
+        assert_eq!(date(2024, 2, 9).to_string(), "2024-02-09");
         assert_eq!(date(1999, 12, 31).to_string(), "1999-12-31");
+        assert_eq!(date(987, 1, 1).to_string(), "0987-01-01");
     }
 
     #[test]

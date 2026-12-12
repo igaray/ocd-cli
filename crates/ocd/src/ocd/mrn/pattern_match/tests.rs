@@ -569,6 +569,17 @@ fn pattern_match_5() {
 }
 
 #[test]
+fn date_florb_is_zero_padded() {
+    test_pattern(
+        0,
+        "Bahia Blanca, 3 March 2021",
+        "{X}, {D}",
+        "{2} {1}",
+        "2021-03-03 Bahia Blanca",
+    );
+}
+
+#[test]
 fn sha_digest_is_the_first_64_characters() {
     let digest = "a".repeat(64);
     let stdout = format!("{digest}  some file.txt\n");

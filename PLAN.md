@@ -173,14 +173,13 @@ This phase covers issue #25 and the unfinished TSS options in `TODO.md`.
 - Make image extension matching exact and ASCII-case-insensitive.
 - Fix/simplify `is_hidden`; `(s != "." || s != "./")` is a tautology, and entry
   paths should have explicit, tested hidden-file behavior.
-- Format destination dates as `YYYY-MM-DD` with zero-padded month/day.
 - Make `regex_date` use named captures instead of fragile numeric offsets.
 - Fix the `{D}` typo (`[0-9];{4}`), use one canonical date regex, and test its
   integration with MRN.
 - Return a validated date type such as `NaiveDate` from shared date parsing
   rather than unchecked `(year, month, day)` tuples. Regexes should identify
   candidates, while calendar validation rejects impossible dates and accepts
-  valid leap days. Centralize zero-padded formatting for TSS and `{D}`.
+  valid leap days.
 - Make `filename_date()` inspect only `path.file_name()`, not the full path; a
   date in a parent directory must not suppress EXIF or metadata fallback.
 - Treat malformed EXIF as a failed source rather than a panic. Empty ASCII
