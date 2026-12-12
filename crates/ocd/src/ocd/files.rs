@@ -27,13 +27,6 @@ pub fn create_directory(directory: &Path) -> Result<()> {
     }
 }
 
-/// Given source and destination paths, will move the source to the destination.
-pub fn move_file(src: &Path, dir: &Path) -> Result<()> {
-    let dst = dir.join(file_name(src)?);
-    std::fs::rename(src, &dst)
-        .with_context(|| format!("failed to move {} to {}", src.display(), dst.display()))
-}
-
 /// Replaces the file stem of `path` with `filename` and keeps the extension.
 pub fn rename_file(path: &mut PathBuf, filename: String) {
     let extension = path.extension().map_or_default(OsStr::to_os_string);
@@ -52,17 +45,26 @@ pub fn file_name(path: &Path) -> Result<&OsStr> {
         .ok_or_else(|| anyhow!("{} has no file name", path.display()))
 }
 
-pub fn fs_rename_file(use_git: bool, src: &PathBuf, dst: &PathBuf) -> Result<()> {
-    if use_git {
-        let _output = Command::new("git")
-            .arg("mv")
-            .args([src, dst])
-            .output()
-            .context("failed to run `git mv`; install git and ensure it is on PATH")?;
-        // TODO: do something with the output
-    } else {
-        fs::rename(src, dst)
-            .with_context(|| format!("failed to rename {} to {}", src.display(), dst.display()))?;
+/// Moves `src` to the complete path `dst`, with `git mv` when `use_git` is set.
+/// A `git mv` that fails is an error that carries what git printed.
+pub fn move_path(use_git: bool, src: &Path, dst: &Path) -> Result<()> {
+    let failed = || format!("failed to move {} to {}", src.display(), dst.display());
+    if !use_git {
+        return fs::rename(src, dst).with_context(failed);
+    }
+    let output = Command::new("git")
+        .arg("mv")
+        .args([src, dst])
+        .output()
+        .context("failed to run `git mv`; install git and ensure it is on PATH")?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(anyhow!(
+            "`git mv` failed ({}): {}",
+            output.status,
+            stderr.trim()
+        ))
+        .with_context(failed);
     }
     Ok(())
 }

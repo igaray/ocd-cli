@@ -118,7 +118,7 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
             files.push(entry.into_path());
         }
     }
-    plan_moves(&config.dir, files, find_date)
+    Ok(plan_moves(&config.dir, files, find_date)?.with_git(config.git))
 }
 
 /// Plans a move into a date directory below `dir` for every file that is an

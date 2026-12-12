@@ -13,6 +13,7 @@
 
 mod collisions;
 mod common;
+mod git;
 mod mrn;
 mod pkb;
 mod tss;

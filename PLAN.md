@@ -21,7 +21,6 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 |---|---|
 | `crates/ocd/src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
 | `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:96` | Reject invalid replacement florb indexes instead of silently dropping them |
-| `crates/ocd/src/ocd/files.rs:57` | Check and report `git mv` failures |
 | `crates/ocd/src/ocd/tss/mod.rs:81` | Implement `tss --source`; it is rejected with an error today |
 
 ### Open GitHub issues
@@ -73,12 +72,10 @@ Do these before adding features.
   a separator is refused even if a later instruction would repair it. Checking
   only the final name needs the interpreter to work on the name as text rather
   than on the path; do that together with #33.
-- **Git-aware shared execution:** in `fs_rename_file`, replace `.expect()` with
-  `?`, check `output.status.success()`, and return an `io::Error` containing
-  status and stderr. Do not continue executing a plan after a failed action.
-  Propagate `tss --git` into the plan and route both `Rename` and `Move` through
-  the same final-destination executor; the option is currently accepted but
-  ignored. Verify TSS behavior in a temporary Git repository.
+- **Git-aware shared execution:** done. `files::move_path` is the one executor
+  for renames and moves; with `--git` it runs `git mv`, and a `git mv` that
+  cannot start or exits non-zero is an error carrying its status and stderr.
+  `tss --git` now reaches the plan. Tested in temporary Git repositories.
 - **Execution-aware undo journal:** generate undo data from successful side
   effects, not the speculative plan. Declining confirmation and `--dry-run`
   must not create or truncate `undo.sh`; refuse to overwrite an existing script

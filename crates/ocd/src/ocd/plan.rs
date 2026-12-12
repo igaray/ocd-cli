@@ -5,8 +5,7 @@
 use crate::ocd::date::DateSource;
 use crate::ocd::files::create_directory;
 use crate::ocd::files::file_name;
-use crate::ocd::files::fs_rename_file;
-use crate::ocd::files::move_file;
+use crate::ocd::files::move_path;
 use anyhow::Result;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -170,15 +169,10 @@ impl Plan {
 
     pub(crate) fn execute(&self) -> Result<()> {
         for (src, action) in &self.actions {
-            match action {
-                Action::Move { path, .. } => {
-                    create_directory(path)?;
-                    move_file(src, path)?;
-                }
-                Action::Rename { path } => {
-                    fs_rename_file(self.use_git, src, path)?;
-                }
+            if let Action::Move { path, .. } = action {
+                create_directory(path)?;
             }
+            move_path(self.use_git, src, &action.destination(src)?)?;
         }
         Ok(())
     }
@@ -356,7 +350,7 @@ mod tests {
         plan.insert(at("z.txt"), Action::Rename { path: at("y.txt") });
         let error = plan.execute().unwrap_err().to_string();
 
-        assert!(error.starts_with("failed to rename "), "{error}");
+        assert!(error.starts_with("failed to move "), "{error}");
         assert!(error.contains("missing.txt"), "{error}");
         assert!(at("z.txt").exists(), "later actions must not run");
     }
