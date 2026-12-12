@@ -54,8 +54,17 @@ fn paths_alias(first: &Path, second: &Path) -> Result<bool> {
     probe_sibling_aliases(&first_parent, first_name, second_name)
 }
 
+/// The directory that holds `path`. A bare file name such as `output.md` has
+/// the empty path as its parent, which means the working directory.
+fn parent_directory(path: &Path) -> &Path {
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    }
+}
+
 fn canonical_parent(path: &Path) -> Result<PathBuf> {
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let parent = parent_directory(path);
     parent
         .canonicalize()
         .with_context(|| format!("failed to resolve directory {}", parent.display()))
@@ -95,7 +104,7 @@ fn probe_sibling_aliases(
 
 pub(super) fn temporary_file_for(path: &Path) -> Result<NamedTempFile> {
     let failed = || format!("failed to create temporary file for {}", path.display());
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let parent = parent_directory(path);
     let temporary = NamedTempFile::new_in(parent).with_context(failed)?;
     if let Ok(metadata) = path.metadata() {
         temporary

@@ -2,6 +2,7 @@
 
 use crate::common::ocd;
 use crate::common::tree;
+use assert_fs::prelude::*;
 use predicates::prelude::*;
 
 #[test]
@@ -21,7 +22,24 @@ fn fatal_bmcleaner_error_returns_nonzero() {
         .assert()
         .code(1)
         .stdout("")
-        .stderr(predicate::str::starts_with("Error: "));
+        .stderr(predicate::str::starts_with(
+            "Error: failed to open guaranteed-missing.md: ",
+        ));
+}
+
+/// Bare file names, including the default output and log names, refer to the
+/// working directory. Only already titled links are used, so nothing is fetched.
+#[test]
+fn bmcleaner_accepts_bare_file_names() {
+    let dir = tree(&[]);
+    let bookmarks = "# Links\n- [Example](https://example.test)\n";
+    dir.child("in.md").write_str(bookmarks).unwrap();
+    ocd(&dir)
+        .args(["pkb", "bmcleaner", "in.md"])
+        .assert()
+        .success();
+    dir.child("output.md").assert(bookmarks);
+    dir.child("bmcleaner.log").assert("");
 }
 
 #[test]
