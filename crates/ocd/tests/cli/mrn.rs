@@ -73,6 +73,27 @@ fn mode_directories_renames_only_directories() {
     );
 }
 
+/// This used to fail: the directory the command runs in was listed too, and
+/// it has no name to rename.
+#[test]
+fn recurse_with_mode_directories_renames_directories_at_any_depth() {
+    let dir = tree(&["Top Dir/keep.txt", "other/Low Dir/keep.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "--recurse", "--mode", "directories", "rsu"])
+        .assert()
+        .success();
+    assert_eq!(
+        listing(&dir),
+        [
+            "Top_Dir/",
+            "Top_Dir/keep.txt",
+            "other/",
+            "other/Low_Dir/",
+            "other/Low_Dir/keep.txt"
+        ]
+    );
+}
+
 #[test]
 fn glob_limits_the_files_renamed() {
     let dir = tree(&["A One.txt", "A Two.md"]);
@@ -98,29 +119,6 @@ fn dir_option_selects_the_directory() {
         listing(&dir),
         ["Outer File.txt", "inner/", "inner/Inner_File.txt"]
     );
-}
-
-#[test]
-fn undo_script_reverses_each_rename() {
-    let dir = tree(&["One File.txt", "Two File.txt"]);
-    ocd(&dir)
-        .args(["mrn", "--yes", "--undo", "rsu"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("Creating undo script.\n"));
-    dir.child("undo.sh").assert(
-        "mv \"./One_File.txt\" \"./One File.txt\"\nmv \"./Two_File.txt\" \"./Two File.txt\"\n",
-    );
-}
-
-#[test]
-fn dry_run_does_not_create_an_undo_script() {
-    let dir = tree(&["One File.txt"]);
-    ocd(&dir)
-        .args(["mrn", "--dry-run", "--undo", "rsu"])
-        .assert()
-        .success();
-    dir.child("undo.sh").assert(predicate::path::missing());
 }
 
 /// CURRENT BEHAVIOR: `--silent` hides the plan but still prints the verbosity line.
@@ -186,5 +184,58 @@ fn invalid_glob_is_an_error() {
         .code(1)
         .stderr(predicate::str::starts_with(
             "Error: invalid glob pattern `./[`: ",
+        ));
+}
+
+/// Puts a `sha256sum` that runs `script` on the `PATH` of the returned command.
+#[cfg(unix)]
+fn with_sha256sum(dir: &assert_fs::TempDir, script: &str) -> assert_cmd::Command {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = dir.child(".bin");
+    bin.create_dir_all().unwrap();
+    let stub = bin.child("sha256sum");
+    stub.write_str(&format!("#!/bin/sh\n{script}\n")).unwrap();
+    std::fs::set_permissions(stub.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut command = ocd(dir);
+    command.env("PATH", bin.path());
+    command
+}
+
+#[cfg(unix)]
+#[test]
+fn sha_generator_names_the_file_after_its_digest() {
+    let dir = tree(&["a.txt"]);
+    let digest = "0123456789abcdef".repeat(4);
+    with_sha256sum(&dir, &format!("echo \"{digest}  $1\""))
+        .args(["mrn", "--yes", "p '{X}' '{sha}'"])
+        .assert()
+        .success();
+    dir.child(format!("{digest}.txt"))
+        .assert(predicate::path::exists());
+}
+
+/// This used to be ignored: the digest was left out of the new name.
+#[cfg(unix)]
+#[test]
+fn a_failing_sha256sum_is_an_error() {
+    let dir = tree(&["a.txt"]);
+    with_sha256sum(&dir, "echo 'cannot read' >&2; exit 3")
+        .args(["mrn", "--yes", "p '{X}' 'x{sha}'"])
+        .assert()
+        .code(1)
+        .stderr("Error: `sha256sum ./a.txt` failed (exit status: 3): cannot read\n");
+    dir.child("a.txt").assert(predicate::path::exists());
+}
+
+#[test]
+fn a_missing_sha256sum_is_an_error() {
+    let dir = tree(&["a.txt"]);
+    ocd(&dir)
+        .env("PATH", dir.path())
+        .args(["mrn", "--yes", "p '{X}' '{sha}'"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::starts_with(
+            "Error: failed to run `sha256sum`; ensure it is on PATH: ",
         ));
 }

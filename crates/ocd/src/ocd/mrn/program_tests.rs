@@ -84,6 +84,63 @@ fn pattern_match_numbers_files_by_their_position_in_the_plan() {
     );
 }
 
+/// The error of a program that must be refused for `file`.
+fn refusal(rules: &str, file: &str) -> String {
+    let program = parse_program(rules).unwrap();
+    let mut plan = Plan::new().with_files(vec![PathBuf::from(file)]);
+    let error = apply_program(Verbosity::Silent, &program, &mut plan).unwrap_err();
+    error.to_string()
+}
+
+#[test]
+fn a_new_name_cannot_leave_the_directory() {
+    for rules in [
+        "r ' ' '/'",
+        "i 0 '../'",
+        "i 0 '/'",
+        "r 'a b' '/tmp/zz'",
+        "r 'a b' '..'",
+        "r 'a b' '.'",
+        "i end '/'",
+    ] {
+        let error = refusal(rules, "sub/a b.txt");
+        assert!(error.starts_with("sub/a b.txt: `"), "{rules}: {error}");
+        assert!(
+            error.ends_with("` is not a plain file name"),
+            "{rules}: {error}"
+        );
+    }
+}
+
+#[test]
+fn a_new_name_cannot_be_empty() {
+    assert_eq!(
+        refusal("d 0 end", "sub/a b.txt"),
+        "sub/a b.txt: `` is not a plain file name"
+    );
+}
+
+/// This used to panic inside the standard library.
+#[test]
+fn an_extension_cannot_contain_a_path_separator() {
+    assert_eq!(
+        refusal("ea 'x/y'", "sub/a.txt"),
+        "sub/a.txt: `x/y` is not a plain extension"
+    );
+}
+
+#[test]
+fn ordinary_punctuation_in_a_new_name_stays_allowed() {
+    assert_eq!(
+        renames("r ' ' '-'", &["sub/a b.txt"]),
+        [pair("sub/a b.txt", "sub/a-b.txt")]
+    );
+    assert_eq!(
+        renames("i 0 '~$ '", &["sub/a.txt"]),
+        [pair("sub/a.txt", "sub/~$ a.txt")]
+    );
+}
+
 #[test]
 fn invalid_rules_are_an_error_that_quotes_them() {
     let error = parse_program("zz").unwrap_err().to_string();

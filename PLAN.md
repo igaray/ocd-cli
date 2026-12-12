@@ -21,7 +21,6 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 |---|---|
 | `crates/ocd/src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
 | `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:96` | Reject invalid replacement florb indexes instead of silently dropping them |
-| `crates/ocd/src/ocd/files.rs:57` | Check and report `git mv` failures |
 | `crates/ocd/src/ocd/tss/mod.rs:81` | Implement `tss --source`; it is rejected with an error today |
 
 ### Open GitHub issues
@@ -57,42 +56,41 @@ to closed issue #42; the open coverage issue is #43.
 
 Do these before adding features.
 
-- **Destination collision preflight:** validate a `Plan` before presentation or
-  execution. Resolve every action to its complete final destination first;
-  `Move(dir)` means `dir.join(source.file_name())`. Reject duplicate final
-  destinations and occupied destinations; `fs::rename` may otherwise overwrite
-  data, including when two TSS inputs share a basename and date.
-  Source-to-destination chains and cycles are also unsafe because
-  `Plan::execute()` follows `BTreeMap` source order. Initially reject any
-  destination that is another source in the plan; add temporary staging/order
-  resolution only if chained renames are required. Also reject plans that act
-  on both an ancestor directory and one of its descendants: renaming the parent
-  first invalidates the remaining source paths. Test occupied destinations,
-  duplicate TSS destinations, `A -> B -> C`, `A <-> B`, and nested directories.
-- **MRN destination confinement:** require every generated MRN filename to be
-  exactly one normal path component with the same parent as its source. Reject
-  absolute paths, separators, `.`/`..`, and extension or replacement text that
-  escapes the selected directory. Validate this after all transformations and
-  before presentation; TSS remains allowed to move files intentionally.
-- **Git-aware shared execution:** in `fs_rename_file`, replace `.expect()` with
-  `?`, check `output.status.success()`, and return an `io::Error` containing
-  status and stderr. Do not continue executing a plan after a failed action.
-  Propagate `tss --git` into the plan and route both `Rename` and `Move` through
-  the same final-destination executor; the option is currently accepted but
-  ignored. Verify TSS behavior in a temporary Git repository.
-- **Execution-aware undo journal:** generate undo data from successful side
-  effects, not the speculative plan. Declining confirmation and `--dry-run`
-  must not create or truncate `undo.sh`; refuse to overwrite an existing script
-  without explicit opt-in. On partial failure, record only completed operations
-  and emit their inverses in reverse execution order. Track and remove only
-  directories actually created by this run, deepest first, never pre-existing
-  directories. Shell-escape every path, write through a temporary file, and
-  atomically install the finished script. This provides recovery from returned
-  errors, not crash-safe journaling.
-- **External SHA command:** report non-zero exits; a failed `sha256sum` is
-  skipped silently today. Spawn failures and short output are already errors.
-  Decide separately whether to replace the Linux-specific `sha256sum`
-  invocation for portability.
+- **Destination collision preflight:** done, in `preflight.rs`, called from
+  `execution::carry_out` before presentation and also for `--dry-run`. A plan
+  is refused when two sources share a final destination, a destination exists
+  on disk as another file, a destination is another source of the plan (chains
+  and swaps), or a source is inside another source. Remaining: paths are
+  compared as written, so two different destinations that a case-insensitive
+  filesystem treats as one name are not detected; and chained renames are
+  refused, not reordered or staged.
+- **MRN destination confinement:** done, in `mrn::set_stem`. A new name must
+  stay a plain file name in the same directory: an empty stem, `.`, `..`, a
+  path separator or an absolute path is an error, and so is a path separator
+  in an added extension (which used to panic). Remaining: the check runs after
+  every instruction, so a program whose intermediate name is empty or contains
+  a separator is refused even if a later instruction would repair it. Checking
+  only the final name needs the interpreter to work on the name as text rather
+  than on the path; do that together with #33.
+- **Git-aware shared execution:** done. `files::move_path` is the one executor
+  for renames and moves; with `--git` it runs `git mv`, and a `git mv` that
+  cannot start or exits non-zero is an error carrying its status and stderr.
+  `tss --git` now reaches the plan. Tested in temporary Git repositories.
+- **Execution-aware undo journal:** done, in `journal.rs`. `Plan::execute`
+  records each completed move and each directory it created; `undo.sh` is
+  written after execution from that record, in reverse order, also after a
+  partial failure. Nothing is written for `--dry-run`, a declined
+  confirmation or an empty run. Only directories created by the run are
+  removed. Paths are single-quoted for the shell, the script is written
+  through a temporary file, and an existing `undo.sh` is refused before
+  anything changes. This provides recovery from returned errors, not
+  crash-safe journaling. Remaining: there is no option to overwrite an
+  existing script, and a path that is not valid UTF-8 makes `--undo` refuse
+  the run.
+- **External SHA command:** done. A `sha256sum` that cannot start, exits
+  non-zero or prints too little is an error. Still open as a separate
+  decision: replace the external command with an in-process hash. Recent
+  macOS ships `/sbin/sha256sum`, older ones and Windows do not.
 - **Path failures:** done. Plan presentation, glob traversal, rename execution
   and non-UTF-8 paths return errors instead of panicking; lossy conversion is
   used only for display.
