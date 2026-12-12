@@ -6,7 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 build = "build.rs"
 license.workspace = true
-homepage.workspace = true
 repository.workspace = true
 documentation = "https://docs.rs/ocd-cli"
 readme = "../../README.md"
@@ -53,6 +52,9 @@ heck.workspace = true
 strum_macros.workspace = true
 
 [dev-dependencies]
+assert_cmd.workspace = true
+assert_fs.workspace = true
+predicates.workspace = true
 sha2.workspace = true
 uuid.workspace = true
 

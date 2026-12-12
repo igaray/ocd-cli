@@ -1,3 +1,11 @@
+//! The `p '<match>' '<replace>'` instruction of `mrn`.
+//!
+//! The match side is not parsed: [`process_match`] rewrites its florbs (`{A}`,
+//! `{N}`, `{X}`, `{D}`) into regex capture groups. The replace side is parsed
+//! into components (capture references, literals and generators) by
+//! `replace_pattern_parser`, generated at build time from
+//! `replace_pattern_parser.lalrpop`.
+
 use crate::ocd::Verbosity;
 use crate::ocd::mrn::MassRenameArgs;
 use crate::ocd::mrn::Speaker;
@@ -157,7 +165,6 @@ fn extract_florb_matches(filename: &str, match_pattern: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod test {
-    use crate::clap::Parser;
     use crate::ocd::Cli;
     use crate::ocd::OcdCommand;
     use crate::ocd::mrn::pattern_match::replace_pattern_lexer;
@@ -165,6 +172,7 @@ mod test {
     use crate::ocd::mrn::pattern_match::replace_pattern_tokens;
     use crate::ocd::mrn::pattern_match::replace_pattern_tokens::Token;
     use crate::ocd::mrn::program::ReplacePatternComponent;
+    use clap::Parser;
     use std::path::Path;
 
     fn test_pattern(

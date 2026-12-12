@@ -1,3 +1,6 @@
+//! Tokens of the replace pattern language. The matching rules are the Logos
+//! attributes on [`Token`].
+
 use logos::Logos;
 use std::fmt;
 use std::num::ParseIntError;

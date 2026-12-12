@@ -7,13 +7,14 @@ authors = ["Iñaki Garay <igarai@gmail.com>"]
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
-homepage = "https://github.com/igaray/ocd-cli"
 repository = "https://github.com/igaray/ocd-cli"
 
 [workspace.dependencies]
 dlurl = { path = "crates/dlurl" }
 
 anyhow = "1"
+assert_cmd = "2"
+assert_fs = "1"
 chrono = "0.4"
 clap = { version = "4", features = ["derive", "cargo"] }
 dateparser = "0.2"
@@ -29,6 +30,7 @@ kamadak-exif = "0.6"
 lalrpop = { version = "0.22", features = ["lexer"] }
 lalrpop-util = { version = "0.22", features = ["lexer"] }
 logos = "0.14.2"
+predicates = "3"
 rand = "0.8"
 regex = "1"
 reqwest = { version = "0.12.24", features = ["gzip", "brotli", "deflate", "zstd"] }

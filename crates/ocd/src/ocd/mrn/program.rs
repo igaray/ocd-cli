@@ -1,3 +1,6 @@
+//! The parsed form of an `mrn` rule string: a [`Program`] is a list of
+//! [`Instruction`]s, applied in order to each file name.
+
 use std::error::Error;
 use std::fmt::Debug;
 

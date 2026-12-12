@@ -1,3 +1,8 @@
+//! Date extraction for files, shared by `tss` and the `{D}` florb of `mrn`.
+//!
+//! A date can come from the file name, from EXIF data or from the filesystem
+//! metadata. [`DateSource`] records which one was used.
+
 use chrono::Datelike;
 use chrono::NaiveDateTime;
 use exif::In;

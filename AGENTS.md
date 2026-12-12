@@ -52,6 +52,8 @@ Shared infrastructure lives in `crates/ocd/src/ocd/mod.rs`. Both commands build 
 
 Tests are inline `#[cfg(test)]` modules: `crates/ocd/src/ocd/mrn/mod.rs` (the core transformations — case, insert, delete, replace, sanitize), `crates/ocd/src/ocd/mrn/lalrpop/mod.rs` (instruction parsing), `crates/ocd/src/ocd/mrn/pattern_match/mod.rs` (pattern matching/generators), and `crates/ocd/src/ocd/date.rs`.
 
+Command-line tests live in `crates/ocd/tests/cli/` (one test binary: `mrn.rs`, `tss.rs`, `pkb.rs`, fixtures in `common.rs`). They run the built `ocd` binary in a temporary directory with `assert_cmd` and `assert_fs`, and compare the exact output and the resulting file tree. Tests marked `CURRENT BEHAVIOR` pin output that is questionable; change them only on purpose. `crates/ocd/tests/dlurl_requests.rs` covers `ocd pkb dlurl` against a local HTTP server.
+
 ## Notes
 
 - The README documents a `--parser handwritten|lalrpop` option that no longer exists; only the LALRPOP parser is wired up (`parse_with_lalrpop`).
