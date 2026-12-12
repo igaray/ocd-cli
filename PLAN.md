@@ -319,8 +319,7 @@ subcommand.
   errors.
 - Pin wildcard dependencies to the versions in `Cargo.lock`; preserve the lock
   file and remove only dependencies proven unused after the #36 decision.
-- Add `mkdir -p ~/.local/bin` to `make install`, optional test/lint Make targets,
-  and `undo.sh` to `.gitignore`.
+- Add optional test/lint Make targets, and `undo.sh` to `.gitignore`.
 - Deduplicate MRN/TSS Clap fields only after #47 is decided; otherwise this
   refactor creates avoidable churn.
 - Delete obsolete commented-out implementations when touching their functions.

@@ -19,13 +19,30 @@ Other work similar to this:
 * [Donearm/Renamer](https://github.com/Donearm/Renamer)
 
 ### Requirements
-Rust must be installed to compile the executable. `ocd pkb dlurl` also needs
-[`rumdl`](https://github.com/rvben/rumdl) on `PATH` at run time.
+Rust must be installed to compile the executable, through
+[rustup](https://rustup.rs): the toolchain version is pinned in
+`rust-toolchain.toml` and rustup downloads it on the first build. A `cargo`
+packaged by a Linux distribution may be too old.
+
+The build links against the system OpenSSL. On Debian and Ubuntu:
+
+```bash
+sudo apt install build-essential pkg-config libssl-dev
+```
+
+`ocd pkb dlurl` also needs [`rumdl`](https://github.com/rvben/rumdl) on `PATH`
+at run time.
 
 ### Installation
-The Makefile provides `install` and `uninstall` targets which will compile in
-release mode and place or remove the resulting binary executable in
-`$HOME/.local/bin/`.
+```bash
+make install      # cargo install --locked --path crates/ocd
+make uninstall    # cargo uninstall ocd-cli
+```
+
+`make install` compiles in release mode and installs the `ocd` executable into
+Cargo's bin directory, usually `$HOME/.cargo/bin/`. The path of the crate is
+needed because the repository is a Cargo workspace: running
+`cargo install --path .` in its root fails with "found a virtual manifest".
 
 ### Usage
 ```bash
