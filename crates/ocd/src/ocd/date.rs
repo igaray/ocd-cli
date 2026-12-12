@@ -12,8 +12,8 @@ use exif::Tag;
 use exif::Value;
 use regex::Captures;
 use regex::Regex;
+use std::fmt;
 use std::path::Path;
-use std::path::PathBuf;
 use std::sync::LazyLock;
 
 // The default date regex string.
@@ -35,7 +35,37 @@ pub fn datefinder_regex() -> Result<&'static Regex> {
         .map_err(|error| anyhow!("invalid built-in date pattern: {error}"))
 }
 
-#[derive(Debug, PartialEq, Eq)]
+/// A calendar date. The values are not validated: day 31 of any month passes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Date {
+    /// The year, from year 0 on.
+    pub year: u32,
+    /// The month, from 1.
+    pub month: u32,
+    /// The day of the month, from 1.
+    pub day: u32,
+}
+
+impl Date {
+    /// The date of a `chrono` value. `None` for a year before year 0.
+    fn of(date: &impl Datelike) -> Option<Self> {
+        Some(Self {
+            year: u32::try_from(date.year()).ok()?,
+            month: date.month(),
+            day: date.day(),
+        })
+    }
+}
+
+/// `year-month-day`, without zero padding.
+impl fmt::Display for Date {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}-{}-{}", self.year, self.month, self.day)
+    }
+}
+
+/// Where a date was found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DateSource {
     Filename,
     Exif,
@@ -43,7 +73,7 @@ pub enum DateSource {
 }
 
 /// Finds the first date in `haystack`, as year, month and day.
-pub fn regex_date(haystack: &str) -> Result<Option<(u32, u32, u32)>> {
+pub fn regex_date(haystack: &str) -> Result<Option<Date>> {
     Ok(datefinder_regex()?
         .captures(haystack)
         .and_then(|capture| captured_date(&capture)))
@@ -51,15 +81,16 @@ pub fn regex_date(haystack: &str) -> Result<Option<(u32, u32, u32)>> {
 
 /// Reads the date out of a datefinder match: case A is numeric, case B names
 /// the month. `None` when a group is missing or its number does not fit.
-fn captured_date(capture: &Captures) -> Option<(u32, u32, u32)> {
+fn captured_date(capture: &Captures) -> Option<Date> {
     let text = |name: &str| capture.name(name).map(|group| group.as_str());
     let number = |name: &str| text(name)?.parse::<u32>().ok();
-    if capture.name("a").is_some() {
-        Some((number("y1")?, number("m1")?, number("d1")?))
+    let (year, month, day) = if capture.name("a").is_some() {
+        (number("y1")?, number("m1")?, number("d1")?)
     } else {
         let month = english_month_to_number(text("m2")?)?;
-        Some((number("y2")?, month, number("d2")?))
-    }
+        (number("y2")?, month, number("d2")?)
+    };
+    Some(Date { year, month, day })
 }
 
 fn english_month_to_number(month: &str) -> Option<u32> {
@@ -83,12 +114,12 @@ fn english_month_to_number(month: &str) -> Option<u32> {
 
 /// Given a filename, extracts a date by matching against a regex.
 /// A file name that is not valid UTF-8 has no date.
-pub fn filename_date(file_name: &Path) -> Result<Option<(DateSource, u32, u32, u32)>> {
+pub fn filename_date(file_name: &Path) -> Result<Option<(DateSource, Date)>> {
     let Some(file_name) = file_name.to_str() else {
         return Ok(None);
     };
     let date = regex_date(file_name)?;
-    Ok(date.map(|(year, month, day)| (DateSource::Filename, year, month, day)))
+    Ok(date.map(|date| (DateSource::Filename, date)))
 }
 
 /// Attempts to extract the creation data from the EXIF data in an image file.
@@ -101,7 +132,7 @@ pub fn filename_date(file_name: &Path) -> Result<Option<(DateSource, u32, u32, u
 /// - if for some reason the exif tag is not in the right format and
 ///   `chrono::NaiveDateTime::parse_from_str` cannot parse it, parse the result
 ///   with `dateparser::parse` as a date with format `"%Y-%m-%d`.
-pub fn exif_date(path: &PathBuf) -> Option<(DateSource, u32, u32, u32)> {
+pub fn exif_date(path: &Path) -> Option<(DateSource, Date)> {
     let file = std::fs::File::open(path).ok()?;
     let mut bufreader = std::io::BufReader::new(&file);
     let exif = exif::Reader::new()
@@ -112,16 +143,12 @@ pub fn exif_date(path: &PathBuf) -> Option<(DateSource, u32, u32, u32)> {
         return None;
     };
     let text = String::from_utf8(text.first()?.clone()).ok()?;
-    let (year, month, day) =
-        if let Ok(parsed) = NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S") {
-            (parsed.year(), parsed.month(), parsed.day())
-        } else {
-            let parsed = dateparser::parse(&text).ok()?;
-            (parsed.year(), parsed.month(), parsed.day())
-        };
-    // A year before year 0 is not a usable date.
-    let year = u32::try_from(year).ok()?;
-    Some((DateSource::Exif, year, month, day))
+    let date = if let Ok(parsed) = NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S") {
+        Date::of(&parsed)?
+    } else {
+        Date::of(&dateparser::parse(&text).ok()?)?
+    };
+    Some((DateSource::Exif, date))
 }
 
 /// Attempts to extract the date from the filesystem metadata.
@@ -129,7 +156,7 @@ pub fn exif_date(path: &PathBuf) -> Option<(DateSource, u32, u32, u32)> {
 /// - obtain the file metadata
 /// - get the `created` field
 /// - check whether the created is the same as the current date
-pub fn metadata_date(path: &PathBuf) -> Option<(DateSource, u32, u32, u32)> {
+pub fn metadata_date(path: &Path) -> Option<(DateSource, Date)> {
     std::fs::metadata(path).ok().and_then(|metadata| {
         metadata.created().ok().and_then(|system_time| {
             let today: chrono::DateTime<chrono::offset::Local> = chrono::Local::now();
@@ -138,10 +165,7 @@ pub fn metadata_date(path: &PathBuf) -> Option<(DateSource, u32, u32, u32)> {
             if creation_date == today {
                 None
             } else {
-                let year = u32::try_from(creation_date.year()).ok()?;
-                let month = creation_date.month();
-                let day = creation_date.day();
-                Some((DateSource::Filesystem, year, month, day))
+                Some((DateSource::Filesystem, Date::of(&creation_date)?))
             }
         })
     })
@@ -152,10 +176,20 @@ mod test {
     use super::*;
     use std::path::Path;
 
+    const fn date(year: u32, month: u32, day: u32) -> Date {
+        Date { year, month, day }
+    }
+
+    #[test]
+    fn dates_display_without_zero_padding() {
+        assert_eq!(date(2024, 2, 9).to_string(), "2024-2-9");
+        assert_eq!(date(1999, 12, 31).to_string(), "1999-12-31");
+    }
+
     #[test]
     fn filename_date1() {
         let file_name = Path::new("An image file from 2024-12-31.jpg");
-        let expected = Some((DateSource::Filename, 2024, 12, 31));
+        let expected = Some((DateSource::Filename, date(2024, 12, 31)));
         let result = filename_date(file_name).unwrap();
         assert_eq!(expected, result);
     }
@@ -163,7 +197,7 @@ mod test {
     #[test]
     fn filename_date2() {
         let file_name = Path::new("An image file from 20241231.jpg");
-        let expected = Some((DateSource::Filename, 2024, 12, 31));
+        let expected = Some((DateSource::Filename, date(2024, 12, 31)));
         let result = filename_date(file_name).unwrap();
         assert_eq!(expected, result);
     }
@@ -171,7 +205,7 @@ mod test {
     #[test]
     fn filename_date3() {
         let file_name = Path::new("An image file from 2024-12-01 to 2024-12-31.jpg");
-        let expected = Some((DateSource::Filename, 2024, 12, 1));
+        let expected = Some((DateSource::Filename, date(2024, 12, 1)));
         let result = filename_date(file_name).unwrap();
         assert_eq!(expected, result);
     }
@@ -183,8 +217,8 @@ mod test {
 
     #[test]
     fn regex_date_reads_a_named_month() {
-        assert_eq!(regex_date("3 March 2021").unwrap(), Some((2021, 3, 3)));
-        assert_eq!(regex_date("21 dec 1999").unwrap(), Some((1999, 12, 21)));
+        assert_eq!(regex_date("3 March 2021").unwrap(), Some(date(2021, 3, 3)));
+        assert_eq!(regex_date("21 dec 1999").unwrap(), Some(date(1999, 12, 21)));
     }
 
     #[test]

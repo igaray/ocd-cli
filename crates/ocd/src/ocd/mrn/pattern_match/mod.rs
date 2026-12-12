@@ -168,10 +168,8 @@ fn extract_florb_matches(filename: &str, match_pattern: &str) -> Result<Vec<Stri
 
 /// The text a florb captured. A date is rewritten as `year-month-day`.
 fn florb_text(captured: &str) -> Result<String> {
-    Ok(match crate::ocd::date::regex_date(captured)? {
-        Some((year, month, day)) => format!("{year}-{month}-{day}"),
-        None => captured.to_string(),
-    })
+    let date = crate::ocd::date::regex_date(captured)?;
+    Ok(date.map_or_else(|| captured.to_string(), |date| date.to_string()))
 }
 
 #[cfg(test)]
