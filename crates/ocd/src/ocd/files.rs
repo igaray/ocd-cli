@@ -41,6 +41,11 @@ pub fn rename_file(path: &mut PathBuf, filename: String) {
     path.set_extension(extension);
 }
 
+/// Writes the undo script to `undo.sh` in the working directory.
+pub fn write_undo_script(script: &str) -> Result<()> {
+    fs::write("undo.sh", script).context("failed to write undo.sh")
+}
+
 /// The last component of `path`. Paths such as `/` and `..` have none.
 pub fn file_name(path: &Path) -> Result<&OsStr> {
     path.file_name()

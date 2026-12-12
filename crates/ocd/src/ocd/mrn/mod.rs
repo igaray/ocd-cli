@@ -55,7 +55,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         if !config.verbosity().is_silent() {
             println!("Creating undo script.");
         }
-        plan.create_undo()?;
+        crate::ocd::files::write_undo_script(&plan.undo_script()?)?;
     }
 
     // Skip if dry run, execute unconditionally or ask for confirmation

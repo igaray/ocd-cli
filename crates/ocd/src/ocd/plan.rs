@@ -1,18 +1,17 @@
 //! A [`Plan`] maps each source path to the [`Action`] to perform on it. Commands
-//! build a plan, present it, optionally write an undo script, and execute it.
+//! build a plan, present it, optionally write its undo script, and execute it.
+//! Only [`Plan::execute`] touches the filesystem.
 
 use crate::ocd::date::DateSource;
 use crate::ocd::files::create_directory;
 use crate::ocd::files::file_name;
 use crate::ocd::files::fs_rename_file;
 use crate::ocd::files::move_file;
-use anyhow::Context;
 use anyhow::Result;
 use std::collections::BTreeMap;
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 use std::fmt;
 use std::fmt::Display;
-use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -58,14 +57,14 @@ impl Display for Action {
 /// git is to be used to perform actions on the filesystem.
 pub struct Plan {
     pub(crate) actions: BTreeMap<PathBuf, Action>,
-    dirs: HashSet<PathBuf>,
+    dirs: BTreeSet<PathBuf>,
     use_git: bool,
 }
 
 impl Plan {
-    pub(crate) fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
-            dirs: HashSet::new(),
+            dirs: BTreeSet::new(),
             actions: BTreeMap::new(),
             use_git: false,
         }
@@ -165,41 +164,26 @@ impl Plan {
         Ok(())
     }
 
-    pub(crate) fn create_undo(&self) -> Result<()> {
-        let mut undo_file = std::fs::File::create("undo.sh").context("failed to create undo.sh")?;
-        self.write_undo(&mut undo_file)
-            .context("failed to write undo.sh")
-    }
-
-    fn write_undo(&self, undo_file: &mut impl Write) -> Result<()> {
+    /// A shell script that reverses the plan: it moves every file back, then
+    /// removes the directories that moves created, in path order.
+    pub(crate) fn undo_script(&self) -> Result<String> {
         let git = if self.use_git { "git " } else { "" };
+        let mut lines = Vec::new();
         for (src, action) in &self.actions {
-            match action {
-                Action::Move { path, .. } => {
-                    let dst_path = path.join(file_name(src)?);
-                    writeln!(
-                        undo_file,
-                        "{}mv \"{}\" \"{}\"",
-                        git,
-                        dst_path.display(),
-                        src.display()
-                    )?;
-                }
-                Action::Rename { path } => {
-                    writeln!(
-                        undo_file,
-                        "{}mv \"{}\" \"{}\"",
-                        git,
-                        path.display(),
-                        src.display()
-                    )?;
-                }
-            }
+            let current = match action {
+                Action::Move { path, .. } => path.join(file_name(src)?),
+                Action::Rename { path } => path.clone(),
+            };
+            lines.push(format!(
+                "{git}mv \"{}\" \"{}\"",
+                current.display(),
+                src.display()
+            ));
         }
         for dir in &self.dirs {
-            writeln!(undo_file, "rmdir {}", dir.display())?;
+            lines.push(format!("rmdir {}", dir.display()));
         }
-        Ok(())
+        Ok(text_of(&lines))
     }
 }
 
@@ -282,5 +266,42 @@ mod tests {
         plan.clean();
         let sources: Vec<_> = plan.actions.keys().collect();
         assert_eq!(sources, [Path::new("./b.jpg"), Path::new("./old.txt")]);
+    }
+
+    #[test]
+    fn undo_script_moves_files_back_then_removes_directories_in_order() {
+        let mut plan = Plan::new();
+        move_to(&mut plan, "./x.jpg", "./2024-2-29");
+        move_to(&mut plan, "./b.jpg", "./2021-3-3");
+        move_to(&mut plan, "./c.jpg", "./2021-3-3");
+        rename(&mut plan, "./a b.txt", "./a_b.txt");
+        assert_eq!(
+            plan.undo_script().unwrap(),
+            "mv \"./a_b.txt\" \"./a b.txt\"\n\
+             mv \"./2021-3-3/b.jpg\" \"./b.jpg\"\n\
+             mv \"./2021-3-3/c.jpg\" \"./c.jpg\"\n\
+             mv \"./2024-2-29/x.jpg\" \"./x.jpg\"\n\
+             rmdir ./2021-3-3\n\
+             rmdir ./2024-2-29\n"
+        );
+    }
+
+    #[test]
+    fn undo_script_uses_git_when_the_plan_does() {
+        let mut plan = Plan::new().with_git(true);
+        rename(&mut plan, "a", "b");
+        assert_eq!(plan.undo_script().unwrap(), "git mv \"b\" \"a\"\n");
+    }
+
+    #[test]
+    fn undo_script_of_an_empty_plan_is_empty() {
+        assert_eq!(Plan::new().undo_script().unwrap(), "");
+    }
+
+    #[test]
+    fn undo_script_rejects_a_move_of_a_path_without_a_file_name() {
+        let mut plan = Plan::new();
+        move_to(&mut plan, "/", "./2021-3-3");
+        assert!(plan.undo_script().is_err());
     }
 }
