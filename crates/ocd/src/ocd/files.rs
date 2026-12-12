@@ -6,6 +6,7 @@ use anyhow::anyhow;
 use std::ffi::OsStr;
 use std::fs;
 use std::io;
+use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -18,12 +19,14 @@ pub fn is_hidden(entry: &Path) -> bool {
         .is_some_and(|s| (s != "." || s != "./") && s.starts_with('.'))
 }
 
-/// Given a path, creates a directory.
-pub fn create_directory(directory: &Path) -> Result<()> {
+/// Creates `directory`. Returns whether it was created: `false` means it
+/// already existed.
+pub fn create_directory(directory: &Path) -> Result<bool> {
     match std::fs::create_dir(directory) {
-        Err(reason) if reason.kind() != io::ErrorKind::AlreadyExists => Err(reason)
+        Ok(()) => Ok(true),
+        Err(reason) if reason.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        Err(reason) => Err(reason)
             .with_context(|| format!("failed to create directory {}", directory.display())),
-        _ => Ok(()),
     }
 }
 
@@ -34,9 +37,18 @@ pub fn rename_file(path: &mut PathBuf, filename: String) {
     path.set_extension(extension);
 }
 
-/// Writes the undo script to `undo.sh` in the working directory.
+/// The undo script, in the working directory.
+pub const UNDO_SCRIPT: &str = "undo.sh";
+
+/// Writes the undo script. It is written to a temporary file first and then
+/// put in place, so a script is either complete or absent, and an existing
+/// one is never replaced.
 pub fn write_undo_script(script: &str) -> Result<()> {
-    fs::write("undo.sh", script).context("failed to write undo.sh")
+    let failed = || format!("failed to write {UNDO_SCRIPT}");
+    let mut file = tempfile::NamedTempFile::new_in(".").with_context(failed)?;
+    file.write_all(script.as_bytes()).with_context(failed)?;
+    file.persist_noclobber(UNDO_SCRIPT).with_context(failed)?;
+    Ok(())
 }
 
 /// The last component of `path`. Paths such as `/` and `..` have none.

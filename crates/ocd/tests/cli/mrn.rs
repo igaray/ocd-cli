@@ -121,29 +121,6 @@ fn dir_option_selects_the_directory() {
     );
 }
 
-#[test]
-fn undo_script_reverses_each_rename() {
-    let dir = tree(&["One File.txt", "Two File.txt"]);
-    ocd(&dir)
-        .args(["mrn", "--yes", "--undo", "rsu"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("Creating undo script.\n"));
-    dir.child("undo.sh").assert(
-        "mv \"./One_File.txt\" \"./One File.txt\"\nmv \"./Two_File.txt\" \"./Two File.txt\"\n",
-    );
-}
-
-#[test]
-fn dry_run_does_not_create_an_undo_script() {
-    let dir = tree(&["One File.txt"]);
-    ocd(&dir)
-        .args(["mrn", "--dry-run", "--undo", "rsu"])
-        .assert()
-        .success();
-    dir.child("undo.sh").assert(predicate::path::missing());
-}
-
 /// CURRENT BEHAVIOR: `--silent` hides the plan but still prints the verbosity line.
 #[test]
 fn silent_prints_only_the_verbosity_line() {

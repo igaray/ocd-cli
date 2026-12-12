@@ -126,7 +126,12 @@ confirms everything. Useful for batch scripts.
 
 ### `--undo`
 Creates a shell script `undo.sh` with commands which may be run to undo the last
-renaming operations.
+renaming operations: `sh undo.sh`.
+
+The script is written after the operations and lists only what was really done,
+so it is also correct when an operation failed part way. Nothing is written for
+`--dry-run`, when the confirmation is declined, or when there was nothing to do.
+An existing `undo.sh` is never overwritten: move it away first.
 
 ### Rewrite instructions
 The `INPUT` argument is a string of comma-separated rewrite instructions.

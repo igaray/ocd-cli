@@ -76,15 +76,17 @@ Do these before adding features.
   for renames and moves; with `--git` it runs `git mv`, and a `git mv` that
   cannot start or exits non-zero is an error carrying its status and stderr.
   `tss --git` now reaches the plan. Tested in temporary Git repositories.
-- **Execution-aware undo journal:** generate undo data from successful side
-  effects, not the speculative plan. Declining confirmation and `--dry-run`
-  must not create or truncate `undo.sh`; refuse to overwrite an existing script
-  without explicit opt-in. On partial failure, record only completed operations
-  and emit their inverses in reverse execution order. Track and remove only
-  directories actually created by this run, deepest first, never pre-existing
-  directories. Shell-escape every path, write through a temporary file, and
-  atomically install the finished script. This provides recovery from returned
-  errors, not crash-safe journaling.
+- **Execution-aware undo journal:** done, in `journal.rs`. `Plan::execute`
+  records each completed move and each directory it created; `undo.sh` is
+  written after execution from that record, in reverse order, also after a
+  partial failure. Nothing is written for `--dry-run`, a declined
+  confirmation or an empty run. Only directories created by the run are
+  removed. Paths are single-quoted for the shell, the script is written
+  through a temporary file, and an existing `undo.sh` is refused before
+  anything changes. This provides recovery from returned errors, not
+  crash-safe journaling. Remaining: there is no option to overwrite an
+  existing script, and a path that is not valid UTF-8 makes `--undo` refuse
+  the run.
 - **External SHA command:** done. A `sha256sum` that cannot start, exits
   non-zero or prints too little is an error. Still open as a separate
   decision: replace the external command with an in-process hash. Recent

@@ -1,14 +1,15 @@
 //! A [`Plan`] maps each source path to the [`Action`] to perform on it. Commands
-//! build a plan, present it, optionally write its undo script, and execute it.
+//! build a plan, present it and execute it; the [`Journal`] of an execution
+//! gives the undo script.
 //! Only [`Plan::execute`] touches the filesystem.
 
 use crate::ocd::date::DateSource;
 use crate::ocd::files::create_directory;
 use crate::ocd::files::file_name;
 use crate::ocd::files::move_path;
+use crate::ocd::journal::Journal;
 use anyhow::Result;
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::fmt;
 use std::fmt::Display;
 use std::path::Path;
@@ -62,19 +63,16 @@ impl Display for Action {
 /// A plan consists of a mapping from file names to actions on said filenames.
 /// An action can be either a move, in which case when the plan is executed the
 /// file will be moved to said directory, or a rename.
-/// The plan also stores some metadata, such as the set of directories that are
-/// created (to include deletion instructions in an undo file), whether or not
-/// git is to be used to perform actions on the filesystem.
+/// The plan also stores whether or not git is to be used to perform actions on
+/// the filesystem.
 pub struct Plan {
     pub(crate) actions: BTreeMap<PathBuf, Action>,
-    dirs: BTreeSet<PathBuf>,
     use_git: bool,
 }
 
 impl Plan {
     pub(crate) const fn new() -> Self {
         Self {
-            dirs: BTreeSet::new(),
             actions: BTreeMap::new(),
             use_git: false,
         }
@@ -104,12 +102,6 @@ impl Plan {
     }
 
     pub(crate) fn insert(&mut self, src: PathBuf, action: Action) {
-        if let Action::Move { path, .. } = &action {
-            // In the case of a move, the program will have created a
-            // directory into which the file will be moved, and it must be
-            // remembered so that the undo script can remove it.
-            self.dirs.insert(path.clone());
-        }
         self.actions.insert(src, action);
     }
 
@@ -167,33 +159,26 @@ impl Plan {
         text_of(&lines)
     }
 
-    pub(crate) fn execute(&self) -> Result<()> {
-        for (src, action) in &self.actions {
-            if let Action::Move { path, .. } = action {
-                create_directory(path)?;
-            }
-            move_path(self.use_git, src, &action.destination(src)?)?;
-        }
-        Ok(())
+    /// Whether the plan moves files with `git mv`.
+    pub(crate) const fn uses_git(&self) -> bool {
+        self.use_git
     }
 
-    /// A shell script that reverses the plan: it moves every file back, then
-    /// removes the directories that moves created, in path order.
-    pub(crate) fn undo_script(&self) -> Result<String> {
-        let git = if self.use_git { "git " } else { "" };
-        let mut lines = Vec::new();
+    /// Carries out the actions in source order and stops at the first
+    /// failure. Every completed step is recorded in `journal`, also when a
+    /// later one fails.
+    pub(crate) fn execute(&self, journal: &mut Journal) -> Result<()> {
         for (src, action) in &self.actions {
-            let current = action.destination(src)?;
-            lines.push(format!(
-                "{git}mv \"{}\" \"{}\"",
-                current.display(),
-                src.display()
-            ));
+            if let Action::Move { path, .. } = action
+                && create_directory(path)?
+            {
+                journal.created_directory(path);
+            }
+            let dst = action.destination(src)?;
+            move_path(self.use_git, src, &dst)?;
+            journal.moved(src, &dst);
         }
-        for dir in &self.dirs {
-            lines.push(format!("rmdir {}", dir.display()));
-        }
-        Ok(text_of(&lines))
+        Ok(())
     }
 }
 
@@ -279,43 +264,6 @@ mod tests {
     }
 
     #[test]
-    fn undo_script_moves_files_back_then_removes_directories_in_order() {
-        let mut plan = Plan::new();
-        move_to(&mut plan, "./x.jpg", "./2024-02-29");
-        move_to(&mut plan, "./b.jpg", "./2021-03-03");
-        move_to(&mut plan, "./c.jpg", "./2021-03-03");
-        rename(&mut plan, "./a b.txt", "./a_b.txt");
-        assert_eq!(
-            plan.undo_script().unwrap(),
-            "mv \"./a_b.txt\" \"./a b.txt\"\n\
-             mv \"./2021-03-03/b.jpg\" \"./b.jpg\"\n\
-             mv \"./2021-03-03/c.jpg\" \"./c.jpg\"\n\
-             mv \"./2024-02-29/x.jpg\" \"./x.jpg\"\n\
-             rmdir ./2021-03-03\n\
-             rmdir ./2024-02-29\n"
-        );
-    }
-
-    #[test]
-    fn undo_script_uses_git_when_the_plan_does() {
-        let mut plan = Plan::new().with_git(true);
-        rename(&mut plan, "a", "b");
-        assert_eq!(plan.undo_script().unwrap(), "git mv \"b\" \"a\"\n");
-    }
-
-    #[test]
-    fn undo_script_of_an_empty_plan_is_empty() {
-        assert_eq!(Plan::new().undo_script().unwrap(), "");
-    }
-
-    #[test]
-    fn undo_script_rejects_a_move_of_a_path_without_a_file_name() {
-        let mut plan = Plan::new();
-        move_to(&mut plan, "/", "./2021-03-03");
-        assert!(plan.undo_script().is_err());
-    }
-
-    #[test]
     fn execute_renames_files_and_moves_them_into_new_directories() {
         let root = tempfile::tempdir().unwrap();
         let at = |name: &str| root.path().join(name);
@@ -329,8 +277,21 @@ mod tests {
             path: at("2021-03-03"),
         };
         plan.insert(at("b.jpg"), action);
-        plan.execute().unwrap();
+        let mut journal = Journal::default();
+        plan.execute(&mut journal).unwrap();
 
+        let quoted = |name: &str| crate::ocd::journal::shell_quoted(&at(name)).unwrap();
+        assert_eq!(
+            journal.undo_script(false).unwrap(),
+            format!(
+                "mv {} {}\nrmdir {}\nmv {} {}\n",
+                quoted("2021-03-03/b.jpg"),
+                quoted("b.jpg"),
+                quoted("2021-03-03"),
+                quoted("c.txt"),
+                quoted("a.txt"),
+            )
+        );
         assert!(!at("a.txt").exists() && !at("b.jpg").exists());
         assert_eq!(std::fs::read_to_string(at("c.txt")).unwrap(), "a");
         assert_eq!(
@@ -348,7 +309,9 @@ mod tests {
         let mut plan = Plan::new();
         plan.insert(at("missing.txt"), Action::Rename { path: at("m.txt") });
         plan.insert(at("z.txt"), Action::Rename { path: at("y.txt") });
-        let error = plan.execute().unwrap_err().to_string();
+        let mut journal = Journal::default();
+        let error = plan.execute(&mut journal).unwrap_err().to_string();
+        assert!(journal.is_empty(), "nothing was done before the failure");
 
         assert!(error.starts_with("failed to move "), "{error}");
         assert!(error.contains("missing.txt"), "{error}");

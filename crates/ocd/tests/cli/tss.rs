@@ -10,8 +10,6 @@
 use crate::common::listing;
 use crate::common::ocd;
 use crate::common::tree;
-use assert_fs::prelude::*;
-use predicates::prelude::*;
 
 const IMAGES: [&str; 3] = [
     "20240229_x.png",
@@ -103,18 +101,6 @@ fn recurse_moves_images_from_subdirectories_to_the_top() {
         listing(&dir),
         ["2024-02-29/", "2024-02-29/2024-02-29.jpg", "sub/"]
     );
-}
-
-#[test]
-fn undo_script_moves_files_back_and_removes_the_directories() {
-    let dir = tree(&["20240229_x.png"]);
-    ocd(&dir)
-        .args(["tss", "--yes", "--undo"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("Creating undo script.\n"));
-    dir.child("undo.sh")
-        .assert("mv \"./2024-02-29/20240229_x.png\" \"./20240229_x.png\"\nrmdir ./2024-02-29\n");
 }
 
 #[test]
