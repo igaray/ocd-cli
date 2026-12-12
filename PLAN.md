@@ -327,8 +327,11 @@ subcommand.
 - Deduplicate MRN/TSS Clap fields only after #47 is decided; otherwise this
   refactor creates avoidable churn.
 - Delete obsolete commented-out implementations when touching their functions.
-- Moving thread RNG into configuration is optional; do it only if deterministic
-  tests or injectable randomness are required.
+- Inject the side effects of the three MRN instructions that have them, so
+  whole rule programs can be unit tested: the SHA generator (runs `sha256sum`),
+  the random-number generator (thread RNG) and interactive reorder (prompts
+  the user). Pass a hasher, an RNG and a prompt into the interpreter. Deferred
+  from the `Plan` refactor; do it when Phase 2 touches these instructions.
 
 ## Phase 8 — Separate product features
 
