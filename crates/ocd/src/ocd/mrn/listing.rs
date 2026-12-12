@@ -35,8 +35,34 @@ pub(super) fn entries(config: &MassRenameArgs) -> Result<Vec<PathBuf>, Box<dyn E
     }
 }
 
+/// The file type of an entry, as reported by `std::fs` or by `walkdir`.
+trait FileKind {
+    fn is_file(&self) -> bool;
+    fn is_dir(&self) -> bool;
+}
+
+impl FileKind for fs::FileType {
+    fn is_file(&self) -> bool {
+        fs::FileType::is_file(self)
+    }
+
+    fn is_dir(&self) -> bool {
+        fs::FileType::is_dir(self)
+    }
+}
+
+impl FileKind for walkdir::FileType {
+    fn is_file(&self) -> bool {
+        walkdir::FileType::is_file(self)
+    }
+
+    fn is_dir(&self) -> bool {
+        walkdir::FileType::is_dir(self)
+    }
+}
+
 /// Whether `mode` keeps an entry. The file type is looked up only when needed.
-fn mode_accepts(mode: Mode, file_type: impl FnOnce() -> fs::FileType) -> bool {
+fn mode_accepts<K: FileKind>(mode: Mode, file_type: impl FnOnce() -> K) -> bool {
     match mode {
         Mode::All => true,
         Mode::Files => file_type().is_file(),

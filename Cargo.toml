@@ -43,7 +43,7 @@ tokio = { version = "1.48.0", features = ["macros", "rt-multi-thread", "fs", "io
 tracing = "0.1"
 url = "2"
 uuid = { version = "1", features = ["v7"] }
-walkdir = "2"
+walkdir = "3"
 
 # Shared by every crate through `[lints] workspace = true`.
 [workspace.lints.clippy]
