@@ -20,10 +20,9 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | Location | Pending work |
 |---|---|
 | `crates/ocd/src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
-| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:90` | Reject invalid replacement florb indexes instead of silently dropping them |
-| `crates/ocd/src/ocd/mrn/pattern_match/tests.rs:233,255` | Assert specific RNG parse errors instead of using `#[should_panic]` |
-| `crates/ocd/src/ocd/files.rs:60` | Check and report `git mv` failures |
-| `crates/ocd/src/ocd/tss/mod.rs:76` | Implement `tss --source`; it is rejected with an error today |
+| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:96` | Reject invalid replacement florb indexes instead of silently dropping them |
+| `crates/ocd/src/ocd/files.rs:57` | Check and report `git mv` failures |
+| `crates/ocd/src/ocd/tss/mod.rs:81` | Implement `tss --source`; it is rejected with an error today |
 
 ### Open GitHub issues
 
@@ -127,8 +126,6 @@ per file.
 - Preserve the underlying replacement-pattern parse error in
   `mrn_parser.lalrpop` instead of replacing it with only
   `InvalidReplacePattern`.
-- Replace the two RNG `#[should_panic]` tests with assertions against the exact
-  `ParseError` variant.
 
 ### Lexer/parser diagnostics and failure tests
 
