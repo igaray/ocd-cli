@@ -3,6 +3,9 @@
 //! This command implements a small interpreter with a number of shortcuts to
 //! common filename manipulation actions.
 
+use crate::ocd::execution::Execution;
+use crate::ocd::execution::Presentation;
+use crate::ocd::execution::carry_out;
 use crate::ocd::files::rename_file;
 use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::mrn::program::Instruction;
@@ -46,23 +49,15 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
 
     // Apply intructions
     apply_program(config, &program, &mut plan)?;
-    if !config.verbosity().is_silent() {
-        print!("{}", plan.render_long());
-    }
 
-    // Maybe create undo script
-    if !config.dry_run && config.undo {
-        if !config.verbosity().is_silent() {
-            println!("Creating undo script.");
-        }
-        crate::ocd::files::write_undo_script(&plan.undo_script()?)?;
-    }
-
-    // Skip if dry run, execute unconditionally or ask for confirmation
-    if !config.dry_run && (config.yes || crate::ocd::prompt::user_confirm()) {
-        plan.execute()?;
-    }
-    Ok(())
+    let presentation = (!config.verbosity().is_silent()).then_some(Presentation::Long);
+    let options = Execution {
+        dry_run: config.dry_run,
+        undo: config.undo,
+        yes: config.yes,
+        verbosity: config.verbosity(),
+    };
+    carry_out(&plan, presentation, options)
 }
 
 fn parse_with_lalrpop(config: &MassRenameArgs) -> Result<Program> {

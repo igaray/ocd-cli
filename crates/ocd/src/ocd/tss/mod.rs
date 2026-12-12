@@ -6,6 +6,9 @@ use crate::ocd::date::DateSource;
 use crate::ocd::date::exif_date;
 use crate::ocd::date::filename_date;
 use crate::ocd::date::metadata_date;
+use crate::ocd::execution::Execution;
+use crate::ocd::execution::Presentation;
+use crate::ocd::execution::carry_out;
 use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use crate::ocd::plan::Action;
@@ -84,29 +87,20 @@ pub fn run(config: &TimeStampSortArgs) -> Result<()> {
     // Initialize plan
     let plan = create_plan(config)?;
 
-    // Present plan to user.
-    // If verbosity is Low or Medium use the short presentation.
-    // If verbosity is High or Debug use the long presentation.
-    if Verbosity::Silent < config.verbosity() && config.verbosity() < Verbosity::High {
-        print!("{}", plan.render_short());
-    }
-    if Verbosity::Medium < config.verbosity() {
-        print!("{}", plan.render_long());
-    }
-
-    // Maybe create undo script
-    if !config.dry_run && config.undo {
-        if !config.verbosity().is_silent() {
-            println!("Creating undo script.");
-        }
-        crate::ocd::files::write_undo_script(&plan.undo_script()?)?;
-    }
-
-    // Skip if dry run, execute unconditionally or ask for confirmation
-    if !config.dry_run && (config.yes || crate::ocd::prompt::user_confirm()) {
-        plan.execute()?;
-    }
-    Ok(())
+    // Low and Medium verbosity use the short presentation, High and Debug the
+    // long one.
+    let presentation = match config.verbosity() {
+        Verbosity::Silent => None,
+        Verbosity::Low | Verbosity::Medium => Some(Presentation::Short),
+        Verbosity::High | Verbosity::Debug => Some(Presentation::Long),
+    };
+    let options = Execution {
+        dry_run: config.dry_run,
+        undo: config.undo,
+        yes: config.yes,
+        verbosity: config.verbosity(),
+    };
+    carry_out(&plan, presentation, options)
 }
 
 fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {

@@ -304,4 +304,41 @@ mod tests {
         move_to(&mut plan, "/", "./2021-3-3");
         assert!(plan.undo_script().is_err());
     }
+
+    #[test]
+    fn execute_renames_files_and_moves_them_into_new_directories() {
+        let root = tempfile::tempdir().unwrap();
+        let at = |name: &str| root.path().join(name);
+        std::fs::write(at("a.txt"), "a").unwrap();
+        std::fs::write(at("b.jpg"), "b").unwrap();
+
+        let mut plan = Plan::new();
+        plan.insert(at("a.txt"), Action::Rename { path: at("c.txt") });
+        let action = Action::Move {
+            date_source: None,
+            path: at("2021-3-3"),
+        };
+        plan.insert(at("b.jpg"), action);
+        plan.execute().unwrap();
+
+        assert!(!at("a.txt").exists() && !at("b.jpg").exists());
+        assert_eq!(std::fs::read_to_string(at("c.txt")).unwrap(), "a");
+        assert_eq!(std::fs::read_to_string(at("2021-3-3/b.jpg")).unwrap(), "b");
+    }
+
+    #[test]
+    fn execute_stops_at_the_first_failure_and_names_the_file() {
+        let root = tempfile::tempdir().unwrap();
+        let at = |name: &str| root.path().join(name);
+        std::fs::write(at("z.txt"), "z").unwrap();
+
+        let mut plan = Plan::new();
+        plan.insert(at("missing.txt"), Action::Rename { path: at("m.txt") });
+        plan.insert(at("z.txt"), Action::Rename { path: at("y.txt") });
+        let error = plan.execute().unwrap_err().to_string();
+
+        assert!(error.starts_with("failed to rename "), "{error}");
+        assert!(error.contains("missing.txt"), "{error}");
+        assert!(at("z.txt").exists(), "later actions must not run");
+    }
 }
