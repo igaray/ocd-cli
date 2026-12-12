@@ -92,10 +92,11 @@ fn dir_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>> {
     Ok(entries_vec)
 }
 
-/// Cases 4 to 6: `dir` itself and everything below it.
+/// Cases 4 to 6: everything below `dir`, at any depth. `dir` itself is not
+/// listed: it is where the command runs, not something to rename.
 fn walk_entries(dir: &Path, mode: Mode) -> Result<Vec<PathBuf>> {
     let mut entries_vec = Vec::new();
-    for entry in WalkDir::new(dir) {
+    for entry in WalkDir::new(dir).min_depth(1) {
         let entry =
             entry.with_context(|| format!("failed to list files below {}", dir.display()))?;
         if mode_accepts(mode, || Ok(entry.file_type()))? {
@@ -140,7 +141,7 @@ mod test {
         root
     }
 
-    /// Sorted entry paths relative to `dir`; `dir` itself is the empty string.
+    /// Sorted entry paths relative to `dir`.
     fn listed(dir: &Path, mode: Mode, recurse: bool, glob: Option<&str>) -> Vec<String> {
         let mut names: Vec<String> = entries(dir, glob, mode, recurse)
             .unwrap()
@@ -175,9 +176,9 @@ mod test {
         let files = listed(dir, Mode::Files, true, None);
         assert_eq!(files, ["a.txt", "b.md", "sub/c.txt"]);
         let directories = listed(dir, Mode::Directories, true, None);
-        assert_eq!(directories, ["", "sub", "sub/deep"]);
+        assert_eq!(directories, ["sub", "sub/deep"]);
         let all = listed(dir, Mode::All, true, None);
-        assert_eq!(all, ["", "a.txt", "b.md", "sub", "sub/c.txt", "sub/deep"]);
+        assert_eq!(all, ["a.txt", "b.md", "sub", "sub/c.txt", "sub/deep"]);
     }
 
     #[test]

@@ -73,6 +73,27 @@ fn mode_directories_renames_only_directories() {
     );
 }
 
+/// This used to fail: the directory the command runs in was listed too, and
+/// it has no name to rename.
+#[test]
+fn recurse_with_mode_directories_renames_directories_at_any_depth() {
+    let dir = tree(&["Top Dir/keep.txt", "other/Low Dir/keep.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "--recurse", "--mode", "directories", "rsu"])
+        .assert()
+        .success();
+    assert_eq!(
+        listing(&dir),
+        [
+            "Top_Dir/",
+            "Top_Dir/keep.txt",
+            "other/",
+            "other/Low_Dir/",
+            "other/Low_Dir/keep.txt"
+        ]
+    );
+}
+
 #[test]
 fn glob_limits_the_files_renamed() {
     let dir = tree(&["A One.txt", "A Two.md"]);
