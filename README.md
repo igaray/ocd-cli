@@ -158,6 +158,16 @@ Example:
 $ ocd mrn "cl,rus,p '{a} {n}' '{2} {1}',i '-FINAL' end"
 ```
 
+Instructions change the name without its extension. The extension is the text
+after the last period of the original name; it is set aside before the first
+instruction and put back after the last one, so only `ea` and `er` change it.
+A period that an instruction puts into the name is part of the name:
+`r ' ' '.'` renames `a b.txt` to `a.b.txt`.
+
+The new name must be a plain file name: a rule cannot move a file to another
+directory or leave it without a name. This is checked once, on the name that
+the whole program gives.
+
 ### Pattern Matching
 The pattern match instruction `p <MATCH> <REPLACE>` works in the following manner:
 

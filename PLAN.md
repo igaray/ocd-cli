@@ -64,14 +64,10 @@ Do these before adding features.
   compared as written, so two different destinations that a case-insensitive
   filesystem treats as one name are not detected; and chained renames are
   refused, not reordered or staged.
-- **MRN destination confinement:** done, in `mrn::set_stem`. A new name must
-  stay a plain file name in the same directory: an empty stem, `.`, `..`, a
-  path separator or an absolute path is an error, and so is a path separator
-  in an added extension (which used to panic). Remaining: the check runs after
-  every instruction, so a program whose intermediate name is empty or contains
-  a separator is refused even if a later instruction would repair it. Checking
-  only the final name needs the interpreter to work on the name as text rather
-  than on the path; do that together with #33.
+- **MRN destination confinement:** done, in `mrn::name`. The name a program
+  gives a file must stay a plain file name in the same directory: an empty
+  stem, `.`, `..`, a path separator or an absolute path is an error. Only the
+  final name is checked; a name may be invalid between two instructions.
 - **Git-aware shared execution:** done. `files::move_path` is the one executor
   for renames and moves; with `--git` it runs `git mv`, and a `git mv` that
   cannot start or exits non-zero is an error carrying its status and stderr.
@@ -137,11 +133,11 @@ per file.
 
 ### Filename transformations
 
-- **#33, multiple periods:** preserve the complete stem when applying an
-  instruction. `rename_file()` currently calls `set_file_name(filename)` and
-  then `set_extension(extension)`; if `filename` still contains periods,
-  `set_extension` can replace part of the transformed stem. Add the issue's
-  regression case before fixing it.
+- **#33, multiple periods:** done. The interpreter works on a `Name` (stem
+  and extension as text, in `mrn/name.rs`) and builds the path once, after the
+  whole program. The extension is split off once, before the first
+  instruction. Consequence: a file name that is not valid UTF-8 is an error
+  for `mrn`, also when only the extension is invalid.
 - Treat insert/delete positions as character indexes, not UTF-8 byte offsets.
   Validate filename-dependent bounds too: reject or safely handle `from` past
   the end, `from > to`, and indexes that are valid for some planned filenames

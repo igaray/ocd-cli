@@ -8,7 +8,6 @@ use std::fs;
 use std::io;
 use std::io::Write;
 use std::path::Path;
-use std::path::PathBuf;
 use std::process::Command;
 
 /// Returns true if the directory entry begins with a period.
@@ -28,13 +27,6 @@ pub fn create_directory(directory: &Path) -> Result<bool> {
         Err(reason) => Err(reason)
             .with_context(|| format!("failed to create directory {}", directory.display())),
     }
-}
-
-/// Replaces the file stem of `path` with `filename` and keeps the extension.
-pub fn rename_file(path: &mut PathBuf, filename: String) {
-    let extension = path.extension().map_or_default(OsStr::to_os_string);
-    path.set_file_name(filename);
-    path.set_extension(extension);
 }
 
 /// The undo script, in the working directory.

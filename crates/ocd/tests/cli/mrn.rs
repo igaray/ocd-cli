@@ -239,3 +239,14 @@ fn a_missing_sha256sum_is_an_error() {
             "Error: failed to run `sha256sum`; ensure it is on PATH: ",
         ));
 }
+
+/// Issue #33.
+#[test]
+fn periods_in_a_new_name_stay_in_the_name() {
+    let dir = tree(&["Jaio.Musika 11.txt", "a b"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "r ' ' '.'"])
+        .assert()
+        .success();
+    assert_eq!(listing(&dir), ["Jaio.Musika.11.txt", "a.b"]);
+}

@@ -6,8 +6,8 @@
 use crate::ocd::execution::Execution;
 use crate::ocd::execution::Presentation;
 use crate::ocd::execution::carry_out;
-use crate::ocd::files::rename_file;
 use crate::ocd::mrn::args::MassRenameArgs;
+use crate::ocd::mrn::name::Name;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Program;
 use crate::ocd::mrn::transform::{
@@ -22,13 +22,12 @@ use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
 use anyhow::Result;
 use anyhow::anyhow;
-use anyhow::bail;
 use std::path::Path;
-use std::path::PathBuf;
 
 pub mod args;
 mod lalrpop;
 mod listing;
+mod name;
 mod pattern_match;
 mod program;
 #[cfg(test)]
@@ -88,9 +87,19 @@ fn create_plan(config: &MassRenameArgs) -> Result<Plan> {
 
 /// Applies every instruction to every file in the plan, then drops the files
 /// whose name did not change.
+///
+/// The instructions work on each file name as text. The new path is built
+/// when the whole program has run, so only the final name has to be a valid
+/// one; a name may be empty between two instructions.
 fn apply_program(verbosity: Verbosity, program: &Program, plan: &mut Plan) -> Result<()> {
+    let mut names = Vec::new();
+    for (src, action) in &plan.actions {
+        if let Action::Rename { .. } = action {
+            names.push((src.clone(), Name::of(src)?));
+        }
+    }
     for instruction in program.instructions() {
-        for (index, (src, action)) in plan.actions.iter_mut().enumerate() {
+        for (index, (src, name)) in names.iter_mut().enumerate() {
             if verbosity == Verbosity::Debug {
                 println!(
                     "--------------------------------------------------------------------------------"
@@ -98,137 +107,59 @@ fn apply_program(verbosity: Verbosity, program: &Program, plan: &mut Plan) -> Re
                 println!("Applying");
                 println!("    index:       {index}");
                 println!("    src:         {}", src.display());
-                println!("    action:      {action}");
+                println!("    name:        {}", name.file_name());
                 println!("    instruction: {instruction}");
             }
-            apply_instruction(verbosity, index, src.as_path(), instruction, action)?;
+            apply_instruction(verbosity, index, src, instruction, name)?;
+        }
+    }
+    for (src, name) in names {
+        if name != Name::of(&src)? {
+            let path = name.replace_in(&src)?;
+            plan.insert(src, Action::Rename { path });
         }
     }
     plan.clean();
     Ok(())
 }
 
+/// Applies one instruction to the name of the file at `src`.
 fn apply_instruction(
     verbosity: Verbosity,
     index: usize,
     src: &Path,
     instruction: &Instruction,
-    action: &mut Action,
+    name: &mut Name,
 ) -> Result<()> {
-    if let Action::Rename { path } = action {
-        let filename = file_stem(path)?;
-        let filename = filename.as_str();
-        match instruction {
-            Instruction::Sanitize => {
-                let filename = apply_sanitize(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::CaseLower => {
-                let filename = apply_lower_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::CaseUpper => {
-                let filename = apply_upper_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::CaseTitle => {
-                let filename = apply_title_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::CaseSentence => {
-                let filename = apply_sentence_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::JoinCamel => {
-                let filename = apply_join_camel_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::JoinSnake => {
-                let filename = apply_join_snake_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::JoinKebab => {
-                let filename = apply_join_kebab_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::SplitCamel => {
-                let filename = apply_split_camel_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::SplitSnake => {
-                let filename = apply_split_snake_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::SplitKebab => {
-                let filename = apply_split_kebab_case(filename);
-                set_stem(path, &filename)?;
-            }
-            Instruction::Replace { pattern, replace } => {
-                let filename = apply_replace(filename, pattern, replace);
-                set_stem(path, &filename)?;
-            }
-            Instruction::Insert { position, text } => {
-                let filename = apply_insert(filename, text, position);
-                set_stem(path, &filename)?;
-            }
-            Instruction::Delete { from, to } => {
-                let filename = apply_delete(filename, *from, to);
-                set_stem(path, &filename)?;
-            }
-            Instruction::PatternMatch {
-                match_pattern: pattern,
-                replace_pattern: replace,
-            } => {
-                let filename =
-                    pattern_match::apply(verbosity, index, src, filename, pattern, replace)?;
-                set_stem(path, &filename)?;
-            }
-            Instruction::ExtensionAdd(extension) => {
-                // `set_extension` panics on a path separator.
-                if extension.chars().any(std::path::is_separator) {
-                    bail!("{}: `{extension}` is not a plain extension", path.display());
-                }
-                path.set_extension(extension);
-            }
-            Instruction::ExtensionRemove => {
-                path.set_extension("");
-            }
-            Instruction::Reorder => {
-                let filename = apply_interactive_reorder(filename)?;
-                set_stem(path, &filename)?;
-            }
+    let stem = name.stem.as_str();
+    name.stem = match instruction {
+        Instruction::Sanitize => apply_sanitize(stem),
+        Instruction::CaseLower => apply_lower_case(stem),
+        Instruction::CaseUpper => apply_upper_case(stem),
+        Instruction::CaseTitle => apply_title_case(stem),
+        Instruction::CaseSentence => apply_sentence_case(stem),
+        Instruction::JoinCamel => apply_join_camel_case(stem),
+        Instruction::JoinSnake => apply_join_snake_case(stem),
+        Instruction::JoinKebab => apply_join_kebab_case(stem),
+        Instruction::SplitCamel => apply_split_camel_case(stem),
+        Instruction::SplitSnake => apply_split_snake_case(stem),
+        Instruction::SplitKebab => apply_split_kebab_case(stem),
+        Instruction::Replace { pattern, replace } => apply_replace(stem, pattern, replace),
+        Instruction::Insert { position, text } => apply_insert(stem, text, position),
+        Instruction::Delete { from, to } => apply_delete(stem, *from, to),
+        Instruction::PatternMatch {
+            match_pattern,
+            replace_pattern,
+        } => pattern_match::apply(verbosity, index, src, stem, match_pattern, replace_pattern)?,
+        Instruction::Reorder => apply_interactive_reorder(stem)?,
+        Instruction::ExtensionAdd(extension) => {
+            name.set_extension(extension);
+            return Ok(());
         }
-    }
+        Instruction::ExtensionRemove => {
+            name.extension = None;
+            return Ok(());
+        }
+    };
     Ok(())
-}
-
-/// Gives `path` the new stem `stem`, keeping its directory and extension.
-///
-/// The result must stay a plain file name in the same directory: a stem that
-/// is empty, is `.` or `..`, or contains a path separator is an error, so no
-/// rule text can move a file somewhere else. This holds after every
-/// instruction, not only at the end of the program.
-fn set_stem(path: &mut PathBuf, stem: &str) -> Result<()> {
-    let mut renamed = path.clone();
-    rename_file(&mut renamed, stem.to_string());
-    let plain = !stem.is_empty()
-        && !stem.chars().any(std::path::is_separator)
-        && renamed.file_name().is_some()
-        && renamed.parent() == path.parent();
-    if !plain {
-        bail!("{}: `{stem}` is not a plain file name", path.display());
-    }
-    *path = renamed;
-    Ok(())
-}
-
-/// The file name of `path` without its extension, as text.
-fn file_stem(path: &Path) -> Result<String> {
-    let stem = path
-        .file_stem()
-        .ok_or_else(|| anyhow!("{} has no file name", path.display()))?;
-    let stem = stem
-        .to_str()
-        .ok_or_else(|| anyhow!("the name of {} is not valid UTF-8", path.display()))?;
-    Ok(stem.to_string())
 }

@@ -21,7 +21,7 @@ TODO:
     - [ ] implement range checks for index tokens and florbs
     - [ ] bug: improve insert error message
       - https://github.com/igaray/ocd-cli/issues/19
-    - [ ] bug: fix multiple periods in filename
+    - [x] bug: fix multiple periods in filename
       - https://github.com/igaray/ocd-cli/issues/33
 - MRN
   - [ ] FEAT make index show i / total
