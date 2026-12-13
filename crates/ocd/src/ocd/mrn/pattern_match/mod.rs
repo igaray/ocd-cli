@@ -71,6 +71,11 @@ pub fn process_replace(
     Ok(ReplacePattern { components })
 }
 
+/// The name that the pattern match instruction gives `filename`.
+///
+/// The match pattern must match the whole of `filename`. When it does not,
+/// the instruction does not apply to this file and the name is returned
+/// unchanged.
 pub fn apply(
     verbosity: Verbosity,
     index: usize,
@@ -79,7 +84,12 @@ pub fn apply(
     match_pattern: &str,
     replace_pattern: &ReplacePattern,
 ) -> Result<String> {
-    let florb_matches = extract_florb_matches(filename, match_pattern)?;
+    let Some(florb_matches) = extract_florb_matches(filename, match_pattern)? else {
+        if verbosity == Verbosity::Debug {
+            println!("    Pattern {match_pattern:?} does not match {filename:?}: name kept");
+        }
+        return Ok(filename.to_string());
+    };
     if verbosity == Verbosity::Debug {
         println!("    Pattern match instruction debug information:");
         println!("        filename:        {filename:?}");
@@ -161,22 +171,21 @@ fn sha_digest(stdout: &[u8]) -> Result<&str> {
         .ok_or_else(|| anyhow!("unexpected output from `sha256sum`"))
 }
 
-/// Extract data from filename using the match pattern
-fn extract_florb_matches(filename: &str, match_pattern: &str) -> Result<Vec<String>> {
+/// The text that each florb of `match_pattern` captured in `filename`, or
+/// `None` when the pattern does not match the name.
+fn extract_florb_matches(filename: &str, match_pattern: &str) -> Result<Option<Vec<String>>> {
     let match_regex = Regex::new(match_pattern)
         .with_context(|| format!("invalid match pattern {match_pattern:?}"))?;
     let Some(captures) = match_regex.captures(filename) else {
-        eprintln!(
-            "No captures found for \n    regex {match_pattern:?} \n    in filename {filename:?}"
-        );
-        return Ok(vec![]);
+        return Ok(None);
     };
     captures
         .iter()
         .skip(1)
         .flatten()
         .map(|capture| florb_text(capture.as_str()))
-        .collect()
+        .collect::<Result<Vec<_>>>()
+        .map(Some)
 }
 
 /// The text a florb captured. A date is rewritten as `year-month-day`.

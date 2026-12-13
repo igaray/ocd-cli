@@ -250,3 +250,15 @@ fn periods_in_a_new_name_stay_in_the_name() {
         .success();
     assert_eq!(listing(&dir), ["Jaio.Musika.11.txt", "a.b"]);
 }
+
+/// A pattern used to rename the files it did not match as well.
+#[test]
+fn a_pattern_leaves_the_files_it_does_not_match_alone() {
+    let dir = tree(&["alpha.txt", "foo.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "p 'foo' 'bar'"])
+        .assert()
+        .success()
+        .stderr("");
+    assert_eq!(listing(&dir), ["alpha.txt", "bar.txt"]);
+}

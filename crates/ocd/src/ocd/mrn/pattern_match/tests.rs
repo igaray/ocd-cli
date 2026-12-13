@@ -30,6 +30,31 @@ fn test_pattern(
     assert_eq!(expected, result);
 }
 
+/// The replacement used to be built anyway, from no captures: a pattern
+/// without florbs gave every file the same name.
+#[test]
+fn a_pattern_that_does_not_match_keeps_the_name() {
+    test_pattern(0, "alpha", "foo", "bar", "alpha");
+    test_pattern(0, "alpha", "{N}", "x{1}", "alpha");
+    test_pattern(0, "alpha", "{A} {N}", "{2} {1}", "alpha");
+    test_pattern(3, "alpha", "foo", "{sng}-{rng}", "alpha");
+}
+
+/// A florb does not search inside the name: the pattern is the whole name.
+#[test]
+fn a_pattern_must_match_the_whole_name() {
+    test_pattern(0, "alpha beta", "alpha", "x", "alpha beta");
+    test_pattern(0, "alpha beta", "beta", "x", "alpha beta");
+    test_pattern(0, "alpha beta", "alpha {A}", "{1}", "beta");
+    test_pattern(0, "foo", "foo", "bar", "bar");
+}
+
+/// The file is not read when the pattern does not match.
+#[test]
+fn an_unmatched_pattern_does_not_run_the_sha_generator() {
+    test_pattern(0, "no such file", "foo", "{sha}", "no such file");
+}
+
 /*
 case | rng          | start | end | padding | meaning
 1    | {rng}        |    no |  no |      no | random number between 1 and 100

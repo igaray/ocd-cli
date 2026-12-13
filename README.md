@@ -178,6 +178,10 @@ These captured fields can then be extracted and used to generate the new filenam
 The way this works is by expanding each florb type into a different regular
 expression, to build up a regex
 
+The match pattern must match the whole filename, without its extension. A file
+whose name it does not match is left as it is, and the remaining instructions
+still apply to it.
+
 The _replace pattern_ is a string from which the new filename is created.
 It can include
 

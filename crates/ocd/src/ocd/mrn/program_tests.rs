@@ -180,6 +180,28 @@ fn ordinary_punctuation_in_a_new_name_stays_allowed() {
     );
 }
 
+/// `p 'foo' 'bar'` used to rename every file to `bar`.
+#[test]
+fn a_pattern_renames_only_the_files_it_matches() {
+    assert_eq!(
+        renames("p 'foo' 'bar'", &["alpha.txt", "foo.txt", "food.txt"]),
+        [pair("foo.txt", "bar.txt")]
+    );
+    assert_eq!(
+        renames("p '{A} {N}' '{2} {1}'", &["track 7.mp3", "cover.jpg"]),
+        [pair("track 7.mp3", "7 track.mp3")]
+    );
+}
+
+/// Later instructions still apply to a file that a pattern did not match.
+#[test]
+fn an_unmatched_pattern_does_not_stop_the_program() {
+    assert_eq!(
+        renames("p 'foo' 'bar',cu", &["alpha.txt", "foo.txt"]),
+        [pair("alpha.txt", "ALPHA.txt"), pair("foo.txt", "BAR.txt")]
+    );
+}
+
 #[test]
 fn invalid_rules_are_an_error_that_quotes_them() {
     let error = parse_program("zz").unwrap_err().to_string();

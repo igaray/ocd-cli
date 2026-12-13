@@ -114,9 +114,10 @@ per file.
   than the available group count.
 - Validate RNG ranges (`start < end`) before `Uniform::new`; settle whether the
   documented end is inclusive and make implementation and README agree.
-- If a pattern does not match a filename, leave that filename unchanged.
-  Currently an empty capture list still builds the replacement, so
-  `p 'foo' 'bar'` can rename `alpha.txt` to `bar.txt`.
+- Unmatched patterns: done. A pattern that does not match a filename leaves
+  it unchanged, and later instructions still apply. Remaining: the sequential
+  number generator counts every listed file, so files that a pattern skips
+  leave gaps in the sequence.
 - Preserve the underlying replacement-pattern parse error in
   `mrn_parser.lalrpop` instead of replacing it with only
   `InvalidReplacePattern`.
