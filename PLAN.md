@@ -103,21 +103,30 @@ source TODOs.
 Use `Program::check()` as the common validation boundary rather than checking
 per file.
 
-- Compile each `Instruction::PatternMatch` regex and return a useful error.
-- Parse match expressions into escaped literal segments and typed florbs rather
-  than manually escaping a subset of regex syntax. Apply `regex::escape` to all
-  literal text, make each florb contribute one stable replacement capture, and
-  normalize dates only for `{D}` captures. Date-looking `{X}`, `{A}`, or `{N}`
-  captures must round-trip unchanged. Compile once per instruction instead of
-  once per filename; test all regex metacharacters and multiple `{D}` florbs.
+- Match patterns: done, in `pattern_match/match_pattern.rs`. A pattern is
+  parsed into literal text and florbs and compiled once, while the rules are
+  parsed; an error quotes the pattern and gives the reason and position. All
+  literal text is escaped. Each florb is one capture group, a pattern may have
+  several `{D}`, and only `{D}` captures are rewritten as dates. `{A}` and
+  `{N}` need at least one character, `{X}` may be empty, florb names ignore
+  case, and `{{` / `}}` are literal braces (`pattern_match/braces.rs`).
+  Remaining: `{A}` and `{N}` are ASCII only, so `{A}` does not match `é`.
+- Replace patterns: replace the Logos lexer and LALRPOP grammar of the replace
+  side with a small parser on `braces.rs`. Today a digit run loses its leading
+  zeros (`S01E0{1}` gives `S1E0…`), most punctuation (`. # ( ) ! $ % & * /`)
+  is a parse error, and a digit run that does not fit a `usize` is one too.
+  An empty replace pattern is an error; `{{` / `}}` are literal braces.
 - Count capture groups and reject replacement florbs `{0}` and indexes greater
   than the available group count.
 - Validate RNG ranges (`start < end`) before `Uniform::new`; settle whether the
   documented end is inclusive and make implementation and README agree.
 - Unmatched patterns: done. A pattern that does not match a filename leaves
-  it unchanged, and later instructions still apply. Remaining: the sequential
-  number generator counts every listed file, so files that a pattern skips
-  leave gaps in the sequence.
+  it unchanged, and later instructions still apply.
+- **Open, not scheduled: `{sng}` gaps.** The sequential number generator
+  numbers a file by its position among all listed files. Files that the match
+  pattern skips still use up a number, so the sequence has gaps (1, 3, 4).
+  Fix: count only the files that the instruction renames, with one counter
+  per instruction.
 - Preserve the underlying replacement-pattern parse error in
   `mrn_parser.lalrpop` instead of replacing it with only
   `InvalidReplacePattern`.

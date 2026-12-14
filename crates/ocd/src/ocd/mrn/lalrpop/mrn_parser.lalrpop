@@ -1,4 +1,4 @@
-use crate::ocd::mrn::pattern_match::process_match;
+use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::pattern_match::process_replace;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Position;
@@ -95,7 +95,9 @@ Operation: Instruction = {
     "er" => Instruction::ExtensionRemove,
     "o" => Instruction::Reorder,
     "p" <m:"stringvalue"> <r:"stringvalue"> =>? {
-        let m = process_match(&m);
+        let m = MatchPattern::parse(&m).map_err(|reason| ParseError::User {
+            error: LexicalError::InvalidMatchPattern(format!("invalid match pattern `{m}`: {reason}")),
+        })?;
         match process_replace(&r) {
             Ok(r) => Ok(Instruction::PatternMatch{ match_pattern: m, replace_pattern: r }),
             Err(_e) => Err(ParseError::User{ error: LexicalError::InvalidReplacePattern }), // TOOD do something with this error

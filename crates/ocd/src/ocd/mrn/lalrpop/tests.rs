@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ocd;
+use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
@@ -189,7 +190,7 @@ fn parse_extension_add() {
 fn parse_pattern_match() {
     let input = "p '{N} - {X}' '{1} {sng10+2,2} {2}'";
     let expected: Vec<Instruction> = vec![Instruction::PatternMatch {
-        match_pattern: String::from(r"^([[:digit:]]*) - (.*)$"),
+        match_pattern: MatchPattern::parse("{N} - {X}").unwrap(),
         replace_pattern: ReplacePattern {
             components: vec![
                 ReplacePatternComponent::Florb(1),

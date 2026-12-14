@@ -1,6 +1,7 @@
 //! Tests for the pattern match instruction: match florbs, replace pattern
 //! parsing and generators.
 
+use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::pattern_match::replace_pattern_lexer;
 use crate::ocd::mrn::pattern_match::replace_pattern_parser;
 use crate::ocd::mrn::pattern_match::replace_pattern_tokens;
@@ -16,7 +17,7 @@ fn test_pattern(
     replace_pattern_str: &str,
     expected: &str,
 ) {
-    let match_pattern = super::process_match(match_pattern_str);
+    let match_pattern = MatchPattern::parse(match_pattern_str).unwrap();
     let replace_pattern = super::process_replace(replace_pattern_str).unwrap();
     let result = super::apply(
         Verbosity::Debug,
@@ -615,10 +616,4 @@ fn sha_digest_is_the_first_64_characters() {
 fn sha_digest_rejects_short_output() {
     assert!(super::sha_digest(b"abc").is_err());
     assert!(super::sha_digest(b"").is_err());
-}
-
-#[test]
-fn invalid_match_pattern_is_an_error() {
-    let error = super::extract_florb_matches("name", "^a{2,1}$").unwrap_err();
-    assert!(error.to_string().contains("invalid match pattern"));
 }

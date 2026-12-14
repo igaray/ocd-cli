@@ -9,6 +9,8 @@ use std::num::ParseIntError;
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub enum LexicalError {
     InvalidInteger(ParseIntError),
+    /// The match pattern of `p` cannot be read. The text says why.
+    InvalidMatchPattern(String),
     InvalidReplacePattern,
     #[default]
     InvalidToken,
@@ -16,7 +18,10 @@ pub enum LexicalError {
 
 impl fmt::Display for LexicalError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{self:?}")
+        match self {
+            Self::InvalidMatchPattern(reason) => write!(f, "{reason}"),
+            _ => write!(f, "{self:?}"),
+        }
     }
 }
 

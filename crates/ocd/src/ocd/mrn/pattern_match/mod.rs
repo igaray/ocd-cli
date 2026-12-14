@@ -1,11 +1,12 @@
 //! The `p '<match>' '<replace>'` instruction of `mrn`.
 //!
-//! The match side is not parsed: [`process_match`] rewrites its florbs (`{A}`,
-//! `{N}`, `{X}`, `{D}`) into regex capture groups. The replace side is parsed
+//! The match side is literal text and florbs (`{A}`, `{N}`, `{X}`, `{D}`); a
+//! [`MatchPattern`] is its compiled form. The replace side is parsed
 //! into components (capture references, literals and generators) by
 //! `replace_pattern_parser`, generated at build time from
 //! `replace_pattern_parser.lalrpop`.
 
+use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::program::ReplacePattern;
 use crate::ocd::mrn::program::ReplacePatternComponent;
 use crate::ocd::options::Verbosity;
@@ -15,10 +16,11 @@ use anyhow::anyhow;
 use anyhow::bail;
 use rand::distributions::Distribution;
 use rand::distributions::Uniform;
-use regex::Regex;
 use std::path::Path;
 use std::process::Command;
 
+pub mod braces;
+pub mod match_pattern;
 pub mod replace_pattern_lexer;
 pub mod replace_pattern_tokens;
 
@@ -35,23 +37,6 @@ pub mod replace_pattern_parser {
         env!("OUT_DIR"),
         "/ocd/mrn/pattern_match/replace_pattern_parser.rs"
     ));
-}
-
-pub fn process_match(match_pattern: &str) -> String {
-    let match_pattern = match_pattern.replace('.', r"\.");
-    let match_pattern = match_pattern.replace('[', r"\[");
-    let match_pattern = match_pattern.replace(']', r"\]");
-    let match_pattern = match_pattern.replace('(', r"\(");
-    let match_pattern = match_pattern.replace(')', r"\)");
-    let match_pattern = match_pattern.replace('?', r"\?");
-    let match_pattern = match_pattern.replace("{A}", r"([[:alpha:]]*)");
-    let match_pattern = match_pattern.replace("{N}", r"([[:digit:]]*)");
-    let match_pattern = match_pattern.replace("{X}", r"(.*)");
-    let match_pattern = match_pattern.replace("{D}", crate::ocd::date::DATE_FLORB_REGEX_STR);
-    let mut match_pattern = match_pattern;
-    match_pattern.insert(0, '^');
-    match_pattern.push('$');
-    match_pattern
 }
 
 pub fn process_replace(
@@ -81,10 +66,10 @@ pub fn apply(
     index: usize,
     src: &Path,
     filename: &str,
-    match_pattern: &str,
+    match_pattern: &MatchPattern,
     replace_pattern: &ReplacePattern,
 ) -> Result<String> {
-    let Some(florb_matches) = extract_florb_matches(filename, match_pattern)? else {
+    let Some(florb_matches) = match_pattern.captures(filename) else {
         if verbosity == Verbosity::Debug {
             println!("    Pattern {match_pattern:?} does not match {filename:?}: name kept");
         }
@@ -169,29 +154,6 @@ fn sha_digest(stdout: &[u8]) -> Result<&str> {
         .get(..64)
         .and_then(|digest| std::str::from_utf8(digest).ok())
         .ok_or_else(|| anyhow!("unexpected output from `sha256sum`"))
-}
-
-/// The text that each florb of `match_pattern` captured in `filename`, or
-/// `None` when the pattern does not match the name.
-fn extract_florb_matches(filename: &str, match_pattern: &str) -> Result<Option<Vec<String>>> {
-    let match_regex = Regex::new(match_pattern)
-        .with_context(|| format!("invalid match pattern {match_pattern:?}"))?;
-    let Some(captures) = match_regex.captures(filename) else {
-        return Ok(None);
-    };
-    captures
-        .iter()
-        .skip(1)
-        .flatten()
-        .map(|capture| florb_text(capture.as_str()))
-        .collect::<Result<Vec<_>>>()
-        .map(Some)
-}
-
-/// The text a florb captured. A date is rewritten as `year-month-day`.
-fn florb_text(captured: &str) -> Result<String> {
-    let date = crate::ocd::date::regex_date(captured)?;
-    Ok(date.map_or_else(|| captured.to_string(), |date| date.to_string()))
 }
 
 #[cfg(test)]

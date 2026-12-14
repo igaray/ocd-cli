@@ -161,18 +161,57 @@ fn missing_directory_is_an_error() {
         ));
 }
 
-/// This used to panic.
+/// A pattern is checked when the rules are read, before any file is listed.
 #[test]
 fn invalid_match_pattern_is_an_error() {
     let dir = tree(&["One File.txt"]);
-    ocd(&dir)
-        .args(["mrn", "--yes", "p 'a{2,1}' 'x'"])
-        .assert()
-        .code(1)
-        .stderr(predicate::str::starts_with(
-            "Error: invalid match pattern \"^a{2,1}$\": ",
-        ));
+    for (pattern, reason) in [
+        (
+            "a{2,1}",
+            "unknown florb `{2,1}` at character 2; the florbs are {A}, {N}, {X} and {D}",
+        ),
+        (
+            "{N",
+            "`{` at character 1 has no `}`; write `{{` for a literal brace",
+        ),
+        ("", "the pattern is empty"),
+    ] {
+        ocd(&dir)
+            .args(["mrn", "--yes", "--dir", "missing"])
+            .arg(format!("p '{pattern}' 'x'"))
+            .assert()
+            .code(1)
+            .stderr(format!(
+                "Error: invalid rules `p '{pattern}' 'x'`: invalid match pattern `{pattern}`: {reason}\n"
+            ));
+    }
     assert_eq!(listing(&dir), ["One File.txt"]);
+}
+
+/// Text in a match pattern is literal: `+` used to be read as a regular
+/// expression, so this pattern renamed `aab` and not `a+b`.
+#[test]
+fn match_pattern_text_is_literal() {
+    let dir = tree(&["a+b.txt", "aab.txt", "c{1}.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "p 'a+b' 'plus',p 'c{{1}}' 'brace'"])
+        .assert()
+        .success();
+    assert_eq!(listing(&dir), ["aab.txt", "brace.txt", "plus.txt"]);
+}
+
+/// The numeric form never matched, and a second `{D}` was an error.
+#[test]
+fn date_florbs_match_numeric_dates() {
+    let dir = tree(&["20240229 to 1 mar 2024 Trip.txt", "holiday 2024-02-29.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "p '{D} to {D} {X}' '{3} {1} {2}'"])
+        .assert()
+        .success();
+    assert_eq!(
+        listing(&dir),
+        ["Trip 2024-02-29 2024-03-01.txt", "holiday 2024-02-29.txt"]
+    );
 }
 
 #[test]

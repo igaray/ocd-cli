@@ -1,6 +1,7 @@
 //! The parsed form of an `mrn` rule string: a [`Program`] is a list of
 //! [`Instruction`]s, applied in order to each file name.
 
+use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use std::fmt::Debug;
 
 #[derive(Debug)]
@@ -42,7 +43,7 @@ pub enum Instruction {
         to: Position,
     },
     PatternMatch {
-        match_pattern: String,
+        match_pattern: MatchPattern,
         replace_pattern: ReplacePattern,
     },
     ExtensionAdd(String),

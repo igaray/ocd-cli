@@ -187,10 +187,24 @@ It can include
 
 #### Match Pattern
 
-- Alphanumeric florb
-- Numeric florb
-- Date florb
-- Catch-all florb
+All text in a match pattern is literal, except the florbs. Characters such as
+`.`, `+`, `*` and `(` match themselves.
+
+| Florb | Captures |
+|---|---|
+| `{A}` | One or more letters `a`-`z`, `A`-`Z`. |
+| `{N}` | One or more digits `0`-`9`. |
+| `{X}` | Any text. It may be empty. |
+| `{D}` | A date: `YYYY-MM-DD`, with any one character or none between the parts, or `DD MONTH YYYY`, with the month as an English name or its first three letters in any case. The captured date is written as `YYYY-MM-DD` in the new name. |
+
+- Florb names may be in upper or lower case: `{a}` is `{A}`.
+- Florbs are numbered from 1, left to right. The replace pattern refers to
+  them by number.
+- Write `{{` and `}}` for a literal `{` and `}`. Any other text in braces is an
+  error.
+
+Example: `p '{D} {X} - {N}' '{3} {2} {1}'` renames `20240229 Trip - 7.txt`
+to `7 Trip 2024-02-29.txt`.
 
 #### Replace Pattern
 
