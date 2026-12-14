@@ -157,10 +157,6 @@ fn unexpected(input: &str, span: Range<usize>, token: &Token, expected: &[String
         format!("expected {expected}"),
     );
     match token {
-        // `em` was called `ea` before.
-        Token::Unknown(word) if word == "ea" => {
-            diagnostic.with_help("`ea` is now `em`: write em 'txt'")
-        }
         Token::Unknown(word) if wants_text => {
             diagnostic.with_help(format!("text is written in single quotes: '{word}'"))
         }

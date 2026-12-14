@@ -167,8 +167,7 @@ Remaining:
   mark (as macOS often stores accented names) counts as two.
 - **#37:** done. `ea` is renamed to `em` ("extension modify"), since it
   replaces an extension as well as adding one. `ea` is no longer an
-  instruction; using it is an error with the hint "`ea` is now `em`". The
-  quotes stay: a bare word after `em` is read by the general lexer, so `mp3`
+  instruction, and gets no special message. The quotes stay: a bare word after `em` is read by the general lexer, so `mp3`
   would be the word `mp` and the number `3`, and `cs` or `end` would be an
   instruction or a keyword. Making bare extensions work needs a second lexer
   mode, which was decided against.

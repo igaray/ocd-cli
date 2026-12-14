@@ -113,30 +113,18 @@ fn a_word_that_is_no_instruction() {
     ]);
 }
 
-/// `ea` was the name of `em`. It is refused, with a hint.
+/// `ea` was the name of `em`. It is a word like any other now.
 #[test]
-fn the_old_name_of_em_is_refused_with_a_hint() {
-    let renamed = Some("`ea` is now `em`: write em 'txt'");
-    check(&[
+fn the_old_name_of_em_is_not_an_instruction() {
+    check(&[(
+        "ea 'txt'",
         (
-            "ea 'txt'",
-            (
-                "expected an instruction, found `ea`",
-                "ea",
-                INSTRUCTION,
-                renamed,
-            ),
+            "expected an instruction, found `ea`",
+            "ea",
+            INSTRUCTION,
+            None,
         ),
-        (
-            "cl,ea 'txt'",
-            (
-                "expected an instruction, found `ea`",
-                "ea",
-                INSTRUCTION,
-                renamed,
-            ),
-        ),
-    ]);
+    )]);
     assert!(parse_program("em 'txt'").is_ok());
 }
 
