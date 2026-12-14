@@ -88,6 +88,11 @@ impl MatchPattern {
         })
     }
 
+    /// How many florbs the pattern has.
+    pub const fn florb_count(&self) -> usize {
+        self.florbs.len()
+    }
+
     /// The text that each florb captured in `name`, in order, or `None` when
     /// the pattern does not match the whole of `name`.
     pub fn captures(&self, name: &str) -> Option<Vec<String>> {
@@ -265,6 +270,13 @@ mod tests {
         );
         assert_eq!(captures("{D} Trip", "20240229 trip"), None);
         assert_eq!(captures("Trip {D}", "trip 20240229"), None);
+    }
+
+    #[test]
+    fn florbs_are_counted() {
+        assert_eq!(MatchPattern::parse("plain").unwrap().florb_count(), 0);
+        assert_eq!(MatchPattern::parse("{A}{N} {D}").unwrap().florb_count(), 3);
+        assert_eq!(MatchPattern::parse("{{A}} {X}").unwrap().florb_count(), 1);
     }
 
     #[test]

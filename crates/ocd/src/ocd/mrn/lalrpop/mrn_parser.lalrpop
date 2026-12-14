@@ -98,7 +98,7 @@ Operation: Instruction = {
         let m = MatchPattern::parse(&m).map_err(|reason| ParseError::User {
             error: LexicalError::InvalidMatchPattern(format!("invalid match pattern `{m}`: {reason}")),
         })?;
-        let r = replace_pattern::parse(&r).map_err(|reason| ParseError::User {
+        let r = replace_pattern::parse(&r, m.florb_count()).map_err(|reason| ParseError::User {
             error: LexicalError::InvalidReplacePattern(format!("invalid replace pattern `{r}`: {reason}")),
         })?;
         Ok(Instruction::PatternMatch{ match_pattern: m, replace_pattern: r })

@@ -8,7 +8,7 @@
 //! | `{1}`, `{2}`, ... | The text that the florb with that number captured. |
 //! | `{sha}` | The SHA-256 digest of the file. |
 //! | `{sng}` | A sequential number. `{sngS+T,P}` starts at `S`, steps by `T` and pads to `P` digits; each part is optional. |
-//! | `{rng}` | A random number. `{rngS-E,P}` is from `S` to `E`, padded to `P` digits; `{rngE,P}` starts at 1; each part is optional. |
+//! | `{rng}` | A random number. `{rngS-E,P}` is from `S` to `E`, both included, padded to `P` digits; `{rngE,P}` starts at 1; each part is optional. |
 //!
 //! All text outside braces is literal, digits and punctuation included.
 
@@ -27,8 +27,20 @@ const SNG_FORMS: &str = "{sng}, {sngS}, {sng+T} or {sngS+T}, each with an option
 const RNG_FORMS: &str = "{rng}, {rngE} or {rngS-E}, each with an optional ,P, \
                          where S, E and P are numbers";
 
-/// Parses `source`. Generator names ignore case.
-pub fn parse(source: &str) -> Result<ReplacePattern, PatternError> {
+/// What a padding above the limit should have been.
+const PADDING_LIMIT: &str = "a padding of at most 255";
+/// What an empty random range should have been.
+const RNG_RANGE: &str = "a range that starts at or below its end; without S it starts at 1";
+
+/// The largest padding. A longer file name is refused by common filesystems.
+const MAX_PADDING: usize = 255;
+
+/// Parses `source`, the replace pattern of a match pattern with `florbs`
+/// florbs. Generator names ignore case.
+///
+/// Everything that can be wrong with a replace pattern is found here, so
+/// applying a parsed one cannot fail because of how it was written.
+pub fn parse(source: &str, florbs: usize) -> Result<ReplacePattern, PatternError> {
     if source.is_empty() {
         return Err(PatternError::Empty);
     }
@@ -36,8 +48,17 @@ pub fn parse(source: &str) -> Result<ReplacePattern, PatternError> {
     for segment in segments(source)? {
         components.push(match segment {
             Segment::Literal(text) => ReplacePatternComponent::Literal(text),
-            Segment::Group { text, at } => group(&text)
-                .map_err(|expected| PatternError::InvalidGroup { text, at, expected })?,
+            Segment::Group { text, at } => match group(&text) {
+                Ok(ReplacePatternComponent::Florb(index)) if index == 0 || index > florbs => {
+                    return Err(PatternError::NoSuchFlorb {
+                        index,
+                        at,
+                        count: florbs,
+                    });
+                }
+                Ok(component) => component,
+                Err(expected) => return Err(PatternError::InvalidGroup { text, at, expected }),
+            },
         });
     }
     Ok(ReplacePattern { components })
@@ -50,9 +71,9 @@ fn group(text: &str) -> Result<ReplacePatternComponent, &'static str> {
     if lower == "sha" {
         Ok(ReplacePatternComponent::ShaGenerator)
     } else if let Some(arguments) = lower.strip_prefix("sng") {
-        sequential(arguments).ok_or(SNG_FORMS)
+        sequential(arguments)
     } else if let Some(arguments) = lower.strip_prefix("rng") {
-        random(arguments).ok_or(RNG_FORMS)
+        random(arguments)
     } else if lower.is_empty() || !lower.bytes().all(|byte| byte.is_ascii_digit()) {
         Err(ANY_GROUP)
     } else {
@@ -62,31 +83,45 @@ fn group(text: &str) -> Result<ReplacePatternComponent, &'static str> {
 }
 
 /// The arguments `[S][+T][,P]` of `{sng}`. Start and step default to 1.
-fn sequential(arguments: &str) -> Option<ReplacePatternComponent> {
-    let (range, padding) = padded(arguments)?;
-    let (start, step) = match range.split_once('+') {
-        Some((start, step)) => (number_or(start, 1)?, number(step)?),
-        None => (number_or(range, 1)?, 1),
+fn sequential(arguments: &str) -> Result<ReplacePatternComponent, &'static str> {
+    let (range, padding) = padded(arguments).ok_or(SNG_FORMS)?;
+    let numbers = match range.split_once('+') {
+        Some((start, step)) => number_or(start, 1).zip(number(step)),
+        None => number_or(range, 1).zip(Some(1)),
     };
-    Some(ReplacePatternComponent::SequentialNumberGenerator {
+    let (start, step) = numbers.ok_or(SNG_FORMS)?;
+    Ok(ReplacePatternComponent::SequentialNumberGenerator {
         start,
         step,
-        padding,
+        padding: limited(padding)?,
     })
 }
 
-/// The arguments `[[S-]E][,P]` of `{rng}`. The default is from 1 to 100.
-fn random(arguments: &str) -> Option<ReplacePatternComponent> {
-    let (range, padding) = padded(arguments)?;
-    let (start, end) = match range.split_once('-') {
-        Some((start, end)) => (number(start)?, number(end)?),
-        None => (1, number_or(range, 100)?),
+/// The arguments `[[S-]E][,P]` of `{rng}`: a number from `S` to `E`, both
+/// included. The default is from 1 to 100.
+fn random(arguments: &str) -> Result<ReplacePatternComponent, &'static str> {
+    let (range, padding) = padded(arguments).ok_or(RNG_FORMS)?;
+    let numbers = match range.split_once('-') {
+        Some((start, end)) => number(start).zip(number(end)),
+        None => Some(1).zip(number_or(range, 100)),
     };
-    Some(ReplacePatternComponent::RandomNumberGenerator {
+    let (start, end) = numbers.ok_or(RNG_FORMS)?;
+    if start > end {
+        return Err(RNG_RANGE);
+    }
+    Ok(ReplacePatternComponent::RandomNumberGenerator {
         start,
         end,
-        padding,
+        padding: limited(padding)?,
     })
+}
+
+/// `padding`, when it is within the limit.
+const fn limited(padding: usize) -> Result<usize, &'static str> {
+    if padding > MAX_PADDING {
+        return Err(PADDING_LIMIT);
+    }
+    Ok(padding)
 }
 
 /// Splits the padding `,P` off the end of generator arguments. No padding is
@@ -118,6 +153,11 @@ mod tests {
     use super::*;
     use ReplacePatternComponent::Florb;
     use ReplacePatternComponent::ShaGenerator;
+
+    /// Parses for a match pattern that has twelve florbs.
+    fn parse(source: &str) -> Result<ReplacePattern, PatternError> {
+        super::parse(source, 12)
+    }
 
     fn components(source: &str) -> Vec<ReplacePatternComponent> {
         parse(source).unwrap().components
@@ -291,12 +331,62 @@ mod tests {
     #[test]
     fn a_malformed_random_generator_is_an_error() {
         for arguments in [
-            "-20", "-20,5", "10-", "10-20-30", ",", "1,", "a", "+2", "1-2,x",
+            "-20", "-20,5", "10-", "10-20-30", ",", "1,", "a", "+2", "1-2,x", "-",
         ] {
             let source = format!("{{rng{arguments}}}");
             let text = format!("rng{arguments}");
             assert_eq!(invalid(&source), (text, 1, RNG_FORMS), "{source}");
         }
+    }
+
+    /// These used to panic in the random number library.
+    #[test]
+    fn a_random_range_cannot_start_above_its_end() {
+        for arguments in ["9-2", "0", "2-1,3", "100-99"] {
+            let source = format!("{{rng{arguments}}}");
+            let text = format!("rng{arguments}");
+            assert_eq!(invalid(&source), (text, 1, RNG_RANGE), "{source}");
+        }
+        assert_eq!(components("{rng5-5}"), [rng(5, 5, 0)]);
+        assert_eq!(components("{rng0-0}"), [rng(0, 0, 0)]);
+        assert_eq!(components("{rng1}"), [rng(1, 1, 0)]);
+    }
+
+    #[test]
+    fn padding_has_a_limit() {
+        assert_eq!(components("{sng,255}"), [sng(1, 1, 255)]);
+        assert_eq!(components("{rng,255}"), [rng(1, 100, 255)]);
+        for group in ["sng,256", "rng,256", "sng1+1,99999999999", "rng1-2,1000"] {
+            let source = format!("{{{group}}}");
+            assert_eq!(invalid(&source), (group.to_string(), 1, PADDING_LIMIT));
+        }
+    }
+
+    /// A number that the match pattern does not have used to give no text.
+    #[test]
+    fn a_florb_number_must_be_one_of_the_match_pattern() {
+        let error = |source: &str, florbs| super::parse(source, florbs).unwrap_err();
+        let no_such = |index, at, count| PatternError::NoSuchFlorb { index, at, count };
+        assert_eq!(
+            super::parse("{1}{2}", 2).unwrap().components,
+            [Florb(1), Florb(2)]
+        );
+        assert_eq!(error("{3}", 2), no_such(3, 1, 2));
+        assert_eq!(error("{1} x{0}", 2), no_such(0, 6, 2));
+        assert_eq!(error("{1}", 0), no_such(1, 1, 0));
+        assert_eq!(super::parse("plain {sng}", 0).unwrap().components.len(), 2);
+        assert_eq!(
+            error("x{9}y", 1).to_string(),
+            "no florb `{9}` at character 2: the match pattern has 1 florb, numbered from 1"
+        );
+        assert_eq!(
+            error("{1}", 0).to_string(),
+            "no florb `{1}` at character 1: the match pattern has no florbs, numbered from 1"
+        );
+        assert_eq!(
+            error("{0}", 3).to_string(),
+            "no florb `{0}` at character 1: the match pattern has 3 florbs, numbered from 1"
+        );
     }
 
     #[test]

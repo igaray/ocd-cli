@@ -30,6 +30,13 @@ pub enum PatternError {
     Unopened { at: usize },
     /// A group that is not a florb of the match pattern.
     UnknownFlorb { text: String, at: usize },
+    /// A florb number of the replace pattern that the match pattern does not
+    /// have. `count` is how many florbs the match pattern has.
+    NoSuchFlorb {
+        index: usize,
+        at: usize,
+        count: usize,
+    },
     /// A group of the replace pattern that cannot be read. `expected` says
     /// what it should have been.
     InvalidGroup {
@@ -58,6 +65,18 @@ impl fmt::Display for PatternError {
                 "unknown florb `{{{text}}}` at character {at}; \
                  the florbs are {{A}}, {{N}}, {{X}} and {{D}}"
             ),
+            Self::NoSuchFlorb { index, at, count } => {
+                let florbs = match count {
+                    0 => "no florbs".to_string(),
+                    1 => "1 florb".to_string(),
+                    _ => format!("{count} florbs"),
+                };
+                write!(
+                    f,
+                    "no florb `{{{index}}}` at character {at}: the match pattern has {florbs}, \
+                     numbered from 1"
+                )
+            }
             Self::InvalidGroup { text, at, expected } => write!(
                 f,
                 "cannot read `{{{text}}}` at character {at}; expected {expected}"

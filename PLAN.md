@@ -19,7 +19,6 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 
 | Location | Pending work |
 |---|---|
-| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:96` | Reject invalid replacement florb indexes instead of silently dropping them |
 | `crates/ocd/src/ocd/tss/mod.rs:81` | Implement `tss --source`; it is rejected with an error today |
 
 ### Open GitHub issues
@@ -99,8 +98,8 @@ source TODOs.
 
 ### Validate once during parsing
 
-Use `Program::check()` as the common validation boundary rather than checking
-per file.
+A rule string is validated while it is parsed: the grammar action for `p`
+parses both patterns. There is no separate `Program::check()` pass.
 
 - Match patterns: done, in `pattern_match/match_pattern.rs`. A pattern is
   parsed into literal text and florbs and compiled once, while the rules are
@@ -117,10 +116,10 @@ per file.
   pattern, an unknown group and a malformed generator are errors that name
   the group, its position and the accepted forms. Generator names ignore
   case; `{{` / `}}` are literal braces.
-- Count capture groups and reject replacement florbs `{0}` and indexes greater
-  than the available group count.
-- Validate RNG ranges (`start < end`) before `Uniform::new`; settle whether the
-  documented end is inclusive and make implementation and README agree.
+- Replace pattern numbers: done, in `replace_pattern::parse`, which is given
+  the florb count of the match pattern. `{0}` and a florb number above the
+  count are errors, as are a random range whose start is above its end and a
+  padding above 255. The end of a random range is included.
 - Unmatched patterns: done. A pattern that does not match a filename leaves
   it unchanged, and later instructions still apply.
 - **Open, not scheduled: `{sng}` gaps.** The sequential number generator

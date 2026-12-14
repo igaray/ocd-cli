@@ -349,3 +349,55 @@ fn invalid_replace_pattern_is_an_error() {
     }
     assert_eq!(listing(&dir), ["One File.txt"]);
 }
+
+/// A florb number that the match pattern lacks gave no text, an empty random
+/// range panicked, and padding had no limit.
+#[test]
+fn replace_pattern_numbers_are_checked_when_the_rules_are_read() {
+    let dir = tree(&["a.txt"]);
+    for (pattern, reason) in [
+        (
+            "x{2}y",
+            "no florb `{2}` at character 2: the match pattern has 1 florb, numbered from 1",
+        ),
+        (
+            "{0}",
+            "no florb `{0}` at character 1: the match pattern has 1 florb, numbered from 1",
+        ),
+        (
+            "{rng9-2}",
+            "cannot read `{rng9-2}` at character 1; expected a range that starts at or \
+             below its end; without S it starts at 1",
+        ),
+        (
+            "{rng0}",
+            "cannot read `{rng0}` at character 1; expected a range that starts at or \
+             below its end; without S it starts at 1",
+        ),
+        (
+            "{sng,256}",
+            "cannot read `{sng,256}` at character 1; expected a padding of at most 255",
+        ),
+    ] {
+        ocd(&dir)
+            .args(["mrn", "--yes"])
+            .arg(format!("p '{{A}}' '{pattern}'"))
+            .assert()
+            .code(1)
+            .stderr(format!(
+                "Error: invalid rules `p '{{A}}' '{pattern}'`: invalid replace pattern `{pattern}`: {reason}\n"
+            ));
+    }
+    assert_eq!(listing(&dir), ["a.txt"]);
+}
+
+/// The end of a random range is included: this range has one number.
+#[test]
+fn random_range_includes_its_end() {
+    let dir = tree(&["a.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "p '{A}' '{1}{rng5-5,2}'"])
+        .assert()
+        .success();
+    assert_eq!(listing(&dir), ["a05.txt"]);
+}

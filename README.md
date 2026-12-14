@@ -212,7 +212,8 @@ All text in a replace pattern is literal, digits and punctuation included,
 except the groups in braces:
 
 - Florb number: `{1}`, `{2}`, ...: the text that the florb with that number
-  captured in the original filename.
+  captured in the original filename. A number that the match pattern does not
+  have is an error.
 - SHA Generator: `{sha}`: the SHA generator will invoke `sha256sum` (which must
   be installed and accessible) on the original file and include the full
   64-character hash value in the resulting string.
@@ -229,7 +230,8 @@ except the groups in braces:
   - `{sngS+T}`
   - `{sngS+T,P}`
 - Random Number Generator: a random number from `S` (default 1) to `E`
-  (default 100), padded with leading zeros to `P` digits.
+  (default 100), both included, padded with leading zeros to `P` digits. `S`
+  must not be above `E`.
   - `{rng}`
   - `{rng,P}`
   - `{rngE}`
@@ -237,7 +239,7 @@ except the groups in braces:
   - `{rngS-E}`
   - `{rngS-E,P}`
 
-Generator names may be in upper or lower case. Write `{{` and `}}` for a
+`P` is at most 255. Generator names may be in upper or lower case. Write `{{` and `}}` for a
 literal `{` and `}`. Any other text in braces is an error, and so is an empty
 replace pattern.
 

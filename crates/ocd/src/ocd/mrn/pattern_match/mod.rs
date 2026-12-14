@@ -53,14 +53,12 @@ pub fn apply(
     for rpc in &replace_pattern.components {
         match rpc {
             ReplacePatternComponent::Florb(index) => {
-                // TODO error/warning message if the else happens, and in general check florb indexes
-                // if a florb index was not there, perhaps it should cancel the entire apply and just return the input
-                if let Some(florb_match) = index
+                // Parsing checked the number against the match pattern.
+                let florb_match = index
                     .checked_sub(1)
                     .and_then(|position| florb_matches.get(position))
-                {
-                    new_filename.push_str(florb_match.as_str());
-                }
+                    .ok_or_else(|| anyhow!("the match pattern has no florb {{{index}}}"))?;
+                new_filename.push_str(florb_match);
             }
             ReplacePatternComponent::Literal(literal) => {
                 new_filename.push_str(literal.as_str());
@@ -73,7 +71,8 @@ pub fn apply(
                 end,
                 padding,
             } => {
-                let between = Uniform::new(start, end);
+                // Parsing checked that the range is not empty.
+                let between = Uniform::new_inclusive(start, end);
                 let mut rng = rand::thread_rng();
                 let n: usize = between.sample(&mut rng);
                 let num = format!("{n:0padding$}");

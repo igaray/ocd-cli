@@ -14,7 +14,8 @@ fn test_pattern(
     expected: &str,
 ) {
     let match_pattern = MatchPattern::parse(match_pattern_str).unwrap();
-    let replace_pattern = replace_pattern::parse(replace_pattern_str).unwrap();
+    let replace_pattern =
+        replace_pattern::parse(replace_pattern_str, match_pattern.florb_count()).unwrap();
     let result = super::apply(
         Verbosity::Debug,
         index,
@@ -141,5 +142,6 @@ fn sequential_numbers_follow_the_file_index() {
 
 #[test]
 fn random_numbers_are_in_range_and_padded() {
-    test_pattern(0, "a", "{A}", "{rng7-8,3}", "007");
+    test_pattern(0, "a", "{A}", "{rng7-7,3}", "007");
+    test_pattern(0, "a", "{A}", "{rng0-0}", "0");
 }
