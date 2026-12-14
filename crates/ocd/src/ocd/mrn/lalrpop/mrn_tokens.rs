@@ -11,7 +11,8 @@ pub enum LexicalError {
     InvalidInteger(ParseIntError),
     /// The match pattern of `p` cannot be read. The text says why.
     InvalidMatchPattern(String),
-    InvalidReplacePattern,
+    /// The replace pattern of `p` cannot be read. The text says why.
+    InvalidReplacePattern(String),
     #[default]
     InvalidToken,
 }
@@ -19,7 +20,9 @@ pub enum LexicalError {
 impl fmt::Display for LexicalError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::InvalidMatchPattern(reason) => write!(f, "{reason}"),
+            Self::InvalidMatchPattern(reason) | Self::InvalidReplacePattern(reason) => {
+                write!(f, "{reason}")
+            }
             _ => write!(f, "{self:?}"),
         }
     }

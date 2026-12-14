@@ -19,7 +19,6 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 
 | Location | Pending work |
 |---|---|
-| `crates/ocd/src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
 | `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:96` | Reject invalid replacement florb indexes instead of silently dropping them |
 | `crates/ocd/src/ocd/tss/mod.rs:81` | Implement `tss --source`; it is rejected with an error today |
 
@@ -111,11 +110,13 @@ per file.
   `{N}` need at least one character, `{X}` may be empty, florb names ignore
   case, and `{{` / `}}` are literal braces (`pattern_match/braces.rs`).
   Remaining: `{A}` and `{N}` are ASCII only, so `{A}` does not match `é`.
-- Replace patterns: replace the Logos lexer and LALRPOP grammar of the replace
-  side with a small parser on `braces.rs`. Today a digit run loses its leading
-  zeros (`S01E0{1}` gives `S1E0…`), most punctuation (`. # ( ) ! $ % & * /`)
-  is a parse error, and a digit run that does not fit a `usize` is one too.
-  An empty replace pattern is an error; `{{` / `}}` are literal braces.
+- Replace patterns: done, in `pattern_match/replace_pattern.rs`, a small
+  parser on `braces.rs` that replaces the Logos lexer and LALRPOP grammar of
+  the replace side. All text outside braces is literal as written, so leading
+  zeros (`S01E0{1}`), punctuation and long digit runs are kept. An empty
+  pattern, an unknown group and a malformed generator are errors that name
+  the group, its position and the accepted forms. Generator names ignore
+  case; `{{` / `}}` are literal braces.
 - Count capture groups and reject replacement florbs `{0}` and indexes greater
   than the available group count.
 - Validate RNG ranges (`start < end`) before `Uniform::new`; settle whether the
@@ -127,9 +128,6 @@ per file.
   pattern skips still use up a number, so the sequence has gaps (1, 3, 4).
   Fix: count only the files that the instruction renames, with one counter
   per instruction.
-- Preserve the underlying replacement-pattern parse error in
-  `mrn_parser.lalrpop` instead of replacing it with only
-  `InvalidReplacePattern`.
 
 ### Lexer/parser diagnostics and failure tests
 

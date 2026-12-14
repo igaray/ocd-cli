@@ -301,3 +301,51 @@ fn a_pattern_leaves_the_files_it_does_not_match_alone() {
         .stderr("");
     assert_eq!(listing(&dir), ["alpha.txt", "bar.txt"]);
 }
+
+/// Leading zeros were dropped (`S1E07`), and `.`, `(` and `)` were an error.
+#[test]
+fn replace_pattern_text_is_literal() {
+    let dir = tree(&["7.txt", "a b.txt"]);
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--yes",
+            "p '{N}' 'S01E0{1}',p '{A} {A}' '{2}.{1} ({{x}})'",
+        ])
+        .assert()
+        .success();
+    assert_eq!(listing(&dir), ["S01E07.txt", "b.a ({x}).txt"]);
+}
+
+/// A pattern is checked when the rules are read, before any file is listed.
+#[test]
+fn invalid_replace_pattern_is_an_error() {
+    let dir = tree(&["One File.txt"]);
+    for (pattern, reason) in [
+        (
+            "x{rng-20}",
+            "cannot read `{rng-20}` at character 2; expected {rng}, {rngE} or {rngS-E}, \
+             each with an optional ,P, where S, E and P are numbers",
+        ),
+        (
+            "{wtf}",
+            "cannot read `{wtf}` at character 1; expected a florb number such as {1}, \
+             or {sha}, {sng} or {rng}",
+        ),
+        (
+            "a}",
+            "`}` at character 2 has no `{`; write `}}` for a literal brace",
+        ),
+        ("", "the pattern is empty"),
+    ] {
+        ocd(&dir)
+            .args(["mrn", "--yes", "--dir", "missing"])
+            .arg(format!("p '{{X}}' '{pattern}'"))
+            .assert()
+            .code(1)
+            .stderr(format!(
+                "Error: invalid rules `p '{{X}}' '{pattern}'`: invalid replace pattern `{pattern}`: {reason}\n"
+            ));
+    }
+    assert_eq!(listing(&dir), ["One File.txt"]);
+}

@@ -30,6 +30,13 @@ pub enum PatternError {
     Unopened { at: usize },
     /// A group that is not a florb of the match pattern.
     UnknownFlorb { text: String, at: usize },
+    /// A group of the replace pattern that cannot be read. `expected` says
+    /// what it should have been.
+    InvalidGroup {
+        text: String,
+        at: usize,
+        expected: &'static str,
+    },
     /// The regular expression could not be built.
     Regex(String),
 }
@@ -50,6 +57,10 @@ impl fmt::Display for PatternError {
                 f,
                 "unknown florb `{{{text}}}` at character {at}; \
                  the florbs are {{A}}, {{N}}, {{X}} and {{D}}"
+            ),
+            Self::InvalidGroup { text, at, expected } => write!(
+                f,
+                "cannot read `{{{text}}}` at character {at}; expected {expected}"
             ),
             Self::Regex(reason) => write!(f, "{reason}"),
         }

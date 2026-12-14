@@ -155,7 +155,7 @@ The `INPUT` argument is a string of comma-separated rewrite instructions.
 
 Example:
 ```bash
-$ ocd mrn "cl,rus,p '{a} {n}' '{2} {1}',i '-FINAL' end"
+$ ocd mrn "cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
 
 Instructions change the name without its extension. The extension is the text
@@ -208,17 +208,18 @@ to `7 Trip 2024-02-29.txt`.
 
 #### Replace Pattern
 
-- Florb index: `{N}`: will select the N-th matching florb from the original
-  filename.
+All text in a replace pattern is literal, digits and punctuation included,
+except the groups in braces:
+
+- Florb number: `{1}`, `{2}`, ...: the text that the florb with that number
+  captured in the original filename.
 - SHA Generator: `{sha}`: the SHA generator will invoke `sha256sum` (which must
-  be installed and accessible) on the original filename and include the full
+  be installed and accessible) on the original file and include the full
   64-character hash value in the resulting string.
-- Sequential Number Generator: files in the buffer are sorted by filename, the
-  sequential number generator produces a different number for each file,
-  incrementing in sequence and starting by default at 1. A padding of leading
-  0's may be specified with `,P` where `P` is a positive integer. By default
-  numbers in the sequence increment by 1 but a step value may be specified  with
-  `+T`.
+- Sequential Number Generator: files are sorted by filename, and the generator
+  produces a different number for each file, in sequence. `S` is the first
+  number (default 1), `T` is the step (default 1), and `P` pads the number with
+  leading zeros to `P` digits.
   - `{sng}`
   - `{sng,P}`
   - `{sngS}`
@@ -227,13 +228,21 @@ to `7 Trip 2024-02-29.txt`.
   - `{sng+T,P}`
   - `{sngS+T}`
   - `{sngS+T,P}`
-- Random Number Generator:
+- Random Number Generator: a random number from `S` (default 1) to `E`
+  (default 100), padded with leading zeros to `P` digits.
   - `{rng}`
   - `{rng,P}`
-  - `{rngS}`
-  - `{rngS,P}`
+  - `{rngE}`
+  - `{rngE,P}`
   - `{rngS-E}`
   - `{rngS-E,P}`
+
+Generator names may be in upper or lower case. Write `{{` and `}}` for a
+literal `{` and `}`. Any other text in braces is an error, and so is an empty
+replace pattern.
+
+Example: `p '{A} {N}' 'S01E0{2} - {1}.final'` renames `pilot 7.mkv` to
+`S01E07 - pilot.final.mkv`.
 
 ### Interative Reorder
 

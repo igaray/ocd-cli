@@ -33,15 +33,15 @@ Code health rules apply to every crate:
 
 `crates/ocd/build.rs` does two things that matter when editing:
 
-1. Runs LALRPOP over all `.lalrpop` grammar files, generating parsers into `OUT_DIR`. The generated modules are pulled in via `include!(concat!(env!("OUT_DIR"), ...))` in `crates/ocd/src/ocd/mrn/lalrpop/mod.rs` and `crates/ocd/src/ocd/mrn/pattern_match/mod.rs` — so grammar changes require a rebuild, and grammar files won't show up in plain grep of compiled symbols.
+1. Runs LALRPOP over all `.lalrpop` grammar files, generating parsers into `OUT_DIR`. The generated modules are pulled in via `include!(concat!(env!("OUT_DIR"), ...))` in `crates/ocd/src/ocd/mrn/lalrpop/mod.rs` — so grammar changes require a rebuild, and grammar files won't show up in plain grep of compiled symbols.
 2. Embeds the git commit hash into the `VERSION_STR` env var, used by clap's `#[clap(version)]`. Without `git`, or outside a git checkout, the version is the plain crate version.
 
 ### Parsing pipeline (mrn)
 
-There are two separate grammars, each with a Logos-derived lexer feeding a LALRPOP parser. Token-matching rules live in `#[derive(Logos)]` annotations on the `Token` enums (`mrn_tokens.rs`, `replace_pattern_tokens.rs`); the `*_lexer.rs` files are only handwritten iterator wrappers adapting Logos output to what LALRPOP expects.
+There are two languages. The instruction language has a Logos-derived lexer feeding a LALRPOP parser: token-matching rules live in `#[derive(Logos)]` annotations on the `Token` enum (`mrn_tokens.rs`), and `mrn_lexer.rs` is only a handwritten iterator wrapper adapting Logos output to what LALRPOP expects. The pattern language inside the strings of `p` is parsed by hand; the grammar action for `p` calls those parsers, so one parse of the rule string covers both.
 
 - **MRN instruction language** (`crates/ocd/src/ocd/mrn/lalrpop/`): parses the comma-separated rule string (e.g. `"cl,rsu,i 0 'x'"`) into `Vec<Instruction>` (`crates/ocd/src/ocd/mrn/program.rs`). The `Instruction` enum is the central IR — adding a new rule means touching tokens, lexer, grammar, `Instruction`, `apply_instruction` in `crates/ocd/src/ocd/mrn/mod.rs`, and the `apply_*` function in `crates/ocd/src/ocd/mrn/transform.rs`.
-- **Replace pattern language** (`crates/ocd/src/ocd/mrn/pattern_match/`): used inside the `p '<match>' '<replace>'` instruction. The match side is literal text and "florbs" (`{A}`, `{N}`, `{X}`, `{D}`); `MatchPattern::parse` (`match_pattern.rs`) escapes the literal text, gives each florb one capture group and compiles the regex once, while the rules are parsed. `braces.rs` is the brace syntax (`{...}` groups, `{{`/`}}` escapes) that both sides are meant to share. The replace side parses into `ReplacePatternComponent`s (capture references, literals, sequential/random number generators, sha generator).
+- **Pattern language** (`crates/ocd/src/ocd/mrn/pattern_match/`): used inside the `p '<match>' '<replace>'` instruction. The match side is literal text and "florbs" (`{A}`, `{N}`, `{X}`, `{D}`); `MatchPattern::parse` (`match_pattern.rs`) escapes the literal text, gives each florb one capture group and compiles the regex once, while the rules are parsed. `braces.rs` is the brace syntax (`{...}` groups, `{{`/`}}` escapes) that both sides share. `replace_pattern::parse` turns the replace side into `ReplacePatternComponent`s (florb numbers, literals, sequential/random number generators, sha generator); text outside braces is literal as written.
 
 ### Plan / execute model
 
@@ -51,7 +51,7 @@ Shared infrastructure lives in `crates/ocd/src/ocd/`: `plan.rs` (`Plan`, `Action
 
 ### Tests
 
-Unit tests sit next to the code. Large ones are in sibling files: `crates/ocd/src/ocd/mrn/transform_tests.rs` (the core transformations — case, insert, delete, replace, sanitize), `crates/ocd/src/ocd/mrn/lalrpop/tests.rs` (instruction parsing) and `crates/ocd/src/ocd/mrn/pattern_match/tests.rs` (pattern matching/generators). `crates/ocd/src/ocd/mrn/program_tests.rs` runs whole rule programs over a list of paths. Small ones are inline `#[cfg(test)]` modules, e.g. in `plan.rs`, `tss/mod.rs`, `mrn/listing.rs` and `date.rs`.
+Unit tests sit next to the code. Large ones are in sibling files: `crates/ocd/src/ocd/mrn/transform_tests.rs` (the core transformations — case, insert, delete, replace, sanitize), `crates/ocd/src/ocd/mrn/lalrpop/tests.rs` (instruction parsing) and `crates/ocd/src/ocd/mrn/pattern_match/tests.rs` (a name, a match pattern and a replace pattern give a new name). `crates/ocd/src/ocd/mrn/program_tests.rs` runs whole rule programs over a list of paths. Small ones are inline `#[cfg(test)]` modules, e.g. in `plan.rs`, `tss/mod.rs`, `mrn/listing.rs` and `date.rs`.
 
 Command-line tests live in `crates/ocd/tests/cli/` (one test binary: `mrn.rs`, `tss.rs`, `pkb.rs`, fixtures in `common.rs`). They run the built `ocd` binary in a temporary directory with `assert_cmd` and `assert_fs`, and compare the exact output and the resulting file tree. Tests marked `CURRENT BEHAVIOR` pin output that is questionable; change them only on purpose. `crates/ocd/tests/dlurl_requests.rs` covers `ocd pkb dlurl` against a local HTTP server.
 
