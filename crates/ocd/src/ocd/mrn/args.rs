@@ -67,7 +67,7 @@ ct                   Title case
 cs                   Sentence case
 jc                   Join camel case
 jk                   Join kebab case
-js                   Join snaje case
+js                   Join snake case
 sc                   Split camel case
 sk                   Split kebab case
 ss                   Split snake case

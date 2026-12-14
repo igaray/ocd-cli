@@ -25,17 +25,17 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 
 | Issue | Title | Plan |
 |---|---|---|
-| [#19](https://github.com/igaray/ocd-cli/issues/19) | Improve insert error message | Phase 2 |
-| [#20](https://github.com/igaray/ocd-cli/issues/20) | Add failure tests to lexer | Phase 2 |
-| [#21](https://github.com/igaray/ocd-cli/issues/21) | Add failure tests to parser | Phase 2 |
+| [#19](https://github.com/igaray/ocd-cli/issues/19) | Improve insert error message | Phase 2, done in PR #60 |
+| [#20](https://github.com/igaray/ocd-cli/issues/20) | Add failure tests to lexer | Phase 2, done in PR #60 |
+| [#21](https://github.com/igaray/ocd-cli/issues/21) | Add failure tests to parser | Phase 2, done in PR #60 |
 | [#25](https://github.com/igaray/ocd-cli/issues/25) | Add tests to tss | Phase 3 |
 | [#28](https://github.com/igaray/ocd-cli/issues/28) | Table output | Phase 6 |
 | [#29](https://github.com/igaray/ocd-cli/issues/29) | Progress bar while renaming | Phase 6 |
 | [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4 |
 | [#32](https://github.com/igaray/ocd-cli/issues/32) | Refactor case commands | Phase 7 decision |
-| [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2 |
+| [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2, done in PR #60 |
 | [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7 decision |
-| [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2 |
+| [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2, done in PR #60 |
 | [#38](https://github.com/igaray/ocd-cli/issues/38) | Refactor replace | Phase 7 decision |
 | [#43](https://github.com/igaray/ocd-cli/issues/43) | Setup CI coverage | Phase 5 |
 | [#47](https://github.com/igaray/ocd-cli/issues/47) | Collapse tss into mrn | Phase 7 decision |
@@ -165,10 +165,6 @@ Remaining:
   `to` is an error while the rules are parsed. Remaining: a character is a
   Unicode scalar value, so a letter stored as a base letter and a combining
   mark (as macOS often stores accented names) counts as two.
-- Make interactive reorder reject zero, invalid indexes, malformed input, and
-  empty selections without panicking; retry instead.
-- Correct alignment when a field is one character and its displayed index is
-  two digits.
 - **#37:** done. `ea` is renamed to `em` ("extension modify"), since it
   replaces an extension as well as adding one. `ea` is no longer an
   instruction; using it is an error with the hint "`ea` is now `em`". The
@@ -176,10 +172,14 @@ Remaining:
   would be the word `mp` and the number `3`, and `cs` or `end` would be an
   instruction or a keyword. Making bare extensions work needs a second lexer
   mode, which was decided against.
-- Fix `Join snaje case` to `Join snake case` in Clap help and README.
+- `Join snaje case` is fixed to `Join snake case` in the help text and README.
 
-**Local `TODO.md` items covered:** florb/index range checks, robust interactive
-reorder, immediate invalid-index retry, and reorder padding.
+Interactive reorder (`o`) is not part of this phase. It moved to Phase 6, to
+be designed together with the Ratatui mode.
+
+**Local `TODO.md` items covered:** florb/index range checks. Robust
+interactive reorder, immediate invalid-index retry and reorder padding are in
+Phase 6.
 
 ## Phase 3 — TSS completion and tests
 
@@ -289,8 +289,59 @@ Implement independently and only with an accepted UX scope.
   per-instruction preview, and plan preview. Keep the rename engine UI-agnostic
   before introducing the TUI.
 - Local reorder ideas: optional `current / total`, index ranges, and prettier
-  field-index rendering (the `TODO.md` suggestion mentions Ariadne). These can
-  land without Ratatui if they remain small.
+  field-index rendering (the `TODO.md` suggestion mentions Ariadne, which is a
+  dependency since Phase 2). These can land without Ratatui if they remain
+  small.
+
+### Interactive reorder (`o`)
+
+Moved here from Phase 2: decide it together with #48, since a TUI may replace
+the prompt altogether.
+
+For each file, `o` splits the name at spaces, prints the fields with a number
+under each, and asks for the new order:
+
+```
+    field1 field2 field3
+    1      2      3
+>: 3 2 1
+```
+
+Known problems, in `apply_interactive_reorder` and `reorder_fields`
+(`mrn/transform.rs`):
+
+- Any bad answer aborts the whole run: a typo, a number out of range, `0`, an
+  empty line or a double space returns an error, and the answers already given
+  for earlier files are lost.
+- The number row goes out of line. Each number is padded to the width of its
+  field in bytes, so a one-letter field under a two-digit number, or a
+  non-ASCII field, shifts everything after it.
+- It cannot be tested: the prompt is called directly, so only the pure
+  `reorder_fields` has tests.
+
+Proposed fix, if the prompt is kept:
+
+1. Retry on bad input: ask again for the same file and say why the answer was
+   refused. Only a failure to read at all (no terminal, end of input) stays
+   an error.
+2. Split the answer on any whitespace, so leading, trailing and double spaces
+   are accepted.
+3. Print both rows from the same column widths: each column as wide as the
+   longer of the field and its number, counted in characters.
+4. Pass "ask a question" and "print a line" to the reorder function as
+   parameters, so tests can give scripted answers. This is the prompt part of
+   the hasher/RNG/prompt injection that is still open for `mrn`.
+
+Open decisions:
+
+- **Empty answer:** ask again, or take it as "keep this name"? The second
+  gives a way to skip a file without typing every number.
+- **Splitting the name:** at single spaces, as now, where `a  b` has an empty
+  middle field with its own number; or at runs of whitespace, where a
+  reordered name always comes back joined with single spaces.
+
+Unchanged in either case: choosing a subset drops the other fields, and
+repeating a number repeats the field.
 
 ## Phase 7 — Decisions and structural work
 
