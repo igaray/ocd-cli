@@ -169,10 +169,13 @@ Remaining:
   empty selections without panicking; retry instead.
 - Correct alignment when a field is one character and its displayed index is
   two digits.
-- **#37:** decide and document the intended extension syntax, then implement
-  it. The issue requests `em` and an unquoted identifier; current grammar uses
-  `ea 'txt'` and `er`. Do not add aliases until the desired compatibility
-  policy is explicit.
+- **#37:** done. `ea` is renamed to `em` ("extension modify"), since it
+  replaces an extension as well as adding one. `ea` is no longer an
+  instruction; using it is an error with the hint "`ea` is now `em`". The
+  quotes stay: a bare word after `em` is read by the general lexer, so `mp3`
+  would be the word `mp` and the number `3`, and `cs` or `end` would be an
+  instruction or a keyword. Making bare extensions work needs a second lexer
+  mode, which was decided against.
 - Fix `Join snaje case` to `Join snake case` in Clap help and README.
 
 **Local `TODO.md` items covered:** florb/index range checks, robust interactive

@@ -57,7 +57,7 @@ TODO:
     - double check and unify the filesystem manipulation code
       - compare ocd::rename_file vs ocd::fs_rename_file
       - ocd::move_file
-  - [ ] FEAT improve ea
+  - [x] FEAT improve ea (renamed to `em`; the quotes stay)
     - https://github.com/igaray/ocd-cli/issues/37
   - [ ] FEAT refactor case commands
     - [ ] https://github.com/igaray/ocd-cli/issues/32

@@ -46,7 +46,7 @@ extern {
         "i" => Token::Insert,
         "end" => Token::End,
         "d" => Token::Delete,
-        "ea" => Token::ExtensionAdd,
+        "em" => Token::ExtensionModify,
         "er" => Token::ExtensionRemove,
         "o" => Token::Reorder,
         "p" => Token::PatternMatch,
@@ -98,7 +98,7 @@ Operation: Instruction = {
         }),
         _ => Ok(Instruction::Delete{from: f, to: t}),
     },
-    "ea" <e:"stringvalue"> => Instruction::ExtensionAdd(e),
+    "em" <e:"stringvalue"> => Instruction::ExtensionModify(e),
     "er" => Instruction::ExtensionRemove,
     "o" => Instruction::Reorder,
     "p" <m_start:@L> <m:"stringvalue"> <r_start:@L> <r:"stringvalue"> =>? {

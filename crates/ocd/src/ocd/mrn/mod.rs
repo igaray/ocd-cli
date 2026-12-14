@@ -160,7 +160,7 @@ fn apply_instruction(
             replace_pattern,
         } => pattern_match::apply(verbosity, index, src, stem, match_pattern, replace_pattern)?,
         Instruction::Reorder => apply_interactive_reorder(stem)?,
-        Instruction::ExtensionAdd(extension) => {
+        Instruction::ExtensionModify(extension) => {
             name.set_extension(extension);
             return Ok(());
         }

@@ -243,8 +243,8 @@ fn parse_delete_end() {
 
 #[test]
 fn parse_extension_add() {
-    let input = "ea 'mp3'";
-    let expected: Vec<Instruction> = vec![Instruction::ExtensionAdd(String::from("mp3"))];
+    let input = "em 'mp3'";
+    let expected: Vec<Instruction> = vec![Instruction::ExtensionModify(String::from("mp3"))];
     let result = parse_input(input);
     assert_eq!(expected.as_slice(), result.as_slice());
 }

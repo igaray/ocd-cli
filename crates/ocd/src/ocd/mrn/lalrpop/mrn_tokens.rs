@@ -130,8 +130,8 @@ pub enum Token {
     End,
     #[token("d")]
     Delete,
-    #[token("ea")]
-    ExtensionAdd,
+    #[token("em")]
+    ExtensionModify,
     #[token("er")]
     ExtensionRemove,
     #[token("o")]

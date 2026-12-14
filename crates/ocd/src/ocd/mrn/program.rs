@@ -46,7 +46,7 @@ pub enum Instruction {
         match_pattern: MatchPattern,
         replace_pattern: ReplacePattern,
     },
-    ExtensionAdd(String),
+    ExtensionModify(String),
     ExtensionRemove,
     Reorder,
 }

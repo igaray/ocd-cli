@@ -107,7 +107,8 @@ Arguments:
                                 <pos> may be a non-negative integer or the keyword 'end'
                                 Positions count characters from 0. One past the end of
                                 a name is the end of that name.
-           ea <extension>       Change the extension, or add it if the file has none.
+           em <extension>       Change the extension, or add it if the file has none.
+                                <extension> is a single-quote delimited string
            er                   Remove the extension.
            o                    Interactive reorder, see documentation on use.
            p <match> <replace>  Pattern match, see documentation on use.
@@ -162,7 +163,7 @@ $ ocd mrn "cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 
 Instructions change the name without its extension. The extension is the text
 after the last period of the original name; it is set aside before the first
-instruction and put back after the last one, so only `ea` and `er` change it.
+instruction and put back after the last one, so only `em` and `er` change it.
 A period that an instruction puts into the name is part of the name:
 `r ' ' '.'` renames `a b.txt` to `a.b.txt`.
 

@@ -93,7 +93,8 @@ d <index> <pos>      Delete from <index> up to, not including, <pos>
                      <pos> may be a non-negative integer or the keyword 'end'
                      Positions count characters from 0. One past the end of
                      a name is the end of that name.
-ea <extension>       Change the extension, or add it if the file has none.
+em <extension>       Change the extension, or add it if the file has none.
+                     <extension> is a single-quote delimited string
 er                   Remove the extension.
 o                    Interactive reorder, see documentation on use.
 p <match> <replace>  Pattern match, see documentation on use."#)]

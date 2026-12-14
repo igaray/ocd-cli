@@ -54,8 +54,8 @@ fn an_empty_program_plans_nothing() {
 
 #[test]
 fn extension_instructions_change_only_the_extension() {
-    assert_eq!(renames("ea 'mp3'", &["song"]), [pair("song", "song.mp3")]);
-    assert_eq!(renames("ea 'mp3'", &["a.wav"]), [pair("a.wav", "a.mp3")]);
+    assert_eq!(renames("em 'mp3'", &["song"]), [pair("song", "song.mp3")]);
+    assert_eq!(renames("em 'mp3'", &["a.wav"]), [pair("a.wav", "a.mp3")]);
     assert_eq!(renames("er", &["a.tar.gz"]), [pair("a.tar.gz", "a.tar")]);
 }
 
@@ -100,7 +100,7 @@ fn a_new_name_cannot_leave_the_directory() {
         ("i 0 '/'", "/a b.txt"),
         ("r 'a b' '/tmp/zz'", "/tmp/zz.txt"),
         ("i end '/'", "a b/.txt"),
-        ("ea 'x/y'", "a b.x/y"),
+        ("em 'x/y'", "a b.x/y"),
         ("er,r 'a b' '..'", ".."),
         ("er,r 'a b' '.'", "."),
     ] {
@@ -162,10 +162,10 @@ fn periods_in_a_new_name_stay_in_the_name() {
 fn the_extension_is_the_one_the_file_started_with() {
     assert_eq!(renames("er,cu", &["a.tar.gz"]), [pair("a.tar.gz", "A.TAR")]);
     assert_eq!(
-        renames("r '.' '_',ea 'zip'", &["a.tar.gz"]),
+        renames("r '.' '_',em 'zip'", &["a.tar.gz"]),
         [pair("a.tar.gz", "a_tar.zip")]
     );
-    assert_eq!(renames("ea ''", &["a.txt"]), [pair("a.txt", "a")]);
+    assert_eq!(renames("em ''", &["a.txt"]), [pair("a.txt", "a")]);
 }
 
 #[test]

@@ -36,7 +36,7 @@ fn text_that_is_no_token() {
         ("i -1 'x'", ("cannot read `-`", "-", NOT_A_RULE, None)),
         ("@", ("cannot read `@`", "@", NOT_A_RULE, None)),
         ("cl,ñ", ("cannot read `ñ`", "ñ", NOT_A_RULE, None)),
-        ("ea .txt", ("cannot read `.`", ".", NOT_A_RULE, None)),
+        ("em .txt", ("cannot read `.`", ".", NOT_A_RULE, None)),
     ]);
 }
 
@@ -113,6 +113,33 @@ fn a_word_that_is_no_instruction() {
     ]);
 }
 
+/// `ea` was the name of `em`. It is refused, with a hint.
+#[test]
+fn the_old_name_of_em_is_refused_with_a_hint() {
+    let renamed = Some("`ea` is now `em`: write em 'txt'");
+    check(&[
+        (
+            "ea 'txt'",
+            (
+                "expected an instruction, found `ea`",
+                "ea",
+                INSTRUCTION,
+                renamed,
+            ),
+        ),
+        (
+            "cl,ea 'txt'",
+            (
+                "expected an instruction, found `ea`",
+                "ea",
+                INSTRUCTION,
+                renamed,
+            ),
+        ),
+    ]);
+    assert!(parse_program("em 'txt'").is_ok());
+}
+
 /// Issue #19: `i text 0` used to be `InvalidToken`.
 #[test]
 fn a_word_where_an_argument_belongs() {
@@ -136,7 +163,7 @@ fn a_word_where_an_argument_belongs() {
             ),
         ),
         (
-            "ea txt",
+            "em txt",
             (
                 "expected text in single quotes, found `txt`",
                 "txt",
@@ -198,7 +225,7 @@ fn missing_arguments() {
         ("d 0", (EARLY, "", "expected a number or `end` here", None)),
         ("r 'a'", (EARLY, "", text_here, None)),
         ("p '{X}'", (EARLY, "", text_here, None)),
-        ("ea", (EARLY, "", text_here, None)),
+        ("em", (EARLY, "", text_here, None)),
         (
             "i 0,cl",
             ("expected text in single quotes, found `,`", ",", TEXT, None),
