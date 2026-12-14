@@ -145,10 +145,12 @@ parses both patterns. There is no separate `Program::check()` pass.
   whole program. The extension is split off once, before the first
   instruction. Consequence: a file name that is not valid UTF-8 is an error
   for `mrn`, also when only the extension is invalid.
-- Treat insert/delete positions as character indexes, not UTF-8 byte offsets.
-  Validate filename-dependent bounds too: reject or safely handle `from` past
-  the end, `from > to`, and indexes that are valid for some planned filenames
-  but not others.
+- Insert and delete positions: done. Positions count characters, not bytes.
+  A position past the end of a name is the end of that name, so insert
+  appends and delete removes nothing there. `d <from> <to>` with `from` after
+  `to` is an error while the rules are parsed. Remaining: a character is a
+  Unicode scalar value, so a letter stored as a base letter and a combining
+  mark (as macOS often stores accented names) counts as two.
 - Make interactive reorder reject zero, invalid indexes, malformed input, and
   empty selections without panicking; retry instead.
 - Correct alignment when a field is one character and its displayed index is

@@ -18,7 +18,7 @@ TODO:
       - https://github.com/igaray/ocd-cli/issues/49
   - MRN
     - [ ] move thread rng from pattern_match module to config
-    - [ ] implement range checks for index tokens and florbs
+    - [x] implement range checks for index tokens and florbs
     - [ ] bug: improve insert error message
       - https://github.com/igaray/ocd-cli/issues/19
     - [x] bug: fix multiple periods in filename

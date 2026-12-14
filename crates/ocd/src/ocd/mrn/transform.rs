@@ -108,48 +108,38 @@ pub(super) fn apply_replace(filename: &str, pattern: &ReplaceArg, replace: &Repl
     filename.replace(pattern.as_str(), replace.as_str())
 }
 
+/// The byte offset of the character at `position` in `text`, counting
+/// characters from 0. A position at or past the end is the end of the text.
+fn offset(text: &str, position: &Position) -> usize {
+    match position {
+        Position::End => text.len(),
+        Position::Index(index) => text
+            .char_indices()
+            .nth(*index)
+            .map_or(text.len(), |(offset, _)| offset),
+    }
+}
+
+/// Inserts `text` before the character at `position`. A position past the
+/// end appends.
 pub(super) fn apply_insert(filename: &str, text: &str, position: &Position) -> String {
     let mut new = String::from(filename);
-    match position {
-        Position::End => new.push_str(text),
-        Position::Index(index) if index >= &new.len() => new.push_str(text),
-        Position::Index(index) => new.insert_str(*index, text),
-    }
+    new.insert_str(offset(filename, position), text);
     new
 }
 
-pub(super) fn apply_delete(filename: &str, from_idx: usize, to: &Position) -> String {
-    // This was the previous implementation:
-    // let mut filename2 = String::new();
-    // let filename1: Vec<char> = filename.chars().collect();
-    // for (idx, chr) in filename1.iter().enumerate() {
-    //     match to {
-    //         Position::End => {
-    //             if !(from <= idx) {
-    //                 filename2.push(*chr);
-    //             }
-    //         }
-    //         Position::Index { value } => {
-    //             if !((from <= idx) && (idx <= *value)) {
-    //                 filename2.push(*chr);
-    //             }
-    //         }
-    //     }
-    // }
-    // filename2
-    let to_idx = match *to {
-        Position::End => filename.len(),
-        Position::Index(value) => {
-            if value > filename.len() {
-                filename.len()
-            } else {
-                value
-            }
-        }
-    };
-    let mut s = String::from(filename);
-    s.replace_range(from_idx..to_idx, "");
-    s
+/// Deletes the characters from position `from` up to, not including, `to`.
+/// Positions past the end are the end, so a range that starts there deletes
+/// nothing. Neither does a range whose start is after its end; the parser
+/// refuses those.
+pub(super) fn apply_delete(filename: &str, from: usize, to: &Position) -> String {
+    let from = offset(filename, &Position::Index(from));
+    let to = offset(filename, to);
+    let mut new = String::from(filename);
+    if from < to {
+        new.replace_range(from..to, "");
+    }
+    new
 }
 
 pub(super) fn apply_interactive_reorder(filename: &str) -> Result<String> {

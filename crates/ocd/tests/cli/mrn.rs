@@ -401,3 +401,29 @@ fn random_range_includes_its_end() {
         .success();
     assert_eq!(listing(&dir), ["a05.txt"]);
 }
+
+/// Positions were bytes, so these rules panicked on `ñ`, and `d 3 end`
+/// panicked on a name shorter than 3.
+#[test]
+fn insert_and_delete_count_characters() {
+    let dir = tree(&["ñandú.txt", "ab.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "d 3 end,i 1 '-'"])
+        .assert()
+        .success();
+    assert_eq!(listing(&dir), ["a-b.txt", "ñ-an.txt"]);
+}
+
+#[test]
+fn a_reversed_delete_range_is_an_error() {
+    let dir = tree(&["song.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "d 4 2"])
+        .assert()
+        .code(1)
+        .stderr(
+            "Error: invalid rules `d 4 2`: invalid range in `d 4 2`: \
+             the start 4 is after the end 2\n",
+        );
+    assert_eq!(listing(&dir), ["song.txt"]);
+}

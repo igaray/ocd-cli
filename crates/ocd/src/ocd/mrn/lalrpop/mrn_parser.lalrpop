@@ -90,7 +90,12 @@ Operation: Instruction = {
     "rus" => Instruction::Replace{ pattern: ReplaceArg::Underscore, replace: ReplaceArg::Space },
     "r" <p:"stringvalue"> <r:"stringvalue"> => Instruction::Replace{ pattern: ReplaceArg::Text(p), replace: ReplaceArg::Text(r) },
     "i" <p:Position> <s:"stringvalue"> => Instruction::Insert{position: p, text: s},
-    "d" <f:"index"> <t:Position> => Instruction::Delete{from: f, to: t},
+    "d" <f:"index"> <t:Position> =>? match t {
+        Position::Index(to) if f > to => Err(ParseError::User {
+            error: LexicalError::InvalidDeleteRange { from: f, to },
+        }),
+        _ => Ok(Instruction::Delete{from: f, to: t}),
+    },
     "ea" <e:"stringvalue"> => Instruction::ExtensionAdd(e),
     "er" => Instruction::ExtensionRemove,
     "o" => Instruction::Reorder,

@@ -168,6 +168,15 @@ fn parse_delete_middle() {
 }
 
 #[test]
+fn parse_delete_empty_range() {
+    let expected = [Instruction::Delete {
+        from: 3,
+        to: Position::Index(3),
+    }];
+    assert_eq!(parse_input("d 3 3").as_slice(), expected);
+}
+
+#[test]
 fn parse_delete_end() {
     let input = "d 0 end";
     let expected: Vec<Instruction> = vec![Instruction::Delete {

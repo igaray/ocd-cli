@@ -9,6 +9,11 @@ use std::num::ParseIntError;
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub enum LexicalError {
     InvalidInteger(ParseIntError),
+    /// `d <from> <to>` with `from` after `to`.
+    InvalidDeleteRange {
+        from: usize,
+        to: usize,
+    },
     /// The match pattern of `p` cannot be read. The text says why.
     InvalidMatchPattern(String),
     /// The replace pattern of `p` cannot be read. The text says why.
@@ -23,6 +28,10 @@ impl fmt::Display for LexicalError {
             Self::InvalidMatchPattern(reason) | Self::InvalidReplacePattern(reason) => {
                 write!(f, "{reason}")
             }
+            Self::InvalidDeleteRange { from, to } => write!(
+                f,
+                "invalid range in `d {from} {to}`: the start {from} is after the end {to}"
+            ),
             _ => write!(f, "{self:?}"),
         }
     }

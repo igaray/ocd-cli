@@ -207,3 +207,31 @@ fn invalid_rules_are_an_error_that_quotes_them() {
     let error = parse_program("zz").unwrap_err().to_string();
     assert_eq!(error, "invalid rules `zz`: InvalidToken");
 }
+
+/// A position past the end of a name is the end of that name, so one rule
+/// can give different kinds of result for names of different length.
+#[test]
+fn positions_past_the_end_of_a_name_are_its_end() {
+    assert_eq!(
+        renames("i 3 '-'", &["ab.mp3", "song.mp3"]),
+        [pair("ab.mp3", "ab-.mp3"), pair("song.mp3", "son-g.mp3")]
+    );
+    assert_eq!(
+        renames("d 2 4", &["ab.mp3", "song.mp3"]),
+        [pair("song.mp3", "so.mp3")]
+    );
+    assert_eq!(
+        renames("d 3 end", &["ab.mp3", "song.mp3"]),
+        [pair("song.mp3", "son.mp3")]
+    );
+}
+
+#[test]
+fn a_delete_range_cannot_start_after_its_end() {
+    assert_eq!(
+        parse_program("cl,d 4 2").unwrap_err().to_string(),
+        "invalid rules `cl,d 4 2`: invalid range in `d 4 2`: the start 4 is after the end 2"
+    );
+    assert!(parse_program("d 2 2").is_ok());
+    assert!(parse_program("d 4 end").is_ok());
+}
