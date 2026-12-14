@@ -4,6 +4,7 @@
 //! caller decides. `{{` and `}}` are a literal `{` and `}`.
 
 use std::fmt;
+use std::ops::Range;
 
 /// One part of a pattern.
 #[derive(Debug, PartialEq, Eq)]
@@ -48,41 +49,72 @@ pub enum PatternError {
     Regex(String),
 }
 
+/// What is wrong, in a few words. Where it is wrong is [`PatternError::span`].
 impl fmt::Display for PatternError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::Empty => write!(f, "the pattern is empty"),
-            Self::Unclosed { at } => write!(
-                f,
-                "`{{` at character {at} has no `}}`; write `{{{{` for a literal brace"
-            ),
-            Self::Unopened { at } => write!(
-                f,
-                "`}}` at character {at} has no `{{`; write `}}}}` for a literal brace"
-            ),
-            Self::UnknownFlorb { text, at } => write!(
-                f,
-                "unknown florb `{{{text}}}` at character {at}; \
-                 the florbs are {{A}}, {{N}}, {{X}} and {{D}}"
-            ),
-            Self::NoSuchFlorb { index, at, count } => {
-                let florbs = match count {
-                    0 => "no florbs".to_string(),
-                    1 => "1 florb".to_string(),
-                    _ => format!("{count} florbs"),
-                };
-                write!(
-                    f,
-                    "no florb `{{{index}}}` at character {at}: the match pattern has {florbs}, \
-                     numbered from 1"
-                )
-            }
-            Self::InvalidGroup { text, at, expected } => write!(
-                f,
-                "cannot read `{{{text}}}` at character {at}; expected {expected}"
-            ),
+            Self::Unclosed { .. } => write!(f, "`{{` has no `}}`"),
+            Self::Unopened { .. } => write!(f, "`}}` has no `{{`"),
+            Self::UnknownFlorb { text, .. } => write!(f, "unknown florb `{{{text}}}`"),
+            Self::NoSuchFlorb { index, .. } => write!(f, "no florb `{{{index}}}`"),
+            Self::InvalidGroup { text, .. } => write!(f, "cannot read `{{{text}}}`"),
             Self::Regex(reason) => write!(f, "{reason}"),
         }
+    }
+}
+
+impl PatternError {
+    /// What to say about the text that is wrong.
+    pub fn label(&self) -> String {
+        match self {
+            Self::Empty => "a pattern needs text".to_string(),
+            Self::Unclosed { .. } => "opened here".to_string(),
+            Self::Unopened { .. } => "closed here".to_string(),
+            Self::UnknownFlorb { .. } => "not a florb".to_string(),
+            Self::NoSuchFlorb { count, .. } => match count {
+                0 => "the match pattern has no florbs".to_string(),
+                1 => "the match pattern has 1 florb".to_string(),
+                _ => format!("the match pattern has {count} florbs"),
+            },
+            Self::InvalidGroup { .. } => "not understood".to_string(),
+            Self::Regex(_) => "cannot be compiled".to_string(),
+        }
+    }
+
+    /// How to put it right, when that is known.
+    pub fn help(&self) -> Option<String> {
+        match self {
+            Self::Unclosed { .. } => Some("write `{{` for a literal `{`".to_string()),
+            Self::Unopened { .. } => Some("write `}}` for a literal `}`".to_string()),
+            Self::UnknownFlorb { .. } => Some("the florbs are {A}, {N}, {X} and {D}".to_string()),
+            Self::NoSuchFlorb { .. } => Some("florbs are numbered from 1".to_string()),
+            Self::InvalidGroup { expected, .. } => Some(format!("expected {expected}")),
+            Self::Empty | Self::Regex(_) => None,
+        }
+    }
+
+    /// The bytes of `pattern` that the error is about: the brace, or the
+    /// group with its braces. An error about the whole pattern has all of it.
+    pub fn span(&self, pattern: &str) -> Range<usize> {
+        let (at, whole_group) = match self {
+            Self::Empty | Self::Regex(_) => return 0..pattern.len(),
+            Self::Unclosed { at } | Self::Unopened { at } => (*at, false),
+            Self::UnknownFlorb { at, .. }
+            | Self::NoSuchFlorb { at, .. }
+            | Self::InvalidGroup { at, .. } => (*at, true),
+        };
+        let start = pattern
+            .char_indices()
+            .nth(at.saturating_sub(1))
+            .map_or(pattern.len(), |(offset, _)| offset);
+        let rest = pattern.get(start..).unwrap_or_default();
+        let brace = rest.chars().next().map_or(0, char::len_utf8);
+        let length = match rest.find('}') {
+            Some(closing) if whole_group => closing.saturating_add(1),
+            _ => brace,
+        };
+        start..start.saturating_add(length)
     }
 }
 
@@ -186,22 +218,78 @@ mod tests {
     }
 
     #[test]
-    fn errors_say_how_to_write_a_literal_brace() {
-        assert_eq!(
-            PatternError::Unclosed { at: 3 }.to_string(),
-            "`{` at character 3 has no `}`; write `{{` for a literal brace"
-        );
-        assert_eq!(
-            PatternError::Unopened { at: 2 }.to_string(),
-            "`}` at character 2 has no `{`; write `}}` for a literal brace"
-        );
+    fn errors_have_a_message_a_label_and_a_hint() {
         let unknown = PatternError::UnknownFlorb {
             text: "Q".to_string(),
             at: 1,
         };
+        let parts = |error: &PatternError| (error.to_string(), error.label(), error.help());
+        let part = |message: &str, label: &str, help: Option<&str>| {
+            (
+                message.to_string(),
+                label.to_string(),
+                help.map(str::to_string),
+            )
+        };
         assert_eq!(
-            unknown.to_string(),
-            "unknown florb `{Q}` at character 1; the florbs are {A}, {N}, {X} and {D}"
+            parts(&PatternError::Unclosed { at: 3 }),
+            part(
+                "`{` has no `}`",
+                "opened here",
+                Some("write `{{` for a literal `{`")
+            )
         );
+        assert_eq!(
+            parts(&PatternError::Unopened { at: 2 }),
+            part(
+                "`}` has no `{`",
+                "closed here",
+                Some("write `}}` for a literal `}`")
+            )
+        );
+        assert_eq!(
+            parts(&unknown),
+            part(
+                "unknown florb `{Q}`",
+                "not a florb",
+                Some("the florbs are {A}, {N}, {X} and {D}")
+            )
+        );
+        assert_eq!(
+            parts(&PatternError::Empty),
+            part("the pattern is empty", "a pattern needs text", None)
+        );
+    }
+
+    #[test]
+    fn the_florb_count_reads_as_a_sentence() {
+        let label = |count| {
+            PatternError::NoSuchFlorb {
+                index: 9,
+                at: 1,
+                count,
+            }
+            .label()
+        };
+        assert_eq!(label(0), "the match pattern has no florbs");
+        assert_eq!(label(1), "the match pattern has 1 florb");
+        assert_eq!(label(3), "the match pattern has 3 florbs");
+    }
+
+    #[test]
+    fn an_error_spans_its_brace_or_its_group() {
+        let pattern = "é{rng-2} x}";
+        let group = PatternError::InvalidGroup {
+            text: "rng-2".to_string(),
+            at: 2,
+            expected: "",
+        };
+        assert_eq!(pattern.get(group.span(pattern)), Some("{rng-2}"));
+        let unopened = PatternError::Unopened { at: 11 };
+        assert_eq!(pattern.get(unopened.span(pattern)), Some("}"));
+        let unclosed = PatternError::Unclosed { at: 3 };
+        assert_eq!("ab{N".get(unclosed.span("ab{N")), Some("{"));
+        assert_eq!(PatternError::Empty.span(""), 0..0);
+        assert_eq!(PatternError::Regex(String::new()).span("abc"), 0..3);
     }
 }

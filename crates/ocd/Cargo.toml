@@ -36,6 +36,7 @@ logos.workspace = true
 regex.workspace = true
 tracing.workspace = true
 walkdir.workspace = true
+ariadne.workspace = true
 rand.workspace = true
 futures.workspace = true
 indicatif.workspace = true

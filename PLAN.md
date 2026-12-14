@@ -130,13 +130,27 @@ parses both patterns. There is no separate `Program::check()` pass.
 
 ### Lexer/parser diagnostics and failure tests
 
-- **#19:** make malformed insert input such as `i text 0` report the expected
-  grammar/string token rather than only `InvalidToken`.
-- **#20:** add table-driven lexer failures for unknown tokens, malformed
-  integers/strings, and malformed replacement components.
-- **#21:** add parser failures for wrong argument order, missing arguments,
-  invalid florbs/generator ranges, trailing junk, and malformed comma lists.
-  Assert error variants and useful spans/messages.
+Done, in `mrn/diagnostics.rs`. An invalid rule string is reported like a
+compiler diagnostic, drawn with `ariadne`: a message, the rules with the wrong
+text underlined and labelled, and a hint where one is known. Colors are used
+when standard error is a terminal and `NO_COLOR` is not set.
+
+- **#19:** `i text 0` is "expected a number or `end`, found `text`", and
+  `i 0 text` is "expected text in single quotes". A word that is no
+  instruction is a token (`Token::Unknown`), so it reaches the parser, which
+  knows what it expected.
+- **#20:** the lexer gives its errors a span; tests in `lalrpop/tests.rs`.
+- **#21:** table tests in `mrn/diagnostics/tests.rs` for wrong argument order,
+  missing arguments, trailing junk, malformed comma lists, unclosed quotes,
+  numbers that do not fit, delete ranges and both patterns. Each asserts the
+  message, the text the report points at, the label and the hint.
+
+Remaining:
+
+- Only the first problem in a rule string is reported.
+- Text in single quotes cannot contain a single quote: there is no escape.
+- `cl,` and an empty rule string are accepted on purpose; the grammar is
+  unchanged.
 
 ### Filename transformations
 

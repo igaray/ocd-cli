@@ -1,39 +1,61 @@
 //! Tokens of the `mrn` instruction language. The matching rules are the Logos
 //! attributes on [`Token`].
 
+use crate::ocd::mrn::pattern_match::braces::PatternError;
 use logos::Logos;
 use std::fmt;
 use std::num::ParseIntError;
+use std::ops::Range;
 
-#[allow(clippy::enum_variant_names)]
+/// The side of a pattern match instruction that a pattern is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PatternSide {
+    Match,
+    Replace,
+}
+
+impl fmt::Display for PatternSide {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            Self::Match => "match",
+            Self::Replace => "replace",
+        })
+    }
+}
+
+/// What the lexer or a grammar action found wrong. Spans and positions are
+/// byte offsets in the rule string. `mrn::diagnostics` turns these into
+/// messages.
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub enum LexicalError {
+    /// Text that is no token, as Logos reports it. The lexer replaces it
+    /// with [`LexicalError::Unreadable`], which has the span.
+    #[default]
+    InvalidToken,
+    /// A number that does not fit, as Logos reports it. The lexer replaces
+    /// it with [`LexicalError::NumberTooLarge`], which has the span.
     InvalidInteger(ParseIntError),
-    /// `d <from> <to>` with `from` after `to`.
-    InvalidDeleteRange {
+    /// Text that is no token.
+    Unreadable { span: Range<usize> },
+    /// A number that does not fit.
+    NumberTooLarge { span: Range<usize> },
+    /// `d <from> <to>` with `from` after `to`. The span is the instruction.
+    DeleteRange {
+        span: Range<usize>,
         from: usize,
         to: usize,
     },
-    /// The match pattern of `p` cannot be read. The text says why.
-    InvalidMatchPattern(String),
-    /// The replace pattern of `p` cannot be read. The text says why.
-    InvalidReplacePattern(String),
-    #[default]
-    InvalidToken,
+    /// A pattern of `p` cannot be read. `start` is where its opening quote is.
+    Pattern {
+        side: PatternSide,
+        start: usize,
+        error: PatternError,
+    },
 }
 
 impl fmt::Display for LexicalError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Self::InvalidMatchPattern(reason) | Self::InvalidReplacePattern(reason) => {
-                write!(f, "{reason}")
-            }
-            Self::InvalidDeleteRange { from, to } => write!(
-                f,
-                "invalid range in `d {from} {to}`: the start {from} is after the end {to}"
-            ),
-            _ => write!(f, "{self:?}"),
-        }
+        write!(f, "{self:?}")
     }
 }
 
@@ -116,6 +138,10 @@ pub enum Token {
     Reorder,
     #[token("p")]
     PatternMatch,
+    /// A word that is no instruction. No rule of the grammar takes it, so
+    /// the parser reports it together with what it expected in its place.
+    #[regex("[a-zA-Z]+", |lex| lex.slice().to_string(), priority = 1)]
+    Unknown(String),
 }
 
 impl fmt::Display for Token {

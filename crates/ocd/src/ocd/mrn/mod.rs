@@ -7,6 +7,7 @@ use crate::ocd::execution::Execution;
 use crate::ocd::execution::Presentation;
 use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::args::MassRenameArgs;
+use crate::ocd::mrn::diagnostics::Diagnostic;
 use crate::ocd::mrn::name::Name;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Program;
@@ -22,9 +23,11 @@ use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
 use anyhow::Result;
 use anyhow::anyhow;
+use std::io::IsTerminal;
 use std::path::Path;
 
 pub mod args;
+mod diagnostics;
 mod lalrpop;
 mod listing;
 mod name;
@@ -42,7 +45,8 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     }
 
     // Parse instructions
-    let program = parse_program(&config.input)?;
+    let program = parse_program(&config.input)
+        .map_err(|diagnostic| anyhow!(diagnostic.render(&config.input, color_on_stderr())))?;
     if config.verbosity() >= Verbosity::Debug {
         println!("{program:#?}");
     }
@@ -64,15 +68,19 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
 }
 
 /// Parses a rule string such as `"cl,rsu"` into a program.
-fn parse_program(input: &str) -> Result<Program> {
+fn parse_program(input: &str) -> Result<Program, Diagnostic> {
     let lexer = crate::ocd::mrn::lalrpop::mrn_lexer::Lexer::new(input);
     let parser = crate::ocd::mrn::lalrpop::mrn_parser::ProgramParser::new();
-    // The parse error borrows the input, so it is rendered here.
-    let instructions = parser
-        .parse(lexer)
-        .map_err(|error| anyhow!("invalid rules `{input}`: {error}"))?;
-    let program = Program::new(instructions);
-    Ok(program)
+    match parser.parse(lexer) {
+        Ok(instructions) => Ok(Program::new(instructions)),
+        Err(error) => Err(Diagnostic::of(input, error)),
+    }
+}
+
+/// Whether reports on standard error may use colors: it is a terminal, and
+/// `NO_COLOR` is not set.
+fn color_on_stderr() -> bool {
+    std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none()
 }
 
 fn create_plan(config: &MassRenameArgs) -> Result<Plan> {

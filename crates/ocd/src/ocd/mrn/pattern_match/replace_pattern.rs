@@ -375,18 +375,7 @@ mod tests {
         assert_eq!(error("{1} x{0}", 2), no_such(0, 6, 2));
         assert_eq!(error("{1}", 0), no_such(1, 1, 0));
         assert_eq!(super::parse("plain {sng}", 0).unwrap().components.len(), 2);
-        assert_eq!(
-            error("x{9}y", 1).to_string(),
-            "no florb `{9}` at character 2: the match pattern has 1 florb, numbered from 1"
-        );
-        assert_eq!(
-            error("{1}", 0).to_string(),
-            "no florb `{1}` at character 1: the match pattern has no florbs, numbered from 1"
-        );
-        assert_eq!(
-            error("{0}", 3).to_string(),
-            "no florb `{0}` at character 1: the match pattern has 3 florbs, numbered from 1"
-        );
+        assert_eq!(error("x{9}y", 1).to_string(), "no florb `{9}`");
     }
 
     #[test]
@@ -422,15 +411,16 @@ mod tests {
 
     #[test]
     fn the_error_names_the_group_and_what_was_expected() {
+        let error = parse("x{rng-20}").unwrap_err();
+        assert_eq!(error.to_string(), "cannot read `{rng-20}`");
         assert_eq!(
-            parse("x{rng-20}").unwrap_err().to_string(),
-            "cannot read `{rng-20}` at character 2; expected {rng}, {rngE} or {rngS-E}, \
-             each with an optional ,P, where S, E and P are numbers"
+            error.help().unwrap(),
+            "expected {rng}, {rngE} or {rngS-E}, each with an optional ,P, \
+             where S, E and P are numbers"
         );
         assert_eq!(
-            parse("{wtf}").unwrap_err().to_string(),
-            "cannot read `{wtf}` at character 1; expected a florb number such as {1}, \
-             or {sha}, {sng} or {rng}"
+            parse("{wtf}").unwrap_err().help().unwrap(),
+            "expected a florb number such as {1}, or {sha}, {sng} or {rng}"
         );
     }
 }

@@ -170,6 +170,25 @@ The new name must be a plain file name: a rule cannot move a file to another
 directory or leave it without a name. This is checked once, on the name that
 the whole program gives.
 
+An invalid rule is reported before any file is read, with the place in the
+rules that is wrong:
+
+```
+$ ocd mrn "cl,i 0 text"
+Error: invalid rules: expected text in single quotes, found `text`
+   ╭─[ rules:1:8 ]
+   │
+ 1 │ cl,i 0 text
+   │        ──┬─
+   │          ╰─── expected text in single quotes
+   │
+   │ Help: text is written in single quotes: 'text'
+───╯
+```
+
+The report is colored when standard error is a terminal. Set `NO_COLOR` to
+switch the colors off.
+
 ### Pattern Matching
 The pattern match instruction `p <MATCH> <REPLACE>` works in the following manner:
 

@@ -144,7 +144,7 @@ fn invalid_rules_fail_without_touching_files() {
             .assert()
             .code(1)
             .stdout("Verbosity: Low\n")
-            .stderr(format!("Error: invalid rules `{rules}`: InvalidToken\n"));
+            .stderr(predicate::str::starts_with("Error: invalid rules: "));
     }
     assert_eq!(listing(&dir), ["One File.txt"]);
 }
@@ -159,33 +159,6 @@ fn missing_directory_is_an_error() {
         .stderr(predicate::str::starts_with(
             "Error: failed to list files in missing: ",
         ));
-}
-
-/// A pattern is checked when the rules are read, before any file is listed.
-#[test]
-fn invalid_match_pattern_is_an_error() {
-    let dir = tree(&["One File.txt"]);
-    for (pattern, reason) in [
-        (
-            "a{2,1}",
-            "unknown florb `{2,1}` at character 2; the florbs are {A}, {N}, {X} and {D}",
-        ),
-        (
-            "{N",
-            "`{` at character 1 has no `}`; write `{{` for a literal brace",
-        ),
-        ("", "the pattern is empty"),
-    ] {
-        ocd(&dir)
-            .args(["mrn", "--yes", "--dir", "missing"])
-            .arg(format!("p '{pattern}' 'x'"))
-            .assert()
-            .code(1)
-            .stderr(format!(
-                "Error: invalid rules `p '{pattern}' 'x'`: invalid match pattern `{pattern}`: {reason}\n"
-            ));
-    }
-    assert_eq!(listing(&dir), ["One File.txt"]);
 }
 
 /// Text in a match pattern is literal: `+` used to be read as a regular
@@ -317,80 +290,6 @@ fn replace_pattern_text_is_literal() {
     assert_eq!(listing(&dir), ["S01E07.txt", "b.a ({x}).txt"]);
 }
 
-/// A pattern is checked when the rules are read, before any file is listed.
-#[test]
-fn invalid_replace_pattern_is_an_error() {
-    let dir = tree(&["One File.txt"]);
-    for (pattern, reason) in [
-        (
-            "x{rng-20}",
-            "cannot read `{rng-20}` at character 2; expected {rng}, {rngE} or {rngS-E}, \
-             each with an optional ,P, where S, E and P are numbers",
-        ),
-        (
-            "{wtf}",
-            "cannot read `{wtf}` at character 1; expected a florb number such as {1}, \
-             or {sha}, {sng} or {rng}",
-        ),
-        (
-            "a}",
-            "`}` at character 2 has no `{`; write `}}` for a literal brace",
-        ),
-        ("", "the pattern is empty"),
-    ] {
-        ocd(&dir)
-            .args(["mrn", "--yes", "--dir", "missing"])
-            .arg(format!("p '{{X}}' '{pattern}'"))
-            .assert()
-            .code(1)
-            .stderr(format!(
-                "Error: invalid rules `p '{{X}}' '{pattern}'`: invalid replace pattern `{pattern}`: {reason}\n"
-            ));
-    }
-    assert_eq!(listing(&dir), ["One File.txt"]);
-}
-
-/// A florb number that the match pattern lacks gave no text, an empty random
-/// range panicked, and padding had no limit.
-#[test]
-fn replace_pattern_numbers_are_checked_when_the_rules_are_read() {
-    let dir = tree(&["a.txt"]);
-    for (pattern, reason) in [
-        (
-            "x{2}y",
-            "no florb `{2}` at character 2: the match pattern has 1 florb, numbered from 1",
-        ),
-        (
-            "{0}",
-            "no florb `{0}` at character 1: the match pattern has 1 florb, numbered from 1",
-        ),
-        (
-            "{rng9-2}",
-            "cannot read `{rng9-2}` at character 1; expected a range that starts at or \
-             below its end; without S it starts at 1",
-        ),
-        (
-            "{rng0}",
-            "cannot read `{rng0}` at character 1; expected a range that starts at or \
-             below its end; without S it starts at 1",
-        ),
-        (
-            "{sng,256}",
-            "cannot read `{sng,256}` at character 1; expected a padding of at most 255",
-        ),
-    ] {
-        ocd(&dir)
-            .args(["mrn", "--yes"])
-            .arg(format!("p '{{A}}' '{pattern}'"))
-            .assert()
-            .code(1)
-            .stderr(format!(
-                "Error: invalid rules `p '{{A}}' '{pattern}'`: invalid replace pattern `{pattern}`: {reason}\n"
-            ));
-    }
-    assert_eq!(listing(&dir), ["a.txt"]);
-}
-
 /// The end of a random range is included: this range has one number.
 #[test]
 fn random_range_includes_its_end() {
@@ -414,16 +313,95 @@ fn insert_and_delete_count_characters() {
     assert_eq!(listing(&dir), ["a-b.txt", "ñ-an.txt"]);
 }
 
-#[test]
-fn a_reversed_delete_range_is_an_error() {
-    let dir = tree(&["song.txt"]);
-    ocd(&dir)
-        .args(["mrn", "--yes", "d 4 2"])
+/// The report that `rules` are refused with. The rules are read before any
+/// file is listed, so the directory need not exist.
+fn refusal(rules: &str) -> String {
+    let dir = tree(&["One File.txt"]);
+    let output = ocd(&dir)
+        .args(["mrn", "--yes", "--dir", "missing", rules])
         .assert()
         .code(1)
-        .stderr(
-            "Error: invalid rules `d 4 2`: invalid range in `d 4 2`: \
-             the start 4 is after the end 2\n",
+        .get_output()
+        .clone();
+    assert_eq!(listing(&dir), ["One File.txt"]);
+    String::from_utf8(output.stderr).unwrap()
+}
+
+/// Issue #19: this used to be `Error: User { error: InvalidToken }`.
+#[test]
+fn invalid_rules_are_reported_like_a_compiler_does() {
+    assert_eq!(
+        refusal("cl,i 0 text"),
+        "Error: invalid rules: expected text in single quotes, found `text`
+   ╭─[ rules:1:8 ]
+   │
+ 1 │ cl,i 0 text
+   │        ──┬─
+   │          ╰─── expected text in single quotes
+   │
+   │ Help: text is written in single quotes: 'text'
+───╯
+"
+    );
+}
+
+/// Standard error is not a terminal here, so the report has no colors.
+#[test]
+fn a_report_that_is_not_for_a_terminal_has_no_colors() {
+    assert!(!refusal("zz").contains('\u{1b}'));
+}
+
+#[test]
+fn an_invalid_pattern_is_reported_inside_its_rule() {
+    assert_eq!(
+        refusal("cl,p '{A} {Q}' '{1}'"),
+        "Error: invalid rules: invalid match pattern: unknown florb `{Q}`
+   ╭─[ rules:1:11 ]
+   │
+ 1 │ cl,p '{A} {Q}' '{1}'
+   │           ─┬─
+   │            ╰─── not a florb
+   │
+   │ Help: the florbs are {A}, {N}, {X} and {D}
+───╯
+"
+    );
+    let report = refusal("p '{A}' 'x{2}y'");
+    assert!(report.starts_with("Error: invalid rules: invalid replace pattern: no florb `{2}`\n"));
+    assert!(report.contains("the match pattern has 1 florb\n"));
+}
+
+/// Each of these used to be accepted, to panic, or to be `InvalidToken`.
+#[test]
+fn every_kind_of_invalid_rule_is_refused_with_its_reason() {
+    for (rules, message) in [
+        ("zz", "expected an instruction, found `zz`"),
+        ("i text 0", "expected a number or `end`, found `text`"),
+        ("i 0", "the rules end too early"),
+        ("cl cu", "expected a comma, found `cu`"),
+        ("cl;cu", "cannot read `;`"),
+        ("i 0 'open", "text has no closing quote"),
+        ("d 4 2", "the delete range starts after its end"),
+        ("p '' 'x'", "invalid match pattern: the pattern is empty"),
+        ("p '{N' 'x'", "invalid match pattern: `{` has no `}`"),
+        (
+            "p '{X}' ''",
+            "invalid replace pattern: the pattern is empty",
+        ),
+        ("p '{X}' '{0}'", "invalid replace pattern: no florb `{0}`"),
+        (
+            "p '{X}' '{rng0}'",
+            "invalid replace pattern: cannot read `{rng0}`",
+        ),
+        (
+            "p '{X}' '{sng,256}'",
+            "invalid replace pattern: cannot read `{sng,256}`",
+        ),
+    ] {
+        let report = refusal(rules);
+        assert!(
+            report.starts_with(&format!("Error: invalid rules: {message}\n")),
+            "`{rules}`: {report}"
         );
-    assert_eq!(listing(&dir), ["song.txt"]);
+    }
 }
