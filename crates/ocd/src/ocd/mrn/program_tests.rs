@@ -54,8 +54,8 @@ fn an_empty_program_plans_nothing() {
 
 #[test]
 fn extension_instructions_change_only_the_extension() {
-    assert_eq!(renames("ea 'mp3'", &["song"]), [pair("song", "song.mp3")]);
-    assert_eq!(renames("ea 'mp3'", &["a.wav"]), [pair("a.wav", "a.mp3")]);
+    assert_eq!(renames("em 'mp3'", &["song"]), [pair("song", "song.mp3")]);
+    assert_eq!(renames("em 'mp3'", &["a.wav"]), [pair("a.wav", "a.mp3")]);
     assert_eq!(renames("er", &["a.tar.gz"]), [pair("a.tar.gz", "a.tar")]);
 }
 
@@ -94,39 +94,78 @@ fn refusal(rules: &str, file: &str) -> String {
 
 #[test]
 fn a_new_name_cannot_leave_the_directory() {
-    for rules in [
-        "r ' ' '/'",
-        "i 0 '../'",
-        "i 0 '/'",
-        "r 'a b' '/tmp/zz'",
-        "r 'a b' '..'",
-        "r 'a b' '.'",
-        "i end '/'",
+    for (rules, name) in [
+        ("r ' ' '/'", "a/b.txt"),
+        ("i 0 '../'", "../a b.txt"),
+        ("i 0 '/'", "/a b.txt"),
+        ("r 'a b' '/tmp/zz'", "/tmp/zz.txt"),
+        ("i end '/'", "a b/.txt"),
+        ("em 'x/y'", "a b.x/y"),
+        ("er,r 'a b' '..'", ".."),
+        ("er,r 'a b' '.'", "."),
     ] {
-        let error = refusal(rules, "sub/a b.txt");
-        assert!(error.starts_with("sub/a b.txt: `"), "{rules}: {error}");
-        assert!(
-            error.ends_with("` is not a plain file name"),
-            "{rules}: {error}"
+        assert_eq!(
+            refusal(rules, "sub/a b.txt"),
+            format!("sub/a b.txt: `{name}` is not a plain file name"),
+            "{rules}"
         );
     }
 }
 
 #[test]
-fn a_new_name_cannot_be_empty() {
+fn a_new_name_cannot_have_an_empty_stem() {
     assert_eq!(
         refusal("d 0 end", "sub/a b.txt"),
-        "sub/a b.txt: `` is not a plain file name"
+        "sub/a b.txt: the new name `.txt` has no stem"
     );
 }
 
-/// This used to panic inside the standard library.
+/// Only the name that the whole program gives is checked.
 #[test]
-fn an_extension_cannot_contain_a_path_separator() {
+fn a_name_may_be_invalid_between_two_instructions() {
     assert_eq!(
-        refusal("ea 'x/y'", "sub/a.txt"),
-        "sub/a.txt: `x/y` is not a plain extension"
+        renames("d 0 end,i 0 'x'", &["sub/a b.txt"]),
+        [pair("sub/a b.txt", "sub/x.txt")]
     );
+    assert_eq!(
+        renames("r ' ' '/',r '/' '-'", &["sub/a b.txt"]),
+        [pair("sub/a b.txt", "sub/a-b.txt")]
+    );
+}
+
+/// Issue #33: text after a period in the new stem was taken for an extension
+/// and replaced by the old one.
+#[test]
+fn periods_in_a_new_name_stay_in_the_name() {
+    assert_eq!(
+        renames("d 0 10", &["2005 Jaio.Musika.Hil 11 Breyten.txt"]),
+        [pair(
+            "2005 Jaio.Musika.Hil 11 Breyten.txt",
+            "Musika.Hil 11 Breyten.txt"
+        )]
+    );
+    assert_eq!(
+        renames("r ' ' '.'", &["sub/a b c.txt", "sub/d e"]),
+        [
+            pair("sub/a b c.txt", "sub/a.b.c.txt"),
+            pair("sub/d e", "sub/d.e")
+        ]
+    );
+    assert_eq!(
+        renames("i end '.v2'", &["a.txt"]),
+        [pair("a.txt", "a.v2.txt")]
+    );
+}
+
+/// The extension is split off once, before the first instruction.
+#[test]
+fn the_extension_is_the_one_the_file_started_with() {
+    assert_eq!(renames("er,cu", &["a.tar.gz"]), [pair("a.tar.gz", "A.TAR")]);
+    assert_eq!(
+        renames("r '.' '_',em 'zip'", &["a.tar.gz"]),
+        [pair("a.tar.gz", "a_tar.zip")]
+    );
+    assert_eq!(renames("em ''", &["a.txt"]), [pair("a.txt", "a")]);
 }
 
 #[test]
@@ -141,8 +180,48 @@ fn ordinary_punctuation_in_a_new_name_stays_allowed() {
     );
 }
 
+/// `p 'foo' 'bar'` used to rename every file to `bar`.
 #[test]
-fn invalid_rules_are_an_error_that_quotes_them() {
-    let error = parse_program("zz").unwrap_err().to_string();
-    assert_eq!(error, "invalid rules `zz`: InvalidToken");
+fn a_pattern_renames_only_the_files_it_matches() {
+    assert_eq!(
+        renames("p 'foo' 'bar'", &["alpha.txt", "foo.txt", "food.txt"]),
+        [pair("foo.txt", "bar.txt")]
+    );
+    assert_eq!(
+        renames("p '{A} {N}' '{2} {1}'", &["track 7.mp3", "cover.jpg"]),
+        [pair("track 7.mp3", "7 track.mp3")]
+    );
+}
+
+/// Later instructions still apply to a file that a pattern did not match.
+#[test]
+fn an_unmatched_pattern_does_not_stop_the_program() {
+    assert_eq!(
+        renames("p 'foo' 'bar',cu", &["alpha.txt", "foo.txt"]),
+        [pair("alpha.txt", "ALPHA.txt"), pair("foo.txt", "BAR.txt")]
+    );
+}
+
+#[test]
+fn invalid_rules_are_an_error() {
+    let diagnostic = parse_program("zz").unwrap_err();
+    assert_eq!(diagnostic.message, "expected an instruction, found `zz`");
+}
+
+/// A position past the end of a name is the end of that name, so one rule
+/// can give different kinds of result for names of different length.
+#[test]
+fn positions_past_the_end_of_a_name_are_its_end() {
+    assert_eq!(
+        renames("i 3 '-'", &["ab.mp3", "song.mp3"]),
+        [pair("ab.mp3", "ab-.mp3"), pair("song.mp3", "son-g.mp3")]
+    );
+    assert_eq!(
+        renames("d 2 4", &["ab.mp3", "song.mp3"]),
+        [pair("song.mp3", "so.mp3")]
+    );
+    assert_eq!(
+        renames("d 3 end", &["ab.mp3", "song.mp3"]),
+        [pair("song.mp3", "son.mp3")]
+    );
 }

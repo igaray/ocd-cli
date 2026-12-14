@@ -117,7 +117,7 @@ fn a_rule_that_would_move_a_file_out_of_its_directory_is_refused() {
             .args(["mrn", mode, "--dir", "sub", "i 0 '../'"])
             .assert()
             .code(1)
-            .stderr("Error: sub/a b.txt: `../a b` is not a plain file name\n");
+            .stderr("Error: sub/a b.txt: `../a b.txt` is not a plain file name\n");
     }
     assert_eq!(listing(&dir), ["sub/", "sub/a b.txt"]);
 }

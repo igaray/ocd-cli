@@ -81,7 +81,7 @@ Arguments:
            cs                   Sentence case
            jc                   Join camel case
            jk                   Join kebab case
-           js                   Join snaje case
+           js                   Join snake case
            sc                   Split camel case
            sk                   Split kebab case
            ss                   Split snake case
@@ -99,13 +99,16 @@ Arguments:
            rud                  Replace underscores with dashes
            rup                  Replace underscores with periods
            rus                  Replace underscores with spaces
-           i <pos> <text>       Insert <text> at <position>
+           i <pos> <text>       Insert <text> before the character at <pos>
                                 <text> is a single-quote delimited string
                                 <pos> may be a non-negative integer or the keyword 'end'
-           d <index> <pos>      Delete from <index> to <position>
+           d <index> <pos>      Delete from <index> up to, not including, <pos>
                                 <index> is a non-negative integer,
                                 <pos> may be a non-negative integer or the keyword 'end'
-           ea <extension>       Change the extension, or add it if the file has none.
+                                Positions count characters from 0. One past the end of
+                                a name is the end of that name.
+           em <extension>       Change the extension, or add it if the file has none.
+                                <extension> is a single-quote delimited string
            er                   Remove the extension.
            o                    Interactive reorder, see documentation on use.
            p <match> <replace>  Pattern match, see documentation on use.
@@ -155,8 +158,37 @@ The `INPUT` argument is a string of comma-separated rewrite instructions.
 
 Example:
 ```bash
-$ ocd mrn "cl,rus,p '{a} {n}' '{2} {1}',i '-FINAL' end"
+$ ocd mrn "cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
+
+Instructions change the name without its extension. The extension is the text
+after the last period of the original name; it is set aside before the first
+instruction and put back after the last one, so only `em` and `er` change it.
+A period that an instruction puts into the name is part of the name:
+`r ' ' '.'` renames `a b.txt` to `a.b.txt`.
+
+The new name must be a plain file name: a rule cannot move a file to another
+directory or leave it without a name. This is checked once, on the name that
+the whole program gives.
+
+An invalid rule is reported before any file is read, with the place in the
+rules that is wrong:
+
+```
+$ ocd mrn "cl,i 0 text"
+Error: invalid rules: expected text in single quotes, found `text`
+   ╭─[ rules:1:8 ]
+   │
+ 1 │ cl,i 0 text
+   │        ──┬─
+   │          ╰─── expected text in single quotes
+   │
+   │ Help: text is written in single quotes: 'text'
+───╯
+```
+
+The report is colored when standard error is a terminal. Set `NO_COLOR` to
+switch the colors off.
 
 ### Pattern Matching
 The pattern match instruction `p <MATCH> <REPLACE>` works in the following manner:
@@ -168,29 +200,49 @@ These captured fields can then be extracted and used to generate the new filenam
 The way this works is by expanding each florb type into a different regular
 expression, to build up a regex
 
+The match pattern must match the whole filename, without its extension. A file
+whose name it does not match is left as it is, and the remaining instructions
+still apply to it.
+
 The _replace pattern_ is a string from which the new filename is created.
 It can include
 
 #### Match Pattern
 
-- Alphanumeric florb
-- Numeric florb
-- Date florb
-- Catch-all florb
+All text in a match pattern is literal, except the florbs. Characters such as
+`.`, `+`, `*` and `(` match themselves.
+
+| Florb | Captures |
+|---|---|
+| `{A}` | One or more letters `a`-`z`, `A`-`Z`. |
+| `{N}` | One or more digits `0`-`9`. |
+| `{X}` | Any text. It may be empty. |
+| `{D}` | A date: `YYYY-MM-DD`, with any one character or none between the parts, or `DD MONTH YYYY`, with the month as an English name or its first three letters in any case. The captured date is written as `YYYY-MM-DD` in the new name. |
+
+- Florb names may be in upper or lower case: `{a}` is `{A}`.
+- Florbs are numbered from 1, left to right. The replace pattern refers to
+  them by number.
+- Write `{{` and `}}` for a literal `{` and `}`. Any other text in braces is an
+  error.
+
+Example: `p '{D} {X} - {N}' '{3} {2} {1}'` renames `20240229 Trip - 7.txt`
+to `7 Trip 2024-02-29.txt`.
 
 #### Replace Pattern
 
-- Florb index: `{N}`: will select the N-th matching florb from the original
-  filename.
+All text in a replace pattern is literal, digits and punctuation included,
+except the groups in braces:
+
+- Florb number: `{1}`, `{2}`, ...: the text that the florb with that number
+  captured in the original filename. A number that the match pattern does not
+  have is an error.
 - SHA Generator: `{sha}`: the SHA generator will invoke `sha256sum` (which must
-  be installed and accessible) on the original filename and include the full
+  be installed and accessible) on the original file and include the full
   64-character hash value in the resulting string.
-- Sequential Number Generator: files in the buffer are sorted by filename, the
-  sequential number generator produces a different number for each file,
-  incrementing in sequence and starting by default at 1. A padding of leading
-  0's may be specified with `,P` where `P` is a positive integer. By default
-  numbers in the sequence increment by 1 but a step value may be specified  with
-  `+T`.
+- Sequential Number Generator: files are sorted by filename, and the generator
+  produces a different number for each file, in sequence. `S` is the first
+  number (default 1), `T` is the step (default 1), and `P` pads the number with
+  leading zeros to `P` digits.
   - `{sng}`
   - `{sng,P}`
   - `{sngS}`
@@ -199,13 +251,22 @@ It can include
   - `{sng+T,P}`
   - `{sngS+T}`
   - `{sngS+T,P}`
-- Random Number Generator:
+- Random Number Generator: a random number from `S` (default 1) to `E`
+  (default 100), both included, padded with leading zeros to `P` digits. `S`
+  must not be above `E`.
   - `{rng}`
   - `{rng,P}`
-  - `{rngS}`
-  - `{rngS,P}`
+  - `{rngE}`
+  - `{rngE,P}`
   - `{rngS-E}`
   - `{rngS-E,P}`
+
+`P` is at most 255. Generator names may be in upper or lower case. Write `{{` and `}}` for a
+literal `{` and `}`. Any other text in braces is an error, and so is an empty
+replace pattern.
+
+Example: `p '{A} {N}' 'S01E0{2} - {1}.final'` renames `pilot 7.mkv` to
+`S01E07 - pilot.final.mkv`.
 
 ### Interative Reorder
 

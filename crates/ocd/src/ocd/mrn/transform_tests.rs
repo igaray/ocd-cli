@@ -41,6 +41,17 @@ test!(insert_test_2:
     apply_insert("aa bb", " cc", &Position::Index(2)) => "aa cc bb");
 test!(insert_test_3:
     apply_insert("aa bb", "cc ", &Position::Index(0)) => "cc aa bb");
+test!(insert_past_the_end_appends:
+    apply_insert("ab", "-", &Position::Index(3)) => "ab-");
+test!(insert_at_the_length_appends:
+    apply_insert("ab", "-", &Position::Index(2)) => "ab-");
+test!(insert_into_an_empty_name:
+    apply_insert("", "x", &Position::Index(5)) => "x");
+// Positions used to be bytes: these panicked inside a two-byte character.
+test!(insert_counts_characters_not_bytes:
+    apply_insert("ñandú", "-", &Position::Index(1)) => "ñ-andú");
+test!(insert_after_wide_characters:
+    apply_insert("日本語", "-", &Position::Index(2)) => "日本-語");
 test!(sanitize_test:
     apply_sanitize("04 Three village scenes_ Lakodalom [BB 87_B]") => "04 Three village scenes Lakodalom BB 87 B");
 test!(delete_test_1:
@@ -49,6 +60,29 @@ test!(delete_test_2:
     apply_delete("aa bb cc", 0, &Position::Index(3)) => "bb cc");
 test!(delete_test_3:
     apply_delete("aa bb cc", 0, &Position::Index(42)) => "");
+test!(delete_in_the_middle:
+    apply_delete("song", 1, &Position::Index(3)) => "sg");
+test!(delete_to_the_end:
+    apply_delete("song", 3, &Position::End) => "son");
+test!(delete_an_empty_range:
+    apply_delete("song", 2, &Position::Index(2)) => "song");
+// This used to panic.
+test!(delete_from_past_the_end_deletes_nothing:
+    apply_delete("ab", 3, &Position::End) => "ab");
+test!(delete_a_range_past_the_end_deletes_nothing:
+    apply_delete("ab", 2, &Position::Index(4)) => "ab");
+test!(delete_a_range_that_runs_past_the_end:
+    apply_delete("ab", 1, &Position::Index(9)) => "a");
+// The parser refuses this; it used to panic.
+test!(delete_a_reversed_range_deletes_nothing:
+    apply_delete("song", 3, &Position::Index(1)) => "song");
+// Positions used to be bytes: these panicked inside a two-byte character.
+test!(delete_counts_characters_not_bytes:
+    apply_delete("ñandú", 0, &Position::Index(1)) => "andú");
+test!(delete_the_last_wide_character:
+    apply_delete("ñandú", 4, &Position::End) => "ñand");
+test!(delete_wide_characters_in_the_middle:
+    apply_delete("日本語", 1, &Position::Index(2)) => "日語");
 test!(replace_test:
     apply_replace("aa bbccdd ee", &ReplaceArg::Text("cc".to_string()), &ReplaceArg::Text("ff".to_string())) => "aa bbffdd ee");
 test!(replace_space_dash_test:

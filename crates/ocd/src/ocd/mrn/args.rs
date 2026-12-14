@@ -67,7 +67,7 @@ ct                   Title case
 cs                   Sentence case
 jc                   Join camel case
 jk                   Join kebab case
-js                   Join snaje case
+js                   Join snake case
 sc                   Split camel case
 sk                   Split kebab case
 ss                   Split snake case
@@ -85,13 +85,16 @@ rsu                  Replace spaces with underscores
 rud                  Replace underscores with dashes
 rup                  Replace underscores with periods
 rus                  Replace underscores with spaces
-i <pos> <text>       Insert <text> at <position>
+i <pos> <text>       Insert <text> before the character at <pos>
                      <text> is a single-quote delimited string
                      <pos> may be a non-negative integer or the keyword 'end'
-d <index> <pos>      Delete from <index> to <position>
+d <index> <pos>      Delete from <index> up to, not including, <pos>
                      <index> is a non-negative integer,
                      <pos> may be a non-negative integer or the keyword 'end'
-ea <extension>       Change the extension, or add it if the file has none.
+                     Positions count characters from 0. One past the end of
+                     a name is the end of that name.
+em <extension>       Change the extension, or add it if the file has none.
+                     <extension> is a single-quote delimited string
 er                   Remove the extension.
 o                    Interactive reorder, see documentation on use.
 p <match> <replace>  Pattern match, see documentation on use."#)]

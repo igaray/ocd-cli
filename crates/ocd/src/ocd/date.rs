@@ -16,8 +16,13 @@ use std::fmt;
 use std::path::Path;
 use std::sync::LazyLock;
 
-// The default date regex string.
-pub const DATE_FLORB_REGEX_STR: &str = r"(?<date>[0-9];{4}.?[0-9]{2}.?[0-9]{2}|(?:(?:\d{1,2})\s(?i)(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s(?:\d{1,4})))";
+/// What the `{D}` florb of `mrn` matches: `YYYY?MM?DD`, where `?` is any one
+/// character or none, or `DD MONTH YYYY` with the month name in any case.
+/// These are the forms that the date finder below reads.
+///
+/// It has no capture group, and the case-insensitive part ends with the month
+/// name, so it can be put anywhere in a larger expression.
+pub const DATE_FLORB_REGEX_STR: &str = r"(?:1\d\d\d|20\d\d).?(?:0[1-9]|1[012]).?(?:0[1-9]|[12]\d|30|31)|\d{1,2}\s(?i:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s\d{1,4}";
 /// The default datefinder reges string is the same as the default date regex but includes non-alphanumeric catch-all patterns before and after.
 /// Case A: a date in the format YYYY?MM?DD or YYYYMMDD
 /// `(?<a>(?<y1>1\d\d\d|20\d\d).?(?<m1>0[1-9]|1[012]).?(?<d1>0[1-9]|[12]\d|30|31))`

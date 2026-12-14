@@ -1,10 +1,11 @@
-use crate::ocd::mrn::pattern_match::process_match;
-use crate::ocd::mrn::pattern_match::process_replace;
+use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
+use crate::ocd::mrn::pattern_match::replace_pattern;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
 use crate::ocd::mrn::lalrpop::mrn_tokens::Token;
 use crate::ocd::mrn::lalrpop::mrn_tokens::LexicalError;
+use crate::ocd::mrn::lalrpop::mrn_tokens::PatternSide;
 use lalrpop_util::ParseError;
 
 grammar;
@@ -45,10 +46,11 @@ extern {
         "i" => Token::Insert,
         "end" => Token::End,
         "d" => Token::Delete,
-        "ea" => Token::ExtensionAdd,
+        "em" => Token::ExtensionModify,
         "er" => Token::ExtensionRemove,
         "o" => Token::Reorder,
         "p" => Token::PatternMatch,
+        "word" => Token::Unknown(<String>),
     }
 }
 
@@ -90,16 +92,23 @@ Operation: Instruction = {
     "rus" => Instruction::Replace{ pattern: ReplaceArg::Underscore, replace: ReplaceArg::Space },
     "r" <p:"stringvalue"> <r:"stringvalue"> => Instruction::Replace{ pattern: ReplaceArg::Text(p), replace: ReplaceArg::Text(r) },
     "i" <p:Position> <s:"stringvalue"> => Instruction::Insert{position: p, text: s},
-    "d" <f:"index"> <t:Position> => Instruction::Delete{from: f, to: t},
-    "ea" <e:"stringvalue"> => Instruction::ExtensionAdd(e),
+    <start:@L> "d" <f:"index"> <t:Position> <end:@R> =>? match t {
+        Position::Index(to) if f > to => Err(ParseError::User {
+            error: LexicalError::DeleteRange { span: start..end, from: f, to },
+        }),
+        _ => Ok(Instruction::Delete{from: f, to: t}),
+    },
+    "em" <e:"stringvalue"> => Instruction::ExtensionModify(e),
     "er" => Instruction::ExtensionRemove,
     "o" => Instruction::Reorder,
-    "p" <m:"stringvalue"> <r:"stringvalue"> =>? {
-        let m = process_match(&m);
-        match process_replace(&r) {
-            Ok(r) => Ok(Instruction::PatternMatch{ match_pattern: m, replace_pattern: r }),
-            Err(_e) => Err(ParseError::User{ error: LexicalError::InvalidReplacePattern }), // TOOD do something with this error
-            }
+    "p" <m_start:@L> <m:"stringvalue"> <r_start:@L> <r:"stringvalue"> =>? {
+        let m = MatchPattern::parse(&m).map_err(|error| ParseError::User {
+            error: LexicalError::Pattern { side: PatternSide::Match, start: m_start, error },
+        })?;
+        let r = replace_pattern::parse(&r, m.florb_count()).map_err(|error| ParseError::User {
+            error: LexicalError::Pattern { side: PatternSide::Replace, start: r_start, error },
+        })?;
+        Ok(Instruction::PatternMatch{ match_pattern: m, replace_pattern: r })
         },
 }
 

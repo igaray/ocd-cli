@@ -18,10 +18,10 @@ TODO:
       - https://github.com/igaray/ocd-cli/issues/49
   - MRN
     - [ ] move thread rng from pattern_match module to config
-    - [ ] implement range checks for index tokens and florbs
-    - [ ] bug: improve insert error message
+    - [x] implement range checks for index tokens and florbs
+    - [x] bug: improve insert error message
       - https://github.com/igaray/ocd-cli/issues/19
-    - [ ] bug: fix multiple periods in filename
+    - [x] bug: fix multiple periods in filename
       - https://github.com/igaray/ocd-cli/issues/33
 - MRN
   - [ ] FEAT make index show i / total
@@ -57,7 +57,7 @@ TODO:
     - double check and unify the filesystem manipulation code
       - compare ocd::rename_file vs ocd::fs_rename_file
       - ocd::move_file
-  - [ ] FEAT improve ea
+  - [x] FEAT improve ea (renamed to `em`; the quotes stay)
     - https://github.com/igaray/ocd-cli/issues/37
   - [ ] FEAT refactor case commands
     - [ ] https://github.com/igaray/ocd-cli/issues/32

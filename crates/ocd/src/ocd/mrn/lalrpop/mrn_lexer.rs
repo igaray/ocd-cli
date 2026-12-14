@@ -24,9 +24,11 @@ impl Iterator for Lexer<'_> {
     type Item = Spanned<Token, usize, LexicalError>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.token_stream.next().map(|(token, span)| {
-            // dbg!(&token);
-            Ok((span.start, token?, span.end))
+        self.token_stream.next().map(|(token, span)| match token {
+            Ok(token) => Ok((span.start, token, span.end)),
+            // Logos does not say where the error is: add the span.
+            Err(LexicalError::InvalidInteger(_)) => Err(LexicalError::NumberTooLarge { span }),
+            Err(_) => Err(LexicalError::Unreadable { span }),
         })
     }
 }

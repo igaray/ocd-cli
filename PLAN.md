@@ -19,25 +19,23 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 
 | Location | Pending work |
 |---|---|
-| `crates/ocd/src/ocd/mrn/lalrpop/mrn_parser.lalrpop:101` | Preserve and report the actual invalid replacement-pattern parse error |
-| `crates/ocd/src/ocd/mrn/pattern_match/mod.rs:96` | Reject invalid replacement florb indexes instead of silently dropping them |
 | `crates/ocd/src/ocd/tss/mod.rs:81` | Implement `tss --source`; it is rejected with an error today |
 
 ### Open GitHub issues
 
 | Issue | Title | Plan |
 |---|---|---|
-| [#19](https://github.com/igaray/ocd-cli/issues/19) | Improve insert error message | Phase 2 |
-| [#20](https://github.com/igaray/ocd-cli/issues/20) | Add failure tests to lexer | Phase 2 |
-| [#21](https://github.com/igaray/ocd-cli/issues/21) | Add failure tests to parser | Phase 2 |
+| [#19](https://github.com/igaray/ocd-cli/issues/19) | Improve insert error message | Phase 2, done in PR #60 |
+| [#20](https://github.com/igaray/ocd-cli/issues/20) | Add failure tests to lexer | Phase 2, done in PR #60 |
+| [#21](https://github.com/igaray/ocd-cli/issues/21) | Add failure tests to parser | Phase 2, done in PR #60 |
 | [#25](https://github.com/igaray/ocd-cli/issues/25) | Add tests to tss | Phase 3 |
 | [#28](https://github.com/igaray/ocd-cli/issues/28) | Table output | Phase 6 |
 | [#29](https://github.com/igaray/ocd-cli/issues/29) | Progress bar while renaming | Phase 6 |
 | [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4 |
 | [#32](https://github.com/igaray/ocd-cli/issues/32) | Refactor case commands | Phase 7 decision |
-| [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2 |
+| [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2, done in PR #60 |
 | [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7 decision |
-| [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2 |
+| [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2, done in PR #60 |
 | [#38](https://github.com/igaray/ocd-cli/issues/38) | Refactor replace | Phase 7 decision |
 | [#43](https://github.com/igaray/ocd-cli/issues/43) | Setup CI coverage | Phase 5 |
 | [#47](https://github.com/igaray/ocd-cli/issues/47) | Collapse tss into mrn | Phase 7 decision |
@@ -64,14 +62,10 @@ Do these before adding features.
   compared as written, so two different destinations that a case-insensitive
   filesystem treats as one name are not detected; and chained renames are
   refused, not reordered or staged.
-- **MRN destination confinement:** done, in `mrn::set_stem`. A new name must
-  stay a plain file name in the same directory: an empty stem, `.`, `..`, a
-  path separator or an absolute path is an error, and so is a path separator
-  in an added extension (which used to panic). Remaining: the check runs after
-  every instruction, so a program whose intermediate name is empty or contains
-  a separator is refused even if a later instruction would repair it. Checking
-  only the final name needs the interpreter to work on the name as text rather
-  than on the path; do that together with #33.
+- **MRN destination confinement:** done, in `mrn::name`. The name a program
+  gives a file must stay a plain file name in the same directory: an empty
+  stem, `.`, `..`, a path separator or an absolute path is an error. Only the
+  final name is checked; a name may be invalid between two instructions.
 - **Git-aware shared execution:** done. `files::move_path` is the one executor
   for renames and moves; with `--git` it runs `git mv`, and a `git mv` that
   cannot start or exits non-zero is an error carrying its status and stderr.
@@ -104,60 +98,87 @@ source TODOs.
 
 ### Validate once during parsing
 
-Use `Program::check()` as the common validation boundary rather than checking
-per file.
+A rule string is validated while it is parsed: the grammar action for `p`
+parses both patterns. There is no separate `Program::check()` pass.
 
-- Compile each `Instruction::PatternMatch` regex and return a useful error.
-- Parse match expressions into escaped literal segments and typed florbs rather
-  than manually escaping a subset of regex syntax. Apply `regex::escape` to all
-  literal text, make each florb contribute one stable replacement capture, and
-  normalize dates only for `{D}` captures. Date-looking `{X}`, `{A}`, or `{N}`
-  captures must round-trip unchanged. Compile once per instruction instead of
-  once per filename; test all regex metacharacters and multiple `{D}` florbs.
-- Count capture groups and reject replacement florbs `{0}` and indexes greater
-  than the available group count.
-- Validate RNG ranges (`start < end`) before `Uniform::new`; settle whether the
-  documented end is inclusive and make implementation and README agree.
-- If a pattern does not match a filename, leave that filename unchanged.
-  Currently an empty capture list still builds the replacement, so
-  `p 'foo' 'bar'` can rename `alpha.txt` to `bar.txt`.
-- Preserve the underlying replacement-pattern parse error in
-  `mrn_parser.lalrpop` instead of replacing it with only
-  `InvalidReplacePattern`.
+- Match patterns: done, in `pattern_match/match_pattern.rs`. A pattern is
+  parsed into literal text and florbs and compiled once, while the rules are
+  parsed; an error quotes the pattern and gives the reason and position. All
+  literal text is escaped. Each florb is one capture group, a pattern may have
+  several `{D}`, and only `{D}` captures are rewritten as dates. `{A}` and
+  `{N}` need at least one character, `{X}` may be empty, florb names ignore
+  case, and `{{` / `}}` are literal braces (`pattern_match/braces.rs`).
+  Remaining: `{A}` and `{N}` are ASCII only, so `{A}` does not match `é`.
+- Replace patterns: done, in `pattern_match/replace_pattern.rs`, a small
+  parser on `braces.rs` that replaces the Logos lexer and LALRPOP grammar of
+  the replace side. All text outside braces is literal as written, so leading
+  zeros (`S01E0{1}`), punctuation and long digit runs are kept. An empty
+  pattern, an unknown group and a malformed generator are errors that name
+  the group, its position and the accepted forms. Generator names ignore
+  case; `{{` / `}}` are literal braces.
+- Replace pattern numbers: done, in `replace_pattern::parse`, which is given
+  the florb count of the match pattern. `{0}` and a florb number above the
+  count are errors, as are a random range whose start is above its end and a
+  padding above 255. The end of a random range is included.
+- Unmatched patterns: done. A pattern that does not match a filename leaves
+  it unchanged, and later instructions still apply.
+- **Open, not scheduled: `{sng}` gaps.** The sequential number generator
+  numbers a file by its position among all listed files. Files that the match
+  pattern skips still use up a number, so the sequence has gaps (1, 3, 4).
+  Fix: count only the files that the instruction renames, with one counter
+  per instruction.
 
 ### Lexer/parser diagnostics and failure tests
 
-- **#19:** make malformed insert input such as `i text 0` report the expected
-  grammar/string token rather than only `InvalidToken`.
-- **#20:** add table-driven lexer failures for unknown tokens, malformed
-  integers/strings, and malformed replacement components.
-- **#21:** add parser failures for wrong argument order, missing arguments,
-  invalid florbs/generator ranges, trailing junk, and malformed comma lists.
-  Assert error variants and useful spans/messages.
+Done, in `mrn/diagnostics.rs`. An invalid rule string is reported like a
+compiler diagnostic, drawn with `ariadne`: a message, the rules with the wrong
+text underlined and labelled, and a hint where one is known. Colors are used
+when standard error is a terminal and `NO_COLOR` is not set.
+
+- **#19:** `i text 0` is "expected a number or `end`, found `text`", and
+  `i 0 text` is "expected text in single quotes". A word that is no
+  instruction is a token (`Token::Unknown`), so it reaches the parser, which
+  knows what it expected.
+- **#20:** the lexer gives its errors a span; tests in `lalrpop/tests.rs`.
+- **#21:** table tests in `mrn/diagnostics/tests.rs` for wrong argument order,
+  missing arguments, trailing junk, malformed comma lists, unclosed quotes,
+  numbers that do not fit, delete ranges and both patterns. Each asserts the
+  message, the text the report points at, the label and the hint.
+
+Remaining:
+
+- Only the first problem in a rule string is reported.
+- Text in single quotes cannot contain a single quote: there is no escape.
+- `cl,` and an empty rule string are accepted on purpose; the grammar is
+  unchanged.
 
 ### Filename transformations
 
-- **#33, multiple periods:** preserve the complete stem when applying an
-  instruction. `rename_file()` currently calls `set_file_name(filename)` and
-  then `set_extension(extension)`; if `filename` still contains periods,
-  `set_extension` can replace part of the transformed stem. Add the issue's
-  regression case before fixing it.
-- Treat insert/delete positions as character indexes, not UTF-8 byte offsets.
-  Validate filename-dependent bounds too: reject or safely handle `from` past
-  the end, `from > to`, and indexes that are valid for some planned filenames
-  but not others.
-- Make interactive reorder reject zero, invalid indexes, malformed input, and
-  empty selections without panicking; retry instead.
-- Correct alignment when a field is one character and its displayed index is
-  two digits.
-- **#37:** decide and document the intended extension syntax, then implement
-  it. The issue requests `em` and an unquoted identifier; current grammar uses
-  `ea 'txt'` and `er`. Do not add aliases until the desired compatibility
-  policy is explicit.
-- Fix `Join snaje case` to `Join snake case` in Clap help and README.
+- **#33, multiple periods:** done. The interpreter works on a `Name` (stem
+  and extension as text, in `mrn/name.rs`) and builds the path once, after the
+  whole program. The extension is split off once, before the first
+  instruction. Consequence: a file name that is not valid UTF-8 is an error
+  for `mrn`, also when only the extension is invalid.
+- Insert and delete positions: done. Positions count characters, not bytes.
+  A position past the end of a name is the end of that name, so insert
+  appends and delete removes nothing there. `d <from> <to>` with `from` after
+  `to` is an error while the rules are parsed. Remaining: a character is a
+  Unicode scalar value, so a letter stored as a base letter and a combining
+  mark (as macOS often stores accented names) counts as two.
+- **#37:** done. `ea` is renamed to `em` ("extension modify"), since it
+  replaces an extension as well as adding one. `ea` is no longer an
+  instruction, and gets no special message. The quotes stay: a bare word after `em` is read by the general lexer, so `mp3`
+  would be the word `mp` and the number `3`, and `cs` or `end` would be an
+  instruction or a keyword. Making bare extensions work needs a second lexer
+  mode, which was decided against.
+- `Join snaje case` is fixed to `Join snake case` in the help text and README.
 
-**Local `TODO.md` items covered:** florb/index range checks, robust interactive
-reorder, immediate invalid-index retry, and reorder padding.
+Interactive reorder (`o`) is not part of this phase. It moved to Phase 6, to
+be designed together with the Ratatui mode.
+
+**Local `TODO.md` items covered:** florb/index range checks. Robust
+interactive reorder, immediate invalid-index retry and reorder padding are in
+Phase 6.
 
 ## Phase 3 — TSS completion and tests
 
@@ -267,8 +288,59 @@ Implement independently and only with an accepted UX scope.
   per-instruction preview, and plan preview. Keep the rename engine UI-agnostic
   before introducing the TUI.
 - Local reorder ideas: optional `current / total`, index ranges, and prettier
-  field-index rendering (the `TODO.md` suggestion mentions Ariadne). These can
-  land without Ratatui if they remain small.
+  field-index rendering (the `TODO.md` suggestion mentions Ariadne, which is a
+  dependency since Phase 2). These can land without Ratatui if they remain
+  small.
+
+### Interactive reorder (`o`)
+
+Moved here from Phase 2: decide it together with #48, since a TUI may replace
+the prompt altogether.
+
+For each file, `o` splits the name at spaces, prints the fields with a number
+under each, and asks for the new order:
+
+```
+    field1 field2 field3
+    1      2      3
+>: 3 2 1
+```
+
+Known problems, in `apply_interactive_reorder` and `reorder_fields`
+(`mrn/transform.rs`):
+
+- Any bad answer aborts the whole run: a typo, a number out of range, `0`, an
+  empty line or a double space returns an error, and the answers already given
+  for earlier files are lost.
+- The number row goes out of line. Each number is padded to the width of its
+  field in bytes, so a one-letter field under a two-digit number, or a
+  non-ASCII field, shifts everything after it.
+- It cannot be tested: the prompt is called directly, so only the pure
+  `reorder_fields` has tests.
+
+Proposed fix, if the prompt is kept:
+
+1. Retry on bad input: ask again for the same file and say why the answer was
+   refused. Only a failure to read at all (no terminal, end of input) stays
+   an error.
+2. Split the answer on any whitespace, so leading, trailing and double spaces
+   are accepted.
+3. Print both rows from the same column widths: each column as wide as the
+   longer of the field and its number, counted in characters.
+4. Pass "ask a question" and "print a line" to the reorder function as
+   parameters, so tests can give scripted answers. This is the prompt part of
+   the hasher/RNG/prompt injection that is still open for `mrn`.
+
+Open decisions:
+
+- **Empty answer:** ask again, or take it as "keep this name"? The second
+  gives a way to skip a file without typing every number.
+- **Splitting the name:** at single spaces, as now, where `a  b` has an empty
+  middle field with its own number; or at runs of whitespace, where a
+  reordered name always comes back joined with single spaces.
+
+Unchanged in either case: choosing a subset drops the other fields, and
+repeating a number repeats the field.
 
 ## Phase 7 — Decisions and structural work
 

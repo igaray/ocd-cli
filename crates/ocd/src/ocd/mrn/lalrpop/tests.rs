@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ocd;
+use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
@@ -30,6 +31,60 @@ fn mrn_lexer_test() {
         )),
     ];
     assert_eq!(expected, result);
+}
+
+/// What the lexer gives for `input`: each token, or the error in its place.
+fn lexed(input: &str) -> Vec<Result<mrn_tokens::Token, mrn_tokens::LexicalError>> {
+    mrn_lexer::Lexer::new(input)
+        .map(|item| item.map(|(_, token, _)| token))
+        .collect()
+}
+
+/// Logos reports an error without its place. The lexer adds the span.
+#[test]
+fn lexer_errors_carry_their_span() {
+    use mrn_tokens::LexicalError::NumberTooLarge;
+    use mrn_tokens::LexicalError::Unreadable;
+    use mrn_tokens::Token;
+    assert_eq!(
+        lexed("cl;cu"),
+        [
+            Ok(Token::CaseLower),
+            Err(Unreadable { span: 2..3 }),
+            Ok(Token::CaseUpper)
+        ]
+    );
+    assert_eq!(
+        lexed("i 99999999999999999999999"),
+        [Ok(Token::Insert), Err(NumberTooLarge { span: 2..25 })]
+    );
+    assert_eq!(
+        lexed("-1"),
+        [Err(Unreadable { span: 0..1 }), Ok(Token::Index(1))]
+    );
+    assert_eq!(lexed("ñ"), [Err(Unreadable { span: 0..2 })]);
+    assert_eq!(lexed("'open"), [Err(Unreadable { span: 0..5 })]);
+}
+
+/// A word that is no instruction is a token, so that the parser can say what
+/// it expected in its place. An instruction name is still itself.
+#[test]
+fn unknown_words_are_tokens() {
+    use mrn_tokens::Token;
+    let unknown = |word: &str| Ok(Token::Unknown(word.to_string()));
+    assert_eq!(lexed("text"), [unknown("text")]);
+    assert_eq!(lexed("CL"), [unknown("CL")]);
+    assert_eq!(lexed("clcu"), [unknown("clcu")]);
+    assert_eq!(lexed("ends"), [unknown("ends")]);
+    assert_eq!(
+        lexed("cl end rsu"),
+        [
+            Ok(Token::CaseLower),
+            Ok(Token::End),
+            Ok(Token::ReplaceSpaceUnderscore)
+        ]
+    );
+    assert_eq!(lexed("i0"), [Ok(Token::Insert), Ok(Token::Index(0))]);
 }
 
 #[test]
@@ -167,6 +222,15 @@ fn parse_delete_middle() {
 }
 
 #[test]
+fn parse_delete_empty_range() {
+    let expected = [Instruction::Delete {
+        from: 3,
+        to: Position::Index(3),
+    }];
+    assert_eq!(parse_input("d 3 3").as_slice(), expected);
+}
+
+#[test]
 fn parse_delete_end() {
     let input = "d 0 end";
     let expected: Vec<Instruction> = vec![Instruction::Delete {
@@ -179,8 +243,8 @@ fn parse_delete_end() {
 
 #[test]
 fn parse_extension_add() {
-    let input = "ea 'mp3'";
-    let expected: Vec<Instruction> = vec![Instruction::ExtensionAdd(String::from("mp3"))];
+    let input = "em 'mp3'";
+    let expected: Vec<Instruction> = vec![Instruction::ExtensionModify(String::from("mp3"))];
     let result = parse_input(input);
     assert_eq!(expected.as_slice(), result.as_slice());
 }
@@ -189,7 +253,7 @@ fn parse_extension_add() {
 fn parse_pattern_match() {
     let input = "p '{N} - {X}' '{1} {sng10+2,2} {2}'";
     let expected: Vec<Instruction> = vec![Instruction::PatternMatch {
-        match_pattern: String::from(r"^([[:digit:]]*) - (.*)$"),
+        match_pattern: MatchPattern::parse("{N} - {X}").unwrap(),
         replace_pattern: ReplacePattern {
             components: vec![
                 ReplacePatternComponent::Florb(1),
