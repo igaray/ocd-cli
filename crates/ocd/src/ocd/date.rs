@@ -15,25 +15,46 @@ use regex::Regex;
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// What the `{D}` florb of `mrn` matches: `YYYY?MM?DD`, where `?` is any one
-/// character or none, or `DD MONTH YYYY` with the month name in any case.
-/// These are the forms that the date finder below reads.
-///
-/// It has no capture group, and the case-insensitive part ends with the month
-/// name, so it can be put anywhere in a larger expression.
-pub const DATE_FLORB_REGEX_STR: &str = r"(?:1\d\d\d|20\d\d).?(?:0[1-9]|1[012]).?(?:0[1-9]|[12]\d|30|31)|\d{1,2}\s(?i:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s\d{1,4}";
-/// The default datefinder reges string is the same as the default date regex but includes non-alphanumeric catch-all patterns before and after.
-/// Case A: a date in the format YYYY?MM?DD or YYYYMMDD
-/// `(?<a>(?<y1>1\d\d\d|20\d\d).?(?<m1>0[1-9]|1[012]).?(?<d1>0[1-9]|[12]\d|30|31))`
-/// Case B: case insensitive, DD MONTH YYYY
-/// where MONTH may be the full month name or the three letter short version.
-/// `(?i)(?<b>(?<d2>\d{1,2})\s(?<m2>jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s(?<y2>\d{1,4}))`
-const DEFAULT_DATEFINDER_REGEX_STR: &str = r"\D*(?<a>(?<y1>1\d\d\d|20\d\d).?(?<m1>0[1-9]|1[012]).?(?<d1>0[1-9]|[12]\d|30|31))|(?i)(?<b>(?<d2>\d{1,2})\s(?<m2>jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s(?<y2>\d{1,4}))\D*";
+#[derive(Clone, Copy)]
+enum CaptureMode {
+    Match,
+    Extract,
+}
+
+/// MRN supplies its own capture around each florb. Only the standalone
+/// date finder needs named groups for the calendar components.
+fn date_pattern(mode: CaptureMode) -> String {
+    let group = |name: &str, pattern: &str| match mode {
+        CaptureMode::Match => format!("(?:{pattern})"),
+        CaptureMode::Extract => format!("(?<{name}>{pattern})"),
+    };
+
+    let year = group("y1", r"1[0-9]{3}|20[0-9]{2}");
+    let month = group("m1", r"[0-9]{2}");
+    let day = group("d1", r"[0-9]{2}");
+    // Never consume a digit from an adjacent field as a separator.
+    let numeric = format!(r"{year}\D?{month}\D?{day}");
+
+    let day = group("d2", r"[0-9]{1,2}");
+    let month = group(
+        "m2",
+        r"(?i:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)",
+    );
+    let year = group("y2", r"[0-9]{1,4}");
+    format!(r"(?:{numeric}|{day}\s{month}\s{year})")
+}
+
+/// The date candidate pattern without internal captures, for MRN's `{D}`.
+pub fn date_florb_pattern() -> &'static str {
+    static PATTERN: LazyLock<String> = LazyLock::new(|| date_pattern(CaptureMode::Match));
+    &PATTERN
+}
+
 static DEFAULT_DATEFINDER_REGEX: LazyLock<Result<Regex, regex::Error>> =
-    LazyLock::new(|| Regex::new(DEFAULT_DATEFINDER_REGEX_STR));
+    LazyLock::new(|| Regex::new(&date_pattern(CaptureMode::Extract)));
 
 /// The compiled default datefinder regex.
-pub fn datefinder_regex() -> Result<&'static Regex> {
+fn datefinder_regex() -> Result<&'static Regex> {
     DEFAULT_DATEFINDER_REGEX
         .as_ref()
         .map_err(|error| anyhow!("invalid built-in date pattern: {error}"))
@@ -53,8 +74,7 @@ pub fn regex_date(haystack: &str) -> Result<Option<NaiveDate>> {
         return Ok(None);
     };
     let candidate = capture
-        .name("a")
-        .or_else(|| capture.name("b"))
+        .get(0)
         .ok_or_else(|| anyhow!("missing date capture"))?;
     let date = captured_date(&capture).ok_or_else(|| {
         anyhow!(
@@ -65,11 +85,11 @@ pub fn regex_date(haystack: &str) -> Result<Option<NaiveDate>> {
     Ok(Some(date))
 }
 
-/// Reads a numeric date (a) or one with a named month (b).
+/// Reads a numeric date or one with a named month.
 fn captured_date(capture: &Captures) -> Option<NaiveDate> {
     let text = |name: &str| capture.name(name).map(|group| group.as_str());
     let number = |name: &str| text(name)?.parse::<u32>().ok();
-    let (year, month, day) = if capture.name("a").is_some() {
+    let (year, month, day) = if capture.name("y1").is_some() {
         (number("y1")?, number("m1")?, number("d1")?)
     } else {
         let month = english_month_to_number(text("m2")?)?;
@@ -199,6 +219,7 @@ mod test {
     #[test]
     fn built_in_date_pattern_compiles() {
         assert!(datefinder_regex().is_ok());
+        assert_eq!(Regex::new(date_florb_pattern()).unwrap().captures_len(), 1);
     }
 
     #[test]
@@ -206,7 +227,15 @@ mod test {
         for text in ["2024-02-29", "29 February 2024"] {
             assert_eq!(regex_date(text).unwrap(), Some(date(2024, 2, 29)));
         }
-        for text in ["2023-02-29", "31 April 2024", "20240231"] {
+        for text in [
+            "2023-02-29",
+            "31 April 2024",
+            "20240231",
+            "2024-13-01",
+            "2024-00-15",
+            "2024-01-32",
+            "12345678",
+        ] {
             let input = format!("from {text} to 2024-03-01");
             let error = regex_date(&input).unwrap_err();
             assert_eq!(

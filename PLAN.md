@@ -204,9 +204,10 @@ before starting the next item.
    date. If it is impossible, report the date and path as an error. Do not
    try a later date, a parent or another source. Test valid and invalid leap
    days and an invalid date followed by a valid one.
-2. **Consolidate date recognition.** TSS and MRN `{D}` should recognize the
-   same formats. Before implementation, present the proposed regex and
-   capture design, including invalid-date behavior in MRN, and get feedback.
+2. **Consolidate date recognition (done in PR #61).** One builder generates
+   named captures for TSS and a capture-free fragment for MRN `{D}`. Numeric
+   separators are optional non-digits. Chrono validates month and day;
+   impossible dates in matched florbs abort planning.
 3. **Search the path from the filename outwards.** Parent dates are a
    feature of the `filename` source. Search the filename first, then each
    parent directory from nearest to farthest, only advancing when there is

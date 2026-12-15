@@ -217,7 +217,7 @@ All text in a match pattern is literal, except the florbs. Characters such as
 | `{A}` | One or more letters `a`-`z`, `A`-`Z`. |
 | `{N}` | One or more digits `0`-`9`. |
 | `{X}` | Any text. It may be empty. |
-| `{D}` | A date: `YYYY-MM-DD`, with any one character or none between the parts, or `DD MONTH YYYY`, with the month as an English name or its first three letters in any case. The captured date is written as `YYYY-MM-DD` in the new name. |
+| `{D}` | A date: `YYYY-MM-DD`, with one optional non-digit between parts (numeric years 1000–2099), or `DD MONTH YYYY`, with the month as an English name or its first three letters in any case. Dates are written as `YYYY-MM-DD`. An impossible date in a matched `{D}` stops the run before any renames. |
 
 - Florb names may be in upper or lower case: `{a}` is `{A}`.
 - Florbs are numbered from 1, left to right. The replace pattern refers to
@@ -311,13 +311,14 @@ against a regular expression to see whether they contain something that looks
 like a date.
 
 The regular expression combines two common patterns:
-- `YYYY?MM?DD` or `YYYYMMDD`,
+- `YYYY?MM?DD` (years 1000–2099, each `?` is an optional non-digit),
 - `DAY MONTH YEAR` where `DAY` may be 1-31 and `MONTH` is the case-insensitive
   English name of the month or its three-letter abbreviations.
 
 TSS uses the first date candidate in the path. If it is not a valid calendar
 date, TSS reports the date and path and stops before moving any files. For
 example, `trip-2023-02-29-to-2024-03-01.jpg` is an error, not a March photo.
+This includes out-of-range months and days such as `2024-13-01` or `2024-01-32`.
 Valid dates produce directories named `YYYY-MM-DD`.
 
 ## PKB: Personal Knowledge Base Utilities
