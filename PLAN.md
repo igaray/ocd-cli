@@ -182,32 +182,57 @@ Phase 6.
 
 ## Phase 3 — TSS completion and tests
 
-This phase covers issue #25 and the unfinished TSS options in `TODO.md`.
+This phase covers #25 and the unfinished TSS options in `TODO.md`.
 
-- Replace the boolean `--source` with repeatable/enum values for `filename`,
-  `exif`, and `filesystem`; default to the current precedence order and remove
-  the runtime `todo!()`.
-- Add an option for the image extensions considered by TSS, while retaining the
-  current set as defaults.
-- Make image extension matching exact and ASCII-case-insensitive.
-- Fix/simplify `is_hidden`; `(s != "." || s != "./")` is a tautology, and entry
-  paths should have explicit, tested hidden-file behavior.
-- Make `regex_date` use named captures instead of fragile numeric offsets.
-- Fix the `{D}` typo (`[0-9];{4}`), use one canonical date regex, and test its
-  integration with MRN.
-- Return a validated date type such as `NaiveDate` from shared date parsing
-  rather than unchecked `(year, month, day)` tuples. Regexes should identify
-  candidates, while calendar validation rejects impossible dates and accepts
-  valid leap days.
-- Make `filename_date()` inspect only `path.file_name()`, not the full path; a
-  date in a parent directory must not suppress EXIF or metadata fallback.
-- Treat malformed EXIF as a failed source rather than a panic. Empty ASCII
-  vectors, invalid UTF-8, invalid dates, and NUL-terminated values need focused
-  tests and must fall through to the next configured source.
-- Add #25 tests for source precedence/filtering, image filtering, recursion,
-  date padding, filename dates, EXIF fallback where practical, hidden files,
-  no-date files, dated parent directories, calendar validation, and malformed
-  EXIF payloads.
+### Already in main
+
+- Shared date parsing uses named captures. Phase 2 fixed numeric and repeated
+  MRN `{D}` captures. Dates are displayed as `YYYY-MM-DD`.
+- TSS tries filename, EXIF, then filesystem. It ignores filesystem creation
+  dates from today (machine-local calendar day). The boolean `--source`
+  returns an explicit error rather than panicking.
+- EXIF parsing already guards against empty ASCII vectors and invalid UTF-8.
+- TSS builds a plan and uses shared preflight, dry run, Git and undo handling.
+
+### Remaining work, in review order
+
+One commit per item. Include tests with each change and stop for review
+before starting the next item.
+
+1. **Validate calendar dates.** Replace the unchecked `Date` struct with
+   `chrono::NaiveDate`. Use the first date candidate, not the first valid
+   date. If it is impossible, report the date and path as an error. Do not
+   try a later date, a parent or another source. Test valid and invalid leap
+   days and an invalid date followed by a valid one.
+2. **Consolidate date recognition.** TSS and MRN `{D}` should recognize the
+   same formats. Before implementation, present the proposed regex and
+   capture design, including invalid-date behavior in MRN, and get feedback.
+3. **Search the path from the filename outwards.** Parent dates are a
+   feature of the `filename` source. Search the filename first, then each
+   parent directory from nearest to farthest, only advancing when there is
+   no candidate. For `2020-01-01/2021-02-02/2022-03-03.jpg`, use 2022-03-03;
+   for `2020-01-01/2021-02-02/photo.jpg`, use 2021-02-02.
+4. **Isolate EXIF value parsing.** Extract a testable function. Keep the
+   standard EXIF parser and permissive `dateparser` fallback. Accept a
+   valid NUL-terminated timestamp. Empty, undecodable or invalid values
+   mean no EXIF date; try the next configured source.
+5. **Implement `--source`.** Accept repeated and comma-separated values.
+   Default to `filename,exif,filesystem`. Explicit values replace the
+   defaults; try only those sources in argument order, ignoring duplicates
+   after their first occurrence. Keep the local today exclusion even for
+   explicit `--source filesystem`. Skip files without a usable date.
+6. **Match extensions exactly**, ignoring ASCII case. Accept `photo.JPG`
+   but not `photo.notjpg` or `photo.jpg.bak`.
+7. **Implement `--extensions`.** Accept repeated and comma-separated values,
+   with or without a leading dot. Match as in step 6. Explicit values
+   replace the defaults (`jpg,jpeg,tif,tiff,webp,png`).
+8. **Skip hidden descendants.** Simplify `is_hidden` and use WalkDir's
+   `filter_entry` to skip hidden files and prune hidden directories. Honor
+   an explicitly selected hidden root. Test both recursive and shallow walks.
+9. **Complete #25 integration coverage.** Check source ordering and exclusion,
+   EXIF fallback, dated paths, filtering, recursion, undated files, padded
+   destinations, multiple files per date, already sorted files, dry runs and
+   collisions. Add regression tests for any gaps left by steps 1–8.
 
 Do not collapse TSS into MRN here; that is the separate #47 architecture
 choice in Phase 7.
