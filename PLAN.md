@@ -213,9 +213,9 @@ before starting the next item.
    parent directory from nearest to farthest, only advancing when there is
    no candidate. For `2020-01-01/2021-02-02/2022-03-03.jpg`, use 2022-03-03;
    for `2020-01-01/2021-02-02/photo.jpg`, use 2021-02-02.
-4. **Isolate EXIF value parsing.** Extract a testable function. Keep the
-   standard EXIF parser and permissive `dateparser` fallback. Accept a
-   valid NUL-terminated timestamp. Empty, undecodable or invalid values
+4. **Isolate EXIF value parsing (done in PR #61).** `parse_exif_date` tries
+   the standard EXIF format before the permissive `dateparser` fallback.
+   It accepts trailing NULs. Empty, undecodable or invalid values
    mean no EXIF date; try the next configured source.
 5. **Implement `--source`.** Accept repeated and comma-separated values.
    Default to `path,exif,filesystem`. Explicit values replace the

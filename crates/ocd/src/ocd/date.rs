@@ -147,33 +147,33 @@ pub fn path_date(path: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
     Ok(None)
 }
 
-/// Attempts to extract the creation data from the EXIF data in an image file.
-/// In order, this function tries to:
-/// - open the file
-/// - read the exif data
-/// - get the `DateTimeOriginal` field
-/// - parse the result with `NaiveDateTime::parse_from_str` as a date with format `%Y:%m:%d %H:%M:%S`.
-///   This format is specified in the [CIPA EXIF standard document](https://www.cipa.jp/std/documents/download_e.html?DC-008-Translation-2023-E) for the `DateTimeOriginal` tag.
-/// - if for some reason the exif tag is not in the right format and
-///   `chrono::NaiveDateTime::parse_from_str` cannot parse it, parse the result
-///   with `dateparser::parse` as a date with format `"%Y-%m-%d`.
+/// Reads the primary EXIF `DateTimeOriginal` tag. Missing or unreadable
+/// metadata leaves the next date source available.
 pub fn exif_date(path: &Path) -> Option<(DateSource, NaiveDate)> {
     let file = std::fs::File::open(path).ok()?;
     let mut bufreader = std::io::BufReader::new(&file);
     let exif = exif::Reader::new()
         .read_from_container(&mut bufreader)
         .ok()?;
-    let datetimeoriginal = exif.get_field(Tag::DateTimeOriginal, In::PRIMARY)?;
-    let Value::Ascii(text) = &datetimeoriginal.value else {
+    let field = exif.get_field(Tag::DateTimeOriginal, In::PRIMARY)?;
+    Some((DateSource::Exif, parse_exif_date(&field.value)?))
+}
+
+/// Prefer the EXIF timestamp format, but accept nonstandard camera dates.
+fn parse_exif_date(value: &Value) -> Option<NaiveDate> {
+    let Value::Ascii(values) = value else {
         return None;
     };
-    let text = String::from_utf8(text.first()?.clone()).ok()?;
-    let date = if let Ok(parsed) = NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S") {
-        parsed.date()
-    } else {
-        dateparser::parse(&text).ok()?.date_naive()
-    };
-    Some((DateSource::Exif, date))
+    let text = std::str::from_utf8(values.first()?)
+        .ok()?
+        .trim_end_matches('\0');
+    if text.is_empty() || text.contains('\0') {
+        return None;
+    }
+    if let Ok(timestamp) = NaiveDateTime::parse_from_str(text, "%Y:%m:%d %H:%M:%S") {
+        return Some(timestamp.date());
+    }
+    Some(dateparser::parse(text).ok()?.date_naive())
 }
 
 /// The date a file was created, from the filesystem metadata, in the machine's
@@ -304,6 +304,35 @@ mod test {
     fn unknown_month_names_are_not_a_month() {
         assert_eq!(english_month_to_number("Smarch"), None);
         assert_eq!(english_month_to_number("SEPTEMBER"), Some(9));
+    }
+
+    #[test]
+    fn exif_accepts_standard_terminated_and_nonstandard_timestamps() {
+        for text in [
+            "2024:02:29 13:45:00",
+            "2024:02:29 13:45:00\0",
+            "2024-02-29T13:45:00Z",
+        ] {
+            let value = Value::Ascii(vec![text.as_bytes().to_vec()]);
+            assert_eq!(parse_exif_date(&value), Some(date(2024, 2, 29)), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn malformed_exif_supplies_no_date() {
+        for value in [
+            Value::Short(vec![42]),
+            Value::Ascii(vec![]),
+            Value::Ascii(vec![vec![]]),
+            Value::Ascii(vec![vec![0xff]]),
+            Value::Ascii(vec![b"\0".to_vec()]),
+            Value::Ascii(vec![b"2024:02:29 13:45:00\0junk".to_vec()]),
+            Value::Ascii(vec![b"2023:02:29 13:45:00".to_vec()]),
+            Value::Ascii(vec![b"2024-02-31".to_vec()]),
+            Value::Ascii(vec![b"not a date".to_vec()]),
+        ] {
+            assert_eq!(parse_exif_date(&value), None, "{value:?}");
+        }
     }
 
     fn local(text: &str) -> NaiveDateTime {

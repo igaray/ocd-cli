@@ -318,7 +318,10 @@ The regular expression combines two common patterns:
 TSS checks the filename first, then each directory in the absolute path,
 nearest first, including ancestors above `--dir`. A date must fit in one
 component: `2024/03/15` does not count. If no component contains a date,
-TSS tries EXIF and then filesystem creation time.
+TSS tries the EXIF `DateTimeOriginal` tag. It accepts the standard
+`YYYY:MM:DD HH:MM:SS` format (including a trailing NUL) and tries
+`dateparser` for nonstandard timestamps. If the tag is missing or unreadable,
+TSS falls back to filesystem creation time.
 
 TSS uses the first candidate it finds. If it is not a valid calendar
 date, TSS reports the date and path and stops before moving any files. For
