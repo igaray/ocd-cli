@@ -199,7 +199,7 @@ This phase covers #25 and the unfinished TSS options in `TODO.md`.
 One commit per item. Include tests with each change and stop for review
 before starting the next item.
 
-1. **Validate calendar dates.** Replace the unchecked `Date` struct with
+1. **Validate calendar dates (done in PR #61).** Replaced the unchecked `Date` struct with
    `chrono::NaiveDate`. Use the first date candidate, not the first valid
    date. If it is impossible, report the date and path as an error. Do not
    try a later date, a parent or another source. Test valid and invalid leap

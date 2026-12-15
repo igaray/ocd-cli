@@ -2,7 +2,6 @@
 //!
 //! This command sorts image files into folders named after a date extracted from the image.
 
-use crate::ocd::date::Date;
 use crate::ocd::date::DateSource;
 use crate::ocd::date::exif_date;
 use crate::ocd::date::filename_date;
@@ -17,6 +16,7 @@ use crate::ocd::plan::Plan;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
+use chrono::NaiveDate;
 use clap::Args;
 use std::path::Path;
 use std::path::PathBuf;
@@ -127,7 +127,7 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
 fn plan_moves(
     dir: &Path,
     files: impl IntoIterator<Item = PathBuf>,
-    date_of: impl Fn(&Path) -> Result<Option<(DateSource, Date)>>,
+    date_of: impl Fn(&Path) -> Result<Option<(DateSource, NaiveDate)>>,
 ) -> Result<Plan> {
     let mut plan = Plan::new();
     for file in files {
@@ -146,7 +146,7 @@ fn plan_moves(
 }
 
 /// The directory below `dir` that holds the files of `date`.
-fn date_directory(dir: &Path, date: Date) -> PathBuf {
+fn date_directory(dir: &Path, date: NaiveDate) -> PathBuf {
     dir.join(date.to_string())
 }
 
@@ -171,7 +171,7 @@ fn is_image(entry: &Path) -> bool {
 /// - If that fails, it tries to figure out a data from the filesystem metadata,
 ///   by looking at the created date field. If however the creation date is today,
 ///   it is discarded as we can assume that the original creation date has been lost.
-fn find_date(path: &Path) -> Result<Option<(DateSource, Date)>> {
+fn find_date(path: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
     Ok(filename_date(path)?
         .or_else(|| exif_date(path))
         .or_else(|| metadata_date(path)))
@@ -181,11 +181,7 @@ fn find_date(path: &Path) -> Result<Option<(DateSource, Date)>> {
 mod tests {
     use super::*;
 
-    const DATE: Date = Date {
-        year: 2024,
-        month: 2,
-        day: 29,
-    };
+    const DATE: NaiveDate = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
 
     /// The planned moves as `(file, directory)`, with every file dated `DATE`.
     fn moves(dir: &str, files: &[&str]) -> Vec<(String, String)> {

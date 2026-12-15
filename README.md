@@ -315,8 +315,10 @@ The regular expression combines two common patterns:
 - `DAY MONTH YEAR` where `DAY` may be 1-31 and `MONTH` is the case-insensitive
   English name of the month or its three-letter abbreviations.
 
-If the filename does contain a date it will create a directory named after the
-date and move the file into it.
+TSS uses the first date candidate in the path. If it is not a valid calendar
+date, TSS reports the date and path and stops before moving any files. For
+example, `trip-2023-02-29-to-2024-03-01.jpg` is an error, not a March photo.
+Valid dates produce directories named `YYYY-MM-DD`.
 
 ## PKB: Personal Knowledge Base Utilities
 

@@ -5,14 +5,13 @@
 
 use anyhow::Result;
 use anyhow::anyhow;
-use chrono::Datelike;
+use chrono::NaiveDate;
 use chrono::NaiveDateTime;
 use exif::In;
 use exif::Tag;
 use exif::Value;
 use regex::Captures;
 use regex::Regex;
-use std::fmt;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -40,35 +39,6 @@ pub fn datefinder_regex() -> Result<&'static Regex> {
         .map_err(|error| anyhow!("invalid built-in date pattern: {error}"))
 }
 
-/// A calendar date. The values are not validated: day 31 of any month passes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Date {
-    /// The year, from year 0 on.
-    pub year: u32,
-    /// The month, from 1.
-    pub month: u32,
-    /// The day of the month, from 1.
-    pub day: u32,
-}
-
-impl Date {
-    /// The date of a `chrono` value. `None` for a year before year 0.
-    fn of(date: &impl Datelike) -> Option<Self> {
-        Some(Self {
-            year: u32::try_from(date.year()).ok()?,
-            month: date.month(),
-            day: date.day(),
-        })
-    }
-}
-
-/// `YYYY-MM-DD`, zero-padded.
-impl fmt::Display for Date {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
-    }
-}
-
 /// Where a date was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DateSource {
@@ -77,16 +47,26 @@ pub enum DateSource {
     Filesystem,
 }
 
-/// Finds the first date in `haystack`, as year, month and day.
-pub fn regex_date(haystack: &str) -> Result<Option<Date>> {
-    Ok(datefinder_regex()?
-        .captures(haystack)
-        .and_then(|capture| captured_date(&capture)))
+/// Returns the first date, or an error if the first candidate is invalid.
+pub fn regex_date(haystack: &str) -> Result<Option<NaiveDate>> {
+    let Some(capture) = datefinder_regex()?.captures(haystack) else {
+        return Ok(None);
+    };
+    let candidate = capture
+        .name("a")
+        .or_else(|| capture.name("b"))
+        .ok_or_else(|| anyhow!("missing date capture"))?;
+    let date = captured_date(&capture).ok_or_else(|| {
+        anyhow!(
+            "invalid calendar date '{}' in '{haystack}'",
+            candidate.as_str()
+        )
+    })?;
+    Ok(Some(date))
 }
 
-/// Reads the date out of a datefinder match: case A is numeric, case B names
-/// the month. `None` when a group is missing or its number does not fit.
-fn captured_date(capture: &Captures) -> Option<Date> {
+/// Reads a numeric date (a) or one with a named month (b).
+fn captured_date(capture: &Captures) -> Option<NaiveDate> {
     let text = |name: &str| capture.name(name).map(|group| group.as_str());
     let number = |name: &str| text(name)?.parse::<u32>().ok();
     let (year, month, day) = if capture.name("a").is_some() {
@@ -95,7 +75,7 @@ fn captured_date(capture: &Captures) -> Option<Date> {
         let month = english_month_to_number(text("m2")?)?;
         (number("y2")?, month, number("d2")?)
     };
-    Some(Date { year, month, day })
+    NaiveDate::from_ymd_opt(year.try_into().ok()?, month, day)
 }
 
 fn english_month_to_number(month: &str) -> Option<u32> {
@@ -119,7 +99,7 @@ fn english_month_to_number(month: &str) -> Option<u32> {
 
 /// Given a filename, extracts a date by matching against a regex.
 /// A file name that is not valid UTF-8 has no date.
-pub fn filename_date(file_name: &Path) -> Result<Option<(DateSource, Date)>> {
+pub fn filename_date(file_name: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
     let Some(file_name) = file_name.to_str() else {
         return Ok(None);
     };
@@ -137,7 +117,7 @@ pub fn filename_date(file_name: &Path) -> Result<Option<(DateSource, Date)>> {
 /// - if for some reason the exif tag is not in the right format and
 ///   `chrono::NaiveDateTime::parse_from_str` cannot parse it, parse the result
 ///   with `dateparser::parse` as a date with format `"%Y-%m-%d`.
-pub fn exif_date(path: &Path) -> Option<(DateSource, Date)> {
+pub fn exif_date(path: &Path) -> Option<(DateSource, NaiveDate)> {
     let file = std::fs::File::open(path).ok()?;
     let mut bufreader = std::io::BufReader::new(&file);
     let exif = exif::Reader::new()
@@ -149,9 +129,9 @@ pub fn exif_date(path: &Path) -> Option<(DateSource, Date)> {
     };
     let text = String::from_utf8(text.first()?.clone()).ok()?;
     let date = if let Ok(parsed) = NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S") {
-        Date::of(&parsed)?
+        parsed.date()
     } else {
-        Date::of(&dateparser::parse(&text).ok()?)?
+        dateparser::parse(&text).ok()?.date_naive()
     };
     Some((DateSource::Exif, date))
 }
@@ -159,7 +139,7 @@ pub fn exif_date(path: &Path) -> Option<(DateSource, Date)> {
 /// The date a file was created, from the filesystem metadata, in the machine's
 /// local time. `None` when the file was created today: such a file was most
 /// likely just copied, so its original creation date is lost.
-pub fn metadata_date(path: &Path) -> Option<(DateSource, Date)> {
+pub fn metadata_date(path: &Path) -> Option<(DateSource, NaiveDate)> {
     let created = std::fs::metadata(path).ok()?.created().ok()?;
     let created = chrono::DateTime::<chrono::Local>::from(created).naive_local();
     let now = chrono::Local::now().naive_local();
@@ -168,11 +148,11 @@ pub fn metadata_date(path: &Path) -> Option<(DateSource, Date)> {
 
 /// The date of `created`, unless it falls on the same calendar day as `now`.
 /// Both are local times.
-fn earlier_day(created: NaiveDateTime, now: NaiveDateTime) -> Option<Date> {
+fn earlier_day(created: NaiveDateTime, now: NaiveDateTime) -> Option<NaiveDate> {
     if created.date() == now.date() {
         None
     } else {
-        Date::of(&created)
+        Some(created.date())
     }
 }
 
@@ -181,8 +161,8 @@ mod test {
     use super::*;
     use std::path::Path;
 
-    const fn date(year: u32, month: u32, day: u32) -> Date {
-        Date { year, month, day }
+    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(year, month, day).unwrap()
     }
 
     #[test]
@@ -219,6 +199,21 @@ mod test {
     #[test]
     fn built_in_date_pattern_compiles() {
         assert!(datefinder_regex().is_ok());
+    }
+
+    #[test]
+    fn validates_the_first_calendar_date() {
+        for text in ["2024-02-29", "29 February 2024"] {
+            assert_eq!(regex_date(text).unwrap(), Some(date(2024, 2, 29)));
+        }
+        for text in ["2023-02-29", "31 April 2024", "20240231"] {
+            let input = format!("from {text} to 2024-03-01");
+            let error = regex_date(&input).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!("invalid calendar date '{text}' in '{input}'")
+            );
+        }
     }
 
     #[test]

@@ -17,6 +17,16 @@ const IMAGES: [&str; 3] = [
     "IMG 2023-01-05 a.jpg",
 ];
 
+#[test]
+fn invalid_first_date_aborts_before_any_move() {
+    let images = ["2024-01-01.jpg", "trip-2023-02-29-to-2024-03-01.jpg"];
+    let dir = tree(&images);
+    ocd(&dir).args(["tss", "--yes"]).assert().failure().stderr(
+        "Error: invalid calendar date '2023-02-29' in './trip-2023-02-29-to-2024-03-01.jpg'\n",
+    );
+    assert_eq!(listing(&dir), images);
+}
+
 /// Directories are named `YYYY-MM-DD`.
 #[test]
 fn dry_run_prints_the_plan_and_changes_nothing() {
