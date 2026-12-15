@@ -4,8 +4,8 @@
 
 use crate::ocd::date::DateSource;
 use crate::ocd::date::exif_date;
-use crate::ocd::date::filename_date;
 use crate::ocd::date::metadata_date;
+use crate::ocd::date::path_date;
 use crate::ocd::execution::Execution;
 use crate::ocd::execution::Presentation;
 use crate::ocd::execution::carry_out;
@@ -166,13 +166,13 @@ fn is_image(entry: &Path) -> bool {
 }
 
 /// Finds the date of a file.
-/// - It first tries to find a date in the file name, by matching it against a regex.
+/// - Search the filename, then its ancestors up to the filesystem root.
 /// - If that fails, it tries to examine the EXIF data to find a datetime field.
 /// - If that fails, it tries to figure out a data from the filesystem metadata,
 ///   by looking at the created date field. If however the creation date is today,
 ///   it is discarded as we can assume that the original creation date has been lost.
 fn find_date(path: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
-    Ok(filename_date(path)?
+    Ok(path_date(path)?
         .or_else(|| exif_date(path))
         .or_else(|| metadata_date(path)))
 }

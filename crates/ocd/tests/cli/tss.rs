@@ -2,10 +2,7 @@
 //! Tests marked CURRENT BEHAVIOR record output that is questionable but must
 //! change only on purpose.
 //!
-//! Every image here has a date in its name. An image without one falls back to
-//! EXIF data and then to the file creation time. A file a test creates is
-//! created today and is skipped, unless the run crosses midnight, so that
-//! fallback is covered by unit tests in `date.rs` instead.
+//! Fixtures use dated paths to avoid relying on filesystem creation times.
 
 use crate::common::listing;
 use crate::common::ocd;
@@ -21,10 +18,57 @@ const IMAGES: [&str; 3] = [
 fn invalid_first_date_aborts_before_any_move() {
     let images = ["2024-01-01.jpg", "trip-2023-02-29-to-2024-03-01.jpg"];
     let dir = tree(&images);
-    ocd(&dir).args(["tss", "--yes"]).assert().failure().stderr(
-        "Error: invalid calendar date '2023-02-29' in './trip-2023-02-29-to-2024-03-01.jpg'\n",
-    );
+    ocd(&dir)
+        .args(["tss", "--yes"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "invalid calendar date '2023-02-29'",
+        ))
+        .stderr(predicates::str::contains(
+            "./trip-2023-02-29-to-2024-03-01.jpg",
+        ));
     assert_eq!(listing(&dir), images);
+}
+
+#[test]
+fn relative_and_absolute_roots_find_dates_above_the_selected_directory() {
+    let dir = tree(&[
+        "2021-02-02/photos/holiday.jpg",
+        "2021-02-02/photos/2020-01-01/notes.txt",
+        "2021-02-02/photos/IMG_20240315.jpg",
+    ]);
+    let photos = dir.path().join("2021-02-02/photos");
+    for root in [
+        std::path::Path::new("."),
+        photos.as_path(),
+        std::path::Path::new("2020-01-01/.."),
+    ] {
+        ocd(&dir)
+            .current_dir(&photos)
+            .args(["tss", "--dry-run", "--dir"])
+            .arg(root)
+            .assert()
+            .success()
+            .stdout(predicates::str::contains(format!(
+                "moved to {}",
+                root.join("2021-02-02").display()
+            )))
+            .stdout(predicates::str::contains(format!(
+                "moved to {}",
+                root.join("2024-03-15").display()
+            )));
+    }
+}
+
+#[test]
+fn recursive_sort_uses_the_nearest_dated_parent() {
+    let dir = tree(&["2020-01-01/2 Feb 2021/album/photo.jpg"]);
+    ocd(&dir)
+        .args(["tss", "--yes", "--recurse"])
+        .assert()
+        .success();
+    assert!(dir.path().join("2021-02-02/photo.jpg").is_file());
 }
 
 /// Directories are named `YYYY-MM-DD`.
@@ -49,7 +93,7 @@ fn high_verbosity_prints_the_long_plan_with_the_date_source() {
     let dir = tree(&["20240229_x.png"]);
     let rule = "-".repeat(80);
     let expected = format!(
-        "{rule}\nResult:\n  move\n    * date source: Some(Filename)\n    - ./20240229_x.png\n    > ./2024-02-29\n"
+        "{rule}\nResult:\n  move\n    * date source: Some(Path)\n    - ./20240229_x.png\n    > ./2024-02-29\n"
     );
     ocd(&dir)
         .args(["tss", "--dry-run", "-vv"])

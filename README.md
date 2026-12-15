@@ -315,7 +315,12 @@ The regular expression combines two common patterns:
 - `DAY MONTH YEAR` where `DAY` may be 1-31 and `MONTH` is the case-insensitive
   English name of the month or its three-letter abbreviations.
 
-TSS uses the first date candidate in the path. If it is not a valid calendar
+TSS checks the filename first, then each directory in the absolute path,
+nearest first, including ancestors above `--dir`. A date must fit in one
+component: `2024/03/15` does not count. If no component contains a date,
+TSS tries EXIF and then filesystem creation time.
+
+TSS uses the first candidate it finds. If it is not a valid calendar
 date, TSS reports the date and path and stops before moving any files. For
 example, `trip-2023-02-29-to-2024-03-01.jpg` is an error, not a March photo.
 This includes out-of-range months and days such as `2024-13-01` or `2024-01-32`.

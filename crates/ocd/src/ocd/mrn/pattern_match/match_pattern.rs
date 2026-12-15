@@ -226,7 +226,7 @@ mod tests {
             "29 FEB 2024",
         ] {
             let path = format!("IMG_{name}.jpg");
-            let (_, date) = crate::ocd::date::filename_date(std::path::Path::new(&path))
+            let (_, date) = crate::ocd::date::path_date(std::path::Path::new(&path))
                 .unwrap()
                 .unwrap();
             assert_eq!(date.to_string(), "2024-02-29", "{name}");

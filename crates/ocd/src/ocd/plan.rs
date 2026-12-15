@@ -207,7 +207,7 @@ mod tests {
 
     fn move_to(plan: &mut Plan, src: &str, dir: &str) {
         let action = Action::Move {
-            date_source: Some(DateSource::Filename),
+            date_source: Some(DateSource::Path),
             path: PathBuf::from(dir),
         };
         plan.insert(PathBuf::from(src), action);
@@ -248,7 +248,7 @@ mod tests {
         let rule = "-".repeat(80);
         let expected = format!(
             "{rule}\nResult:\n  rename\n    - ./a.txt\n    + ./c.txt\n  move\n    \
-             * date source: Some(Filename)\n    - ./b.jpg\n    > ./2021-03-03\n"
+             * date source: Some(Path)\n    - ./b.jpg\n    > ./2021-03-03\n"
         );
         assert_eq!(plan.render_long(), expected);
     }

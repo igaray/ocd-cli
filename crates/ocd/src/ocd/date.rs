@@ -1,8 +1,9 @@
 //! Date extraction for files, shared by `tss` and the `{D}` florb of `mrn`.
 //!
-//! A date can come from the file name, from EXIF data or from the filesystem
+//! A date can come from the path, from EXIF data or from the filesystem
 //! metadata. [`DateSource`] records which one was used.
 
+use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
 use chrono::NaiveDate;
@@ -63,7 +64,7 @@ fn datefinder_regex() -> Result<&'static Regex> {
 /// Where a date was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DateSource {
-    Filename,
+    Path,
     Exif,
     Filesystem,
 }
@@ -117,14 +118,33 @@ fn english_month_to_number(month: &str) -> Option<u32> {
     Some(number)
 }
 
-/// Given a filename, extracts a date by matching against a regex.
-/// A file name that is not valid UTF-8 has no date.
-pub fn filename_date(file_name: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
-    let Some(file_name) = file_name.to_str() else {
+/// Searches the absolute path from the filename outwards, one component
+/// at a time. A non-UTF-8 path supplies no date.
+pub fn path_date(path: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
+    // absolute() preserves .. on Unix. Don't infer a date from a directory
+    // we backed out of, or resolve the image itself if it is a symlink.
+    let absolute = match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name))
+            if parent
+                .components()
+                .any(|c| c == std::path::Component::ParentDir) =>
+        {
+            parent.canonicalize().map(|dir| dir.join(name))
+        }
+        _ => std::path::absolute(path),
+    }
+    .with_context(|| format!("failed to make {} absolute", path.display()))?;
+    let Some(text) = absolute.to_str() else {
         return Ok(None);
     };
-    let date = regex_date(file_name)?;
-    Ok(date.map(|date| (DateSource::Filename, date)))
+    for component in text.rsplit(std::path::MAIN_SEPARATOR) {
+        if let Some(date) = regex_date(component)
+            .with_context(|| format!("failed to infer date from {}", path.display()))?
+        {
+            return Ok(Some((DateSource::Path, date)));
+        }
+    }
+    Ok(None)
 }
 
 /// Attempts to extract the creation data from the EXIF data in an image file.
@@ -193,27 +213,51 @@ mod test {
     }
 
     #[test]
-    fn filename_date1() {
-        let file_name = Path::new("An image file from 2024-12-31.jpg");
-        let expected = Some((DateSource::Filename, date(2024, 12, 31)));
-        let result = filename_date(file_name).unwrap();
-        assert_eq!(expected, result);
+    fn path_dates_start_at_the_filename_and_work_outwards() {
+        for (path, expected) in [
+            (
+                "/2023-02-29/An image file from 2024-12-31.jpg",
+                date(2024, 12, 31),
+            ),
+            (
+                "/2020-01-01/2021-02-02/IMG_20241231.jpg",
+                date(2024, 12, 31),
+            ),
+            ("/2020-01-01/2021-02-02/photo.jpg", date(2021, 2, 2)),
+            ("/31 March 2023/album/photo.jpg", date(2023, 3, 31)),
+            ("/2024-12-01 to 2024-12-31.jpg", date(2024, 12, 1)),
+        ] {
+            assert_eq!(
+                path_date(Path::new(path)).unwrap(),
+                Some((DateSource::Path, expected)),
+                "{path}"
+            );
+        }
     }
 
     #[test]
-    fn filename_date2() {
-        let file_name = Path::new("An image file from 20241231.jpg");
-        let expected = Some((DateSource::Filename, date(2024, 12, 31)));
-        let result = filename_date(file_name).unwrap();
-        assert_eq!(expected, result);
+    fn dates_cannot_span_directories() {
+        assert_eq!(
+            path_date(Path::new("/photos/2024/03/15/image.jpg")).unwrap(),
+            None
+        );
     }
 
     #[test]
-    fn filename_date3() {
-        let file_name = Path::new("An image file from 2024-12-01 to 2024-12-31.jpg");
-        let expected = Some((DateSource::Filename, date(2024, 12, 1)));
-        let result = filename_date(file_name).unwrap();
-        assert_eq!(expected, result);
+    fn invalid_parent_date_stops_the_search() {
+        let path = Path::new("/2020-01-01/2023-02-29/photo.jpg");
+        let error = path_date(path).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("/2020-01-01/2023-02-29/photo.jpg")
+        );
+        assert!(
+            error
+                .root_cause()
+                .to_string()
+                .contains("invalid calendar date '2023-02-29'")
+        );
     }
 
     #[test]

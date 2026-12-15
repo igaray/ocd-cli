@@ -188,7 +188,7 @@ This phase covers #25 and the unfinished TSS options in `TODO.md`.
 
 - Shared date parsing uses named captures. Phase 2 fixed numeric and repeated
   MRN `{D}` captures. Dates are displayed as `YYYY-MM-DD`.
-- TSS tries filename, EXIF, then filesystem. It ignores filesystem creation
+- TSS tries the path, EXIF, then filesystem. It ignores filesystem creation
   dates from today (machine-local calendar day). The boolean `--source`
   returns an explicit error rather than panicking.
 - EXIF parsing already guards against empty ASCII vectors and invalid UTF-8.
@@ -208,8 +208,8 @@ before starting the next item.
    named captures for TSS and a capture-free fragment for MRN `{D}`. Numeric
    separators are optional non-digits. Chrono validates month and day;
    impossible dates in matched florbs abort planning.
-3. **Search the path from the filename outwards.** Parent dates are a
-   feature of the `filename` source. Search the filename first, then each
+3. **Search the absolute path (done in PR #61).** The `path` source never
+   joins dates across components. Search the filename first, then each
    parent directory from nearest to farthest, only advancing when there is
    no candidate. For `2020-01-01/2021-02-02/2022-03-03.jpg`, use 2022-03-03;
    for `2020-01-01/2021-02-02/photo.jpg`, use 2021-02-02.
@@ -218,7 +218,7 @@ before starting the next item.
    valid NUL-terminated timestamp. Empty, undecodable or invalid values
    mean no EXIF date; try the next configured source.
 5. **Implement `--source`.** Accept repeated and comma-separated values.
-   Default to `filename,exif,filesystem`. Explicit values replace the
+   Default to `path,exif,filesystem`. Explicit values replace the
    defaults; try only those sources in argument order, ignoring duplicates
    after their first occurrence. Keep the local today exclusion even for
    explicit `--source filesystem`. Skip files without a usable date.
