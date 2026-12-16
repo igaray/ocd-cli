@@ -242,21 +242,14 @@ The report is colored when standard error is a terminal. Set `NO_COLOR` to
 switch the colors off.
 
 ### Pattern Matching
-The pattern match instruction `p <MATCH> <REPLACE>` works in the following manner:
+Use `p 'match' 'replacement'` to rewrite the **entire current stem**. A
+match pattern combines literal text with placeholders called *florbs*.
+Each florb captures one field. The replacement builds the new stem from
+literal text, captured fields and generated values. Neither pattern may
+be empty.
 
-The _match pattern_ is a string that is matched against the filename.
-It should be identical to the filename, but can include markers or placeholders
-called 'florbs' which will capture certain fields of the filename.
-These captured fields can then be extracted and used to generate the new filename.
-The way this works is by expanding each florb type into a different regular
-expression, to build up a regex
-
-The match pattern must match the whole filename, without its extension. A file
-whose name it does not match is left as it is, and the remaining instructions
-still apply to it.
-
-The _replace pattern_ is a string from which the new filename is created.
-It can include
+A nonmatch skips this instruction, including its generators. It does not
+discard earlier edits or prevent later instructions from running.
 
 #### Match Pattern
 
@@ -285,13 +278,14 @@ All text in a replace pattern is literal, digits and punctuation included,
 except the groups in braces:
 
 - Florb number: `{1}`, `{2}`, ...: the text that the florb with that number
-  captured in the original filename. A number that the match pattern does not
+  captured in the current stem. Index zero is invalid. A number that the match pattern does not
   have is an error.
 - SHA Generator: `{sha}`: the SHA generator will invoke `sha256sum` (which must
   be installed and accessible) on the original file and include the full
   64-character hash value in the resulting string.
-- Sequential Number Generator: files are sorted by filename, and the generator
-  produces a different number for each file, in sequence. `S` is the first
+- Sequential Number Generator: the value is `S + index × T`, where
+  index starts at zero in sorted source-path order. Nonmatching files still
+  occupy an index, so gaps are possible. Arithmetic overflow stops planning. `S` is the first
   number (default 1), `T` is the step (default 1), and `P` pads the number with
   leading zeros to `P` digits.
   - `{sng}`
@@ -311,6 +305,15 @@ except the groups in braces:
   - `{rngE,P}`
   - `{rngS-E}`
   - `{rngS-E,P}`
+
+For example, `{sng10+2,3}` gives 010, 012, 014 for the first three
+positions. Padding is a minimum width, not a truncation limit.
+`{rng5-5,3}` always gives 005. `{rng0}` is invalid (1 through 0);
+`{rng0-0}` is valid. Random values need not be unique and can change
+between a dry run and execution. Destination collisions abort the plan.
+
+`{sha}` reads the original file, even during a dry run. A missing
+`sha256sum`, unsuccessful exit or too-short digest aborts planning.
 
 `P` is at most 255. Generator names may be in upper or lower case. Write `{{` and `}}` for a
 literal `{` and `}`. Any other text in braces is an error, and so is an empty
