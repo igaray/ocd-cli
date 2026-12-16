@@ -117,9 +117,9 @@ Arguments:
            If --recurse is also specified it will be ignored.
 
 Options:
-  -v...                  Sets the verbosity level.
-                         Default is low, one medium, two high, three or more debug.
-      --silent           Silences all output.
+  -v...                  Show a short plan by default. -v adds a summary, -vv shows details,
+                         -vvv or more also sends diagnostics to stderr.
+      --silent           Suppress plans and debug output, not prompts, warnings or errors.
   -d, --dir <DIR>        Run inside a given directory.
                          [default: ./]
       --dry-run          Do not effect any changes on the filesystem.
@@ -135,14 +135,33 @@ Options:
 ```
 
 ### Verbosity
-* Level 0 is silent running and will produce no output.
-* Level 1 is low, the default and will only show the final state of the file name buffer.
-* Level 2 is medium, and will in addition list the actions to be applied.
-* Level 3 is debug level and will in addition show the state of the file name buffer at each step.
+
+MRN and TSS print the proposed plan **before** confirmation and execution.
+A plan describes intended changes, not a record of completed operations.
+`--dry-run` shows the same plan without applying it.
+
+| Flags | Level | Output |
+|---|---|---|
+| `--silent` | Silent | No plan, summary, undo announcement or debug trace, even with `-v`. |
+| None | Low | One line per action, e.g. `rename ./A.txt to ./a.txt` or `move ./20240229.jpg to ./2024-02-29`. |
+| `-v` | Medium | Short plan, action count and an announcement when writing an undo script. |
+| `-vv` | High | Detailed plan (including TSS date sources) instead of short lines, with the same summary and announcements. |
+| `-vvv` or more | Debug | High plus MRN instructions and pattern matches or TSS date lookups and skip reasons. |
+
+Empty plans skip confirmation and execution. Medium and above print
+`No changes planned.` instead of a plan. Debug traces can still explain skips.
+
+Plans, summaries and undo announcements go to stdout. Debug traces, warnings
+and errors go to stderr. Warnings and errors remain visible at every level.
+
+```sh
+ocd mrn --dir ./photos -vvv --dry-run 'cl,rsu' >plan.txt 2>diagnostics.txt
+```
 
 ### `--yes`
-Yes or non-interactive mode will not ask for confirmation and assume the user
-confirms everything. Useful for batch scripts.
+
+`--silent` does not authorize changes. Use `--yes` to skip confirmation.
+Interactive reorder still requires input, even with `--yes` or `--silent`.
 
 ### `--undo`
 Creates a shell script `undo.sh` with commands which may be run to undo the last
@@ -282,31 +301,15 @@ fields in the order given, allowing the user to reorder the fields.
 ```bash
 $ ls
 'field1 field2 field3.txt'
-$ ocd mrn -vvv --dry-run 'o'
-Verbosity: Debug
-Program(
-    [
-        Reorder,
-    ],
-)
---------------------------------------------------------------------------------
-Applying
-    index:       2
-    src:         "test/text/field1 field2 field3.txt"
-    action:      Rename { path: "test/text/field1 field2 field3.txt" }
-    instruction: Reorder
+$ ocd mrn --dry-run 'o'
     field1 field2 field3
     1      2      3
 >: 3 2 1
---------------------------------------------------------------------------------
-Result:
-rename
-  - test/text/field1 field2 field3.txt
-  + test/text/field3 field2 field1.txt
+rename ./field1 field2 field3.txt to ./field3 field2 field1.txt
 ```
 
 ## TSS: Time Stamp Sorter
-TSS sorts images into date directories. By default it matches the final extension
+TSS uses the same [verbosity levels](#verbosity) as MRN. It sorts images into date directories. By default it matches the final extension
 against `jpg`, `jpeg`, `tif`, `tiff`, `webp` and `png`, ignoring ASCII case.
 For example, `photo.JPG` qualifies, but `photo.notjpg` and `photo.jpg.bak` do not.
 

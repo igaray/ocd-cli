@@ -31,12 +31,11 @@ use walkdir::WalkDir;
 #[command(args_conflicts_with_subcommands = true)]
 pub struct TimeStampSortArgs {
     #[arg(action = clap::ArgAction::Count)]
-    #[arg(help = r#"Sets the verbosity level.
-Default is low, one medium, two high, three or more debug."#)]
+    #[arg(help = crate::ocd::options::VERBOSITY_HELP)]
     #[arg(short = 'v')]
     verbosity: u8,
 
-    #[arg(help = "Silences all output.")]
+    #[arg(help = crate::ocd::options::SILENT_HELP)]
     #[arg(long)]
     silent: bool,
 

@@ -25,7 +25,7 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | [#25](https://github.com/igaray/ocd-cli/issues/25) | Add tests to tss | Phase 3, done in PR #61 |
 | [#28](https://github.com/igaray/ocd-cli/issues/28) | Table output | Phase 6 |
 | [#29](https://github.com/igaray/ocd-cli/issues/29) | Progress bar while renaming | Phase 6 |
-| [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4 |
+| [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4, done in PR #62 |
 | [#32](https://github.com/igaray/ocd-cli/issues/32) | Refactor case commands | Phase 7 decision |
 | [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2, done in PR #60 |
 | [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7 decision |
@@ -39,9 +39,7 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | [#51](https://github.com/igaray/ocd-cli/issues/51) | ID3 Fixer | Phase 8 |
 | [#52](https://github.com/igaray/ocd-cli/issues/52) | Elephant | Phase 8 |
 
-No open issue is omitted. Current reconciliation: 16 pending, #31 and #38
-conflict with their historical checkbox state, and #49 has a stale multi-parser
-premise. Closed issues are not work items. `TODO.md` incorrectly links coverage
+Issue #38 conflicts with its historical checkbox state, and #49 has a stale multi-parser premise. Closed issues are not work items. `TODO.md` incorrectly links coverage
 to closed issue #42; the open coverage issue is #43.
 
 ## Phase 1 — Prevent data loss and surface failures
@@ -232,7 +230,7 @@ choice in Phase 7.
 
 ## Phase 4 — Output and verbosity
 
-Issue #31 covers MRN and TSS. Earlier phases already made lexer, Git and
+Implemented in [PR #62](https://github.com/igaray/ocd-cli/pull/62) for #31 (MRN and TSS). Earlier phases already made lexer, Git and
 SHA failures propagate to stderr and gated pattern details behind Debug.
 
 1. Share a concrete `Output` and derive presentation from verbosity.

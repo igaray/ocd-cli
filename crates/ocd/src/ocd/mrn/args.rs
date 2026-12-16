@@ -15,12 +15,11 @@ use std::path::PathBuf;
 #[command(args_conflicts_with_subcommands = true)]
 pub struct MassRenameArgs {
     #[arg(action = clap::ArgAction::Count)]
-    #[arg(help = r#"Sets the verbosity level.
-Default is low, one medium, two high, three or more debug."#)]
+    #[arg(help = crate::ocd::options::VERBOSITY_HELP)]
     #[arg(short = 'v')]
     pub(super) verbosity: u8,
 
-    #[arg(help = "Silences all output.")]
+    #[arg(help = crate::ocd::options::SILENT_HELP)]
     #[arg(long)]
     pub(super) silent: bool,
 
