@@ -4,6 +4,7 @@
 use crate::ocd::mrn::apply_program;
 use crate::ocd::mrn::parse_program;
 use crate::ocd::options::Verbosity;
+use crate::ocd::output::Output;
 use crate::ocd::plan::Plan;
 use std::path::PathBuf;
 
@@ -11,7 +12,7 @@ use std::path::PathBuf;
 fn renames(rules: &str, files: &[&str]) -> Vec<(String, String)> {
     let program = parse_program(rules).unwrap();
     let mut plan = Plan::new().with_files(files.iter().map(PathBuf::from).collect());
-    apply_program(Verbosity::Silent, &program, &mut plan).unwrap();
+    apply_program(&Output::new(Verbosity::Silent), &program, &mut plan).unwrap();
     plan.actions
         .iter()
         .map(|(src, action)| {
@@ -88,7 +89,7 @@ fn pattern_match_numbers_files_by_their_position_in_the_plan() {
 fn refusal(rules: &str, file: &str) -> String {
     let program = parse_program(rules).unwrap();
     let mut plan = Plan::new().with_files(vec![PathBuf::from(file)]);
-    let error = apply_program(Verbosity::Silent, &program, &mut plan).unwrap_err();
+    let error = apply_program(&Output::new(Verbosity::Silent), &program, &mut plan).unwrap_err();
     error.to_string()
 }
 

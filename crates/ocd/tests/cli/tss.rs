@@ -61,11 +61,11 @@ fn relative_and_absolute_roots_find_dates_above_the_selected_directory() {
             .assert()
             .success()
             .stdout(predicates::str::contains(format!(
-                "moved to {}",
+                "to {}",
                 root.join("2021-02-02").display()
             )))
             .stdout(predicates::str::contains(format!(
-                "moved to {}",
+                "to {}",
                 root.join("2024-03-15").display()
             )));
     }
@@ -90,9 +90,9 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
         .assert()
         .success()
         .stdout(
-            "./20240229_x.png       moved to ./2024-02-29\n\
-             ./3 March 2021.jpeg    moved to ./2021-03-03\n\
-             ./IMG 2023-01-05 a.jpg moved to ./2023-01-05\n",
+            "move ./20240229_x.png       to ./2024-02-29\n\
+             move ./3 March 2021.jpeg    to ./2021-03-03\n\
+             move ./IMG 2023-01-05 a.jpg to ./2023-01-05\n",
         )
         .stderr("");
     assert_eq!(listing(&dir), IMAGES);
@@ -103,13 +103,33 @@ fn high_verbosity_prints_the_long_plan_with_the_date_source() {
     let dir = tree(&["20240229_x.png"]);
     let rule = "-".repeat(80);
     let expected = format!(
-        "{rule}\nResult:\n  move\n    * date source: Some(Path)\n    - ./20240229_x.png\n    > ./2024-02-29\n"
+        "{rule}\nPlan:\n  move\n    * date source: Path\n    - ./20240229_x.png\n    > ./2024-02-29\n\n1 action planned.\n"
     );
     ocd(&dir)
         .args(["tss", "--dry-run", "-vv"])
         .assert()
         .success()
         .stdout(expected);
+}
+
+#[test]
+fn debug_traces_only_attempted_sources() {
+    let dir = tree(&["20240229.jpg"]);
+    ocd(&dir)
+        .args([
+            "tss",
+            "--dry-run",
+            "-vvv",
+            "--source",
+            "exif,path,filesystem",
+        ])
+        .assert()
+        .success()
+        .stderr(
+            "Date sources: [Exif, Path, Filesystem]\n\
+                 ./20240229.jpg: Exif: no usable date\n\
+                 ./20240229.jpg: selected Path: 2024-02-29\n",
+        );
 }
 
 #[test]
@@ -373,7 +393,7 @@ fn source_order_overrides_the_default_and_stops_at_the_first_date() {
             .args(args)
             .assert()
             .success()
-            .stdout(predicates::str::contains(format!("moved to ./{expected}")));
+            .stdout(predicates::str::contains(format!("to ./{expected}")));
     }
 
     // A later source must not even be consulted after EXIF succeeds.

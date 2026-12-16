@@ -8,15 +8,10 @@ use crate::common::tree;
 use assert_fs::prelude::*;
 use predicates::prelude::*;
 
-const RULE: &str =
-    "--------------------------------------------------------------------------------";
-
 #[test]
 fn dry_run_prints_the_plan_and_changes_nothing() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "sub/Inner File.txt"]);
-    let expected = format!(
-        "Verbosity: Low\n{RULE}\nResult:\n  rename\n    - ./Hello World.TXT\n    + ./hello_world.TXT\n"
-    );
+    let expected = "rename ./Hello World.TXT to ./hello_world.TXT\n";
     ocd(&dir)
         .args(["mrn", "--dry-run", "cl,rsu"])
         .assert()
@@ -107,9 +102,7 @@ fn glob_limits_the_files_renamed() {
 #[test]
 fn dir_option_selects_the_directory() {
     let dir = tree(&["Outer File.txt", "inner/Inner File.txt"]);
-    let expected = format!(
-        "Verbosity: Low\n{RULE}\nResult:\n  rename\n    - inner/Inner File.txt\n    + inner/Inner_File.txt\n"
-    );
+    let expected = "rename inner/Inner File.txt to inner/Inner_File.txt\n";
     ocd(&dir)
         .args(["mrn", "--yes", "--dir", "inner", "rsu"])
         .assert()
@@ -121,15 +114,15 @@ fn dir_option_selects_the_directory() {
     );
 }
 
-/// CURRENT BEHAVIOR: `--silent` hides the plan but still prints the verbosity line.
 #[test]
-fn silent_prints_only_the_verbosity_line() {
+fn silent_renames_without_output() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
         .args(["mrn", "--yes", "--silent", "rsu"])
         .assert()
         .success()
-        .stdout("Verbosity: Silent\n");
+        .stdout("")
+        .stderr("");
     assert_eq!(listing(&dir), ["One_File.txt"]);
 }
 
@@ -143,7 +136,7 @@ fn invalid_rules_fail_without_touching_files() {
             .args(["mrn", "--yes", rules])
             .assert()
             .code(1)
-            .stdout("Verbosity: Low\n")
+            .stdout("")
             .stderr(predicate::str::starts_with("Error: invalid rules: "));
     }
     assert_eq!(listing(&dir), ["One File.txt"]);
@@ -247,9 +240,10 @@ fn sha_generator_names_the_file_after_its_digest() {
 fn a_failing_sha256sum_is_an_error() {
     let dir = tree(&["a.txt"]);
     with_sha256sum(&dir, "echo 'cannot read' >&2; exit 3")
-        .args(["mrn", "--yes", "p '{X}' 'x{sha}'"])
+        .args(["mrn", "--silent", "--yes", "p '{X}' 'x{sha}'"])
         .assert()
         .code(1)
+        .stdout("")
         .stderr("Error: `sha256sum ./a.txt` failed (exit status: 3): cannot read\n");
     dir.child("a.txt").assert(predicate::path::exists());
 }

@@ -13,7 +13,9 @@ pub fn user_confirm() -> bool {
         .unwrap_or(false)
 }
 
-pub fn user_input() -> Result<String> {
+pub fn reorder_input(filename: &str, indices: &str) -> Result<String> {
+    eprintln!("    {filename}");
+    eprintln!("    {indices}");
     Input::new()
         .with_prompt(">")
         .interact_text()

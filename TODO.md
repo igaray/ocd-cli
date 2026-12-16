@@ -71,8 +71,8 @@ TODO:
         mostly to disallow filesystem metadata
   - [x] FEAT select file extensions for tss with `--extensions`
 - User interface
-  - [ ] do something with the output of the external git command when using git to rename files.
-  - [ ] review output wrt verbosity levels
+  - [x] report failed `git mv` status and stderr, including under `--silent`.
+  - [x] review output wrt verbosity levels
     - https://github.com/igaray/ocd-cli/issues/31
   - [ ] FEAT prettier interactive reorder
     - use ariadne for showing each field index

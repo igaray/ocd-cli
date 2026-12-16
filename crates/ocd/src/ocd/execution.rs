@@ -7,7 +7,7 @@ use crate::ocd::files::UNDO_SCRIPT;
 use crate::ocd::files::write_undo_script;
 use crate::ocd::journal::Journal;
 use crate::ocd::journal::shell_quoted;
-use crate::ocd::options::Verbosity;
+use crate::ocd::output::Output;
 use crate::ocd::plan::Plan;
 use crate::ocd::preflight;
 use crate::ocd::prompt::user_confirm;
@@ -15,15 +15,6 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use std::path::Path;
-
-/// How a plan is shown before it is executed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Presentation {
-    /// One aligned line per action.
-    Short,
-    /// A block of lines per action.
-    Long,
-}
 
 /// The options that decide what happens to a plan.
 #[derive(Clone, Copy, Debug)]
@@ -34,8 +25,6 @@ pub struct Execution {
     pub undo: bool,
     /// Execute without asking for confirmation.
     pub yes: bool,
-    /// Controls the progress message; the plan itself is shown per `Presentation`.
-    pub verbosity: Verbosity,
 }
 
 /// Checks that `plan` is safe, presents it, then executes it unless this is a
@@ -45,18 +34,10 @@ pub struct Execution {
 /// With `undo`, the undo script is written after execution from what was
 /// really done, also when execution failed part way. Nothing is written for a
 /// dry run, a declined confirmation or a plan that did nothing.
-pub fn carry_out(
-    plan: &Plan,
-    presentation: Option<Presentation>,
-    options: Execution,
-) -> Result<()> {
+pub fn carry_out(plan: &Plan, output: &Output, options: Execution) -> Result<()> {
     preflight::check(plan)?;
-    match presentation {
-        Some(Presentation::Short) => print!("{}", plan.render_short()),
-        Some(Presentation::Long) => print!("{}", plan.render_long()),
-        None => {}
-    }
-    if options.dry_run {
+    output.plan(plan);
+    if plan.actions.is_empty() || options.dry_run {
         return Ok(());
     }
     if options.undo {
@@ -70,9 +51,7 @@ pub fn carry_out(
     if !options.undo || journal.is_empty() {
         return executed;
     }
-    if !options.verbosity.is_silent() {
-        println!("Creating undo script.");
-    }
+    output.creating_undo_script();
     let written = journal
         .undo_script(plan.uses_git())
         .and_then(|script| write_undo_script(&script));
@@ -81,7 +60,7 @@ pub fn carry_out(
         (Err(error), Ok(())) => Err(error),
         (Err(error), Err(undo_error)) => {
             // The execution failure is the one to report; do not lose the other.
-            eprintln!("warning: {undo_error:#}");
+            Output::warning(&undo_error);
             Err(error)
         }
     }

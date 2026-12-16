@@ -25,7 +25,7 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | [#25](https://github.com/igaray/ocd-cli/issues/25) | Add tests to tss | Phase 3, done in PR #61 |
 | [#28](https://github.com/igaray/ocd-cli/issues/28) | Table output | Phase 6 |
 | [#29](https://github.com/igaray/ocd-cli/issues/29) | Progress bar while renaming | Phase 6 |
-| [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4 |
+| [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4, done in PR #62 |
 | [#32](https://github.com/igaray/ocd-cli/issues/32) | Refactor case commands | Phase 7 decision |
 | [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2, done in PR #60 |
 | [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7 decision |
@@ -39,9 +39,7 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | [#51](https://github.com/igaray/ocd-cli/issues/51) | ID3 Fixer | Phase 8 |
 | [#52](https://github.com/igaray/ocd-cli/issues/52) | Elephant | Phase 8 |
 
-No open issue is omitted. Current reconciliation: 16 pending, #31 and #38
-conflict with their historical checkbox state, and #49 has a stale multi-parser
-premise. Closed issues are not work items. `TODO.md` incorrectly links coverage
+Issue #38 conflicts with its historical checkbox state, and #49 has a stale multi-parser premise. Closed issues are not work items. `TODO.md` incorrectly links coverage
 to closed issue #42; the open coverage issue is #43.
 
 ## Phase 1 — Prevent data loss and surface failures
@@ -232,20 +230,24 @@ choice in Phase 7.
 
 ## Phase 4 — Output and verbosity
 
-This phase covers issue #31 and the current output defects.
+Implemented in [PR #62](https://github.com/igaray/ocd-cli/pull/62) for #31 (MRN and TSS). Earlier phases already made lexer, Git and
+SHA failures propagate to stderr and gated pattern details behind Debug.
 
-- Audit every output site in MRN, pattern matching, TSS, shared plan code, and
-  `main`; define which messages appear at Silent/Low/Medium/High/Debug.
-- Fix the MRN verbosity banner, whose `>= Verbosity::Silent` condition prints
-  even under `--silent`; it should be Debug-only or removed.
-- Route pattern-match diagnostics and external-command errors through the same
-  policy rather than unconditional `println!`/`eprintln!` calls.
-- Keep error output visible and on stderr even when ordinary output is silent.
-- Add small output-policy tests so #31 can be closed rather than repeatedly
-  re-audited.
+1. Share a concrete `Output` and derive presentation from verbosity.
+2. Move pure text rendering to `output/plan.rs`; borrow structured plan data.
+3. Remove the MRN banner. Silent wins over any number of `-v` flags.
+4. Centralize lazy MRN debug diagnostics in `output/mrn.rs` on stderr.
+5. Use imperative verbs and a Plan heading. Low shows short actions; Medium
+   (-v) adds counts and undo announcements; High (-vv) and Debug (-vvv or
+   more) show detailed actions instead of short ones, retaining summaries.
+   Empty plans skip confirmation and execution; report them at Medium and up.
+6. Show readable TSS date sources and trace only attempted lookups at Debug.
+7. Test both streams, including failures and warnings even under --silent.
+8. Update help and documentation and audit output sites.
 
-Do not introduce a logging abstraction solely for this phase. The tracing
-choice remains under #36 in Phase 7.
+Plans and summaries go to stdout. Keep interaction separate in `prompt.rs`;
+silence never implies consent. No logging framework (#36), TUI (#48),
+new dependencies or changes to date inference.
 
 ## Phase 5 — Documentation, test organization, and CI coverage
 
@@ -261,8 +263,7 @@ This phase covers issues #43, #49, and #50.
   recursion, pattern, and undo workflows.
 - Correct existing false examples/options: the rewrite example uses unsupported
   lowercase `{a}`/`{n}` and reversed insert operands; GLOB is positional rather
-  than `-g`; and the verbosity section incorrectly calls level 0 silent even
-  though zero `-v` flags means Low.
+  than `-g`.
 - Correct `Interative Reorder` and other stale help text.
 - Regenerate command help excerpts from the current binary after CLI changes.
 - Do **not** remove a `--parser handwritten|lalrpop` section: current README has

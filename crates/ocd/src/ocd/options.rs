@@ -30,10 +30,6 @@ impl Verbosity {
             (false, _) => Self::Debug,
         }
     }
-
-    pub(crate) const fn is_silent(self) -> bool {
-        matches!(self, Self::Silent)
-    }
 }
 
 impl fmt::Display for Verbosity {
@@ -41,6 +37,9 @@ impl fmt::Display for Verbosity {
         write!(f, "{self:?}")
     }
 }
+
+pub const VERBOSITY_HELP: &str = "Show a short plan by default. -v adds a summary, -vv shows details,\n-vvv or more also sends diagnostics to stderr.";
+pub const SILENT_HELP: &str = "Suppress plans and debug output, not prompts, warnings or errors.";
 
 pub trait Speaker {
     /// Default implementation:

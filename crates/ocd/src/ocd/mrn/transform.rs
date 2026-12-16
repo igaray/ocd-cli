@@ -157,10 +157,7 @@ pub(super) fn apply_interactive_reorder(filename: &str) -> Result<String> {
         };
         idx_line.push_str(format!("{1:<0$}", w, idx.saturating_add(1)).as_str());
     }
-    println!("    {filename}");
-    println!("    {idx_line}");
-
-    let input = crate::ocd::prompt::user_input()?;
+    let input = crate::ocd::prompt::reorder_input(filename, &idx_line)?;
     reorder_fields(&fields, &input)
 }
 
