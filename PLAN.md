@@ -251,42 +251,24 @@ new dependencies or changes to date inference.
 
 ## Phase 5 — Documentation, test organization, and CI coverage
 
-This phase covers issues #43, #49, and #50.
+Issues #50, #49 and #43. Work in review order:
 
-### README / #50
-
-- Fill in the MRN match-florb documentation with `{A}`, `{N}`, `{X}`, and
-  `{D}` behavior and examples.
-- Document replacement references, sequential/random generators, SHA behavior,
-  range bounds, padding, and failure behavior from tests rather than guesses.
-- Add dry-run examples for common case, replacement, extension, glob,
-  recursion, pattern, and undo workflows.
-- Correct existing false examples/options: the rewrite example uses unsupported
-  lowercase `{a}`/`{n}` and reversed insert operands; GLOB is positional rather
-  than `-g`.
-- Correct `Interative Reorder` and other stale help text.
-- Regenerate command help excerpts from the current binary after CLI changes.
-- Do **not** remove a `--parser handwritten|lalrpop` section: current README has
-  no such section.
-
-### Parser test organization / #49
-
-Only the LALRPOP parser is currently wired up. Before implementing #49, choose
-one of these outcomes:
-
-1. close/reword it because there is no second parser implementation; or
-2. expose parser behavior through a small shared test helper so tests specify
-   language behavior without importing generated parser internals.
-
-Do not build speculative parser interfaces for a removed handwritten parser.
-
-### Coverage / #43
-
-- Add coverage only after the missing TSS and failure tests above.
-- Run coverage in CI and publish a report/artifact; set a threshold only after
-  measuring a stable baseline.
-- Modernize the old `actions/checkout@v2` and `actions-rs/*` workflow while
-  touching CI, keeping check/test/fmt/Clippy equivalent.
+1. Fix stale CLI help and refresh README excerpts. GLOB is positional;
+   lowercase florbs and position-first inserts are already supported.
+2. Describe MRN rules, ordering and filename constraints.
+3. Document matching, references, generators, errors and limitations.
+4. Exercise README examples against the binary in temporary trees.
+5. Keep language behavior tests independent of any parser framework. Use
+   `parse_program` and domain instructions/diagnostics, not generated types.
+   Only lexer tests depend on the backend. No speculative parser trait.
+6. Modernize CI. Keep the pinned toolchain, Nextest and named checks.
+   Borrow scoped permissions, pinned actions and HTML artifacts from
+   Txakurra Hero and workspace validation with Rust caching from Fondue.
+7. Measure local workspace coverage, separating generated parser code.
+8. Publish a CI summary and downloadable report.
+9. Add regression tests for significant uncovered paths.
+10. Record the baseline, exclusions and threshold policy. Do not gate on
+    a percentage until coverage is stable.
 
 ### Repository validation boundary
 
