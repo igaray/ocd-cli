@@ -215,7 +215,7 @@ before starting the next item.
    defaults; try only those sources in argument order, ignoring duplicates
    after their first occurrence. Keep the local today exclusion even for
    explicit `--source filesystem`. Skip files without a usable date.
-6. **Match extensions exactly**, ignoring ASCII case. Accept `photo.JPG`
+6. **Match extensions exactly (done in PR #61).** Ignore ASCII case. Accept `photo.JPG`
    but not `photo.notjpg` or `photo.jpg.bak`.
 7. **Implement `--extensions`.** Accept repeated and comma-separated values,
    with or without a leading dot. Match as in step 6. Explicit values

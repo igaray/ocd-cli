@@ -152,19 +152,15 @@ fn date_directory(dir: &Path, date: NaiveDate) -> PathBuf {
     dir.join(date.to_string())
 }
 
-/// Returns true if the directory entry has an extension of `jpg`, `jpeg`, `tif`, `tiff`, `webp`, or `png`.
+const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "tif", "tiff", "webp", "png"];
+
+/// Match the entire final extension, ignoring ASCII case.
 fn is_image(entry: &Path) -> bool {
-    entry
-        .extension()
-        .and_then(|s| s.to_str())
-        .is_some_and(|ext| {
-            ext.ends_with("jpg")
-                || ext.ends_with("jpeg")
-                || ext.ends_with("tif")
-                || ext.ends_with("tiff")
-                || ext.ends_with("webp")
-                || ext.ends_with("png")
-        })
+    entry.extension().is_some_and(|ext| {
+        IMAGE_EXTENSIONS
+            .iter()
+            .any(|candidate| ext.eq_ignore_ascii_case(candidate))
+    })
 }
 
 /// Keep the first occurrence of each source, preserving the user's priority.
@@ -238,11 +234,14 @@ mod tests {
         }
     }
 
-    /// CURRENT BEHAVIOR: matching is by suffix and is case-sensitive.
     #[test]
-    fn image_matching_is_by_suffix_and_case_sensitive() {
-        assert!(is_image(Path::new("a.xjpg")));
-        assert!(!is_image(Path::new("a.JPG")));
+    fn image_extensions_match_exactly_ignoring_ascii_case() {
+        for name in ["a.JPG", "a.Jpeg", "a.TIF", "a.TiFf", "a.WebP", "a.PNG"] {
+            assert!(is_image(Path::new(name)), "{name}");
+        }
+        for name in ["a.xjpg", "a.fakepng", "a.jpg.bak", "a.", ".jpg"] {
+            assert!(!is_image(Path::new(name)), "{name}");
+        }
     }
 
     #[test]

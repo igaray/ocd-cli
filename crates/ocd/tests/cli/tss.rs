@@ -120,6 +120,27 @@ fn yes_moves_each_image_into_a_directory_named_after_its_date() {
 }
 
 #[test]
+fn only_exact_image_extensions_move_and_keep_their_case() {
+    let dir = tree(&[
+        "20240229.JPG",
+        "20240229.WebP",
+        "20240229.notjpg",
+        "20240229.fakepng",
+    ]);
+    ocd(&dir).args(["tss", "--yes"]).assert().success();
+    assert_eq!(
+        listing(&dir),
+        [
+            "2024-02-29/",
+            "2024-02-29/20240229.JPG",
+            "2024-02-29/20240229.WebP",
+            "20240229.fakepng",
+            "20240229.notjpg",
+        ]
+    );
+}
+
+#[test]
 fn files_that_are_hidden_or_not_images_are_left_alone() {
     let dir = tree(&[
         ".2024-02-29.jpg",
