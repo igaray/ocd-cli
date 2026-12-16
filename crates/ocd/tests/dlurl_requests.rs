@@ -1,4 +1,4 @@
-//! Command-line tests for `ocd pkb dlurl` against a local HTTP server, with a
+//! PKB command-line tests against a local HTTP server, with a
 //! stub `rumdl` on `PATH`. No network access or installed formatter is needed.
 
 // Tests may panic: a failed `unwrap` is a failed test. The workspace lints
@@ -218,6 +218,46 @@ fn response(status: &str, content_type: &str, body: &[u8]) -> Vec<u8> {
     ).into_bytes();
     response.extend_from_slice(body);
     response
+}
+
+#[test]
+fn bmcleaner_preserves_order_and_records_title_failures() {
+    let server = Server::new(|request, _| {
+        if request.starts_with("GET /good ") {
+            article("content")
+        } else if request.starts_with("GET /empty ") {
+            response("200 OK", "text/html", b"<p>No heading</p>")
+        } else {
+            response("404 Not Found", "text/plain", b"missing")
+        }
+    });
+    let url = &server.url;
+    let dir = assert_fs::TempDir::new().unwrap();
+    std::fs::write(
+        dir.path().join("in.md"),
+        format!("- []({url}/good)\n- []({url}/empty)\n- []({url}/missing)\n"),
+    )
+    .unwrap();
+    assert_cmd::Command::cargo_bin("ocd")
+        .unwrap()
+        .current_dir(dir.path())
+        .env("NO_PROXY", "127.0.0.1")
+        .timeout(Duration::from_secs(20))
+        .args(["pkb", "bmcleaner", "in.md"])
+        .assert()
+        .success();
+    assert_eq!(server.count(), 3);
+    let output = std::fs::read_to_string(dir.path().join("output.md")).unwrap();
+    assert_eq!(
+        output,
+        format!(
+            "- [Article]({url}/good)\n- [TITLE UNKNOWN: No title found]({url}/empty)\n- [TITLE UNKNOWN: 404 Not Found]({url}/missing)\n"
+        )
+    );
+    let log = std::fs::read_to_string(dir.path().join("bmcleaner.log")).unwrap();
+    assert_eq!(log.lines().count(), 2);
+    assert!(log.contains(&format!("No title found: {url}/empty")));
+    assert!(log.contains(&format!("404 Not Found: {url}/missing")));
 }
 
 fn stderr(output: &Output) -> String {

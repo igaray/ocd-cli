@@ -17,5 +17,6 @@ mod git;
 mod mrn;
 mod output;
 mod pkb;
+mod readme;
 mod tss;
 mod undo;

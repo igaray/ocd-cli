@@ -45,8 +45,8 @@ needed because the repository is a Cargo workspace: running
 `cargo install --path .` in its root fails with "found a virtual manifest".
 
 ### Usage
-```bash
-$ ocd
+```text
+$ ocd --help
 A swiss army knife of utilities to work with files.
 
 Usage: ocd <COMMAND>
@@ -66,7 +66,8 @@ Options:
 ```
 
 ## MRN: Mass ReNamer
-```bash
+```text
+$ ocd mrn --help
 Mass Re-Name
 
 Usage: ocd mrn [OPTIONS] <INPUT> [GLOB]
@@ -79,7 +80,7 @@ Arguments:
            cu                   Upper case
            ct                   Title case
            cs                   Sentence case
-           jc                   Join camel case
+           jc                   Join upper camel case
            jk                   Join kebab case
            js                   Join snake case
            sc                   Split camel case
@@ -101,10 +102,10 @@ Arguments:
            rus                  Replace underscores with spaces
            i <pos> <text>       Insert <text> before the character at <pos>
                                 <text> is a single-quote delimited string
-                                <pos> may be a non-negative integer or the keyword 'end'
+                                <pos> may be a non-negative integer or the unquoted keyword end
            d <index> <pos>      Delete from <index> up to, not including, <pos>
                                 <index> is a non-negative integer,
-                                <pos> may be a non-negative integer or the keyword 'end'
+                                <pos> may be a non-negative integer or the unquoted keyword end
                                 Positions count characters from 0. One past the end of
                                 a name is the end of that name.
            em <extension>       Change the extension, or add it if the file has none.
@@ -112,26 +113,21 @@ Arguments:
            er                   Remove the extension.
            o                    Interactive reorder, see documentation on use.
            p <match> <replace>  Pattern match, see documentation on use.
-  [GLOB]   Operate only on files matching the glob pattern, e.g. `-g \"*.mp3\"`.
-           If --dir is specified as well it will be concatenated with the glob pattern.
-           If --recurse is also specified it will be ignored.
+  [GLOB]   Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
+           Paths are relative to --dir. A glob takes precedence over --recurse.
 
 Options:
-  -v...                  Show a short plan by default. -v adds a summary, -vv shows details,
-                         -vvv or more also sends diagnostics to stderr.
-      --silent           Suppress plans and debug output, not prompts, warnings or errors.
-  -d, --dir <DIR>        Run inside a given directory.
-                         [default: ./]
-      --dry-run          Do not effect any changes on the filesystem.
-  -u, --undo             Create undo script.
-      --yes              Do not ask for confirmation.
-      --git              Rename files by calling `git mv`
-  -m, --mode <MODE>      Specified whether the rules are applied to directories,
-                         files or all.
-                         [default: files]
-                         [possible values: all, directories, files]
-  -r, --recurse          Recurse directories.
-  -h, --help             Print help
+  -v...              Show a short plan by default. -v adds a summary, -vv shows details,
+                     -vvv or more also sends diagnostics to stderr.
+      --silent       Suppress plans and debug output, not prompts, warnings or errors.
+  -d, --dir <DIR>    Run inside a given directory. [default: ./]
+      --dry-run      Preview the plan without changing the filesystem.
+  -u, --undo         Create undo script.
+      --yes          Do not ask for confirmation.
+      --git          Rename files by calling `git mv`
+  -m, --mode <MODE>  Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
+  -r, --recurse      Recurse directories.
+  -h, --help         Print help
 ```
 
 ### Verbosity
@@ -173,11 +169,44 @@ so it is also correct when an operation failed part way. Nothing is written for
 An existing `undo.sh` is never overwritten: move it away first.
 
 ### Rewrite instructions
-The `INPUT` argument is a string of comma-separated rewrite instructions.
+Pass the comma-separated rules as **one** argument. MRN applies them from
+left to right to each selected name. Use double quotes around the rules in
+a POSIX shell and single quotes around text inside them. A comma inside
+quoted text is literal. There is no escape for a single quote in rule text.
+An empty program changes nothing; a trailing comma is allowed.
+
+By default MRN selects files directly under `--dir` (the current directory
+if omitted). Use `--mode directories` or `--mode all` to include directories.
+`--recurse` visits descendants, not the root. A positional glob after the
+rules replaces recursive discovery; quote it so the shell does not expand it.
+Use `**/*.mp3` to match recursively with a glob.
+
+| Rule | Effect on the current stem |
+|---|---|
+| `s` | Keep runs of ASCII letters and digits, joined by single spaces. Non-ASCII letters are separators, not transliterated. |
+| `cl`, `cu` | Lowercase or uppercase the text. |
+| `ct`, `cs` | Title Case or Sentence case. |
+| `jc`, `jk`, `js` | Join words as UpperCamelCase, kebab-case or snake_case. |
+| `sc`, `sk`, `ss` | Split words into Title Case. All three use the same word boundaries. |
+| `r 'old' 'new'` | Replace every literal occurrence, case-sensitively. Use `''` to remove matches. |
+| `i 2 'x'`, `i end 'x'` | Insert before character 2 or append. |
+| `d 2 5`, `d 2 end` | Delete characters 2 through 4 or everything from 2 onward. |
+| `em 'txt'`, `er` | Set or remove the extension instead of editing the stem. |
+| `p 'match' 'replacement'` | Capture and rearrange fields (see below). |
+| `o` | Prompt for field indexes (see Interactive Reorder). |
+
+Replacement shortcuts use `r` followed by the old and new separator:
+`d` dash, `p` period, `s` space, `u` underscore. For example, `rsu` is
+`r ' ' '_'` and `rus` reverses that substitution.
+
+Positions start at zero and count Unicode scalar values, not bytes or
+grapheme clusters. Combining marks count separately. Positions beyond a
+stem clamp to its end. Equal deletion bounds do nothing; reversed bounds
+are errors.
 
 Example:
 ```bash
-$ ocd mrn "cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'"
+$ ocd mrn --dry-run "cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
 
 Instructions change the name without its extension. The extension is the text
@@ -188,7 +217,10 @@ A period that an instruction puts into the name is part of the name:
 
 The new name must be a plain file name: a rule cannot move a file to another
 directory or leave it without a name. This is checked once, on the name that
-the whole program gives.
+the whole program gives. Names must be UTF-8. Before execution, even in a
+dry run, MRN rejects duplicate or occupied destinations, rename chains,
+swaps and selecting both a directory and a descendant for renaming.
+Use `--git` to move tracked paths with `git mv`.
 
 An invalid rule is reported before any file is read, with the place in the
 rules that is wrong:
@@ -210,21 +242,14 @@ The report is colored when standard error is a terminal. Set `NO_COLOR` to
 switch the colors off.
 
 ### Pattern Matching
-The pattern match instruction `p <MATCH> <REPLACE>` works in the following manner:
+Use `p 'match' 'replacement'` to rewrite the **entire current stem**. A
+match pattern combines literal text with placeholders called *florbs*.
+Each florb captures one field. The replacement builds the new stem from
+literal text, captured fields and generated values. Neither pattern may
+be empty.
 
-The _match pattern_ is a string that is matched against the filename.
-It should be identical to the filename, but can include markers or placeholders
-called 'florbs' which will capture certain fields of the filename.
-These captured fields can then be extracted and used to generate the new filename.
-The way this works is by expanding each florb type into a different regular
-expression, to build up a regex
-
-The match pattern must match the whole filename, without its extension. A file
-whose name it does not match is left as it is, and the remaining instructions
-still apply to it.
-
-The _replace pattern_ is a string from which the new filename is created.
-It can include
+A nonmatch skips this instruction, including its generators. It does not
+discard earlier edits or prevent later instructions from running.
 
 #### Match Pattern
 
@@ -253,13 +278,14 @@ All text in a replace pattern is literal, digits and punctuation included,
 except the groups in braces:
 
 - Florb number: `{1}`, `{2}`, ...: the text that the florb with that number
-  captured in the original filename. A number that the match pattern does not
+  captured in the current stem. Index zero is invalid. A number that the match pattern does not
   have is an error.
 - SHA Generator: `{sha}`: the SHA generator will invoke `sha256sum` (which must
   be installed and accessible) on the original file and include the full
   64-character hash value in the resulting string.
-- Sequential Number Generator: files are sorted by filename, and the generator
-  produces a different number for each file, in sequence. `S` is the first
+- Sequential Number Generator: the value is `S + index × T`, where
+  index starts at zero in sorted source-path order. Nonmatching files still
+  occupy an index, so gaps are possible. Arithmetic overflow stops planning. `S` is the first
   number (default 1), `T` is the step (default 1), and `P` pads the number with
   leading zeros to `P` digits.
   - `{sng}`
@@ -280,6 +306,15 @@ except the groups in braces:
   - `{rngS-E}`
   - `{rngS-E,P}`
 
+For example, `{sng10+2,3}` gives 010, 012, 014 for the first three
+positions. Padding is a minimum width, not a truncation limit.
+`{rng5-5,3}` always gives 005. `{rng0}` is invalid (1 through 0);
+`{rng0-0}` is valid. Random values need not be unique and can change
+between a dry run and execution. Destination collisions abort the plan.
+
+`{sha}` reads the original file, even during a dry run. A missing
+`sha256sum`, unsuccessful exit or too-short digest aborts planning.
+
 `P` is at most 255. Generator names may be in upper or lower case. Write `{{` and `}}` for a
 literal `{` and `}`. Any other text in braces is an error, and so is an empty
 replace pattern.
@@ -287,15 +322,53 @@ replace pattern.
 Example: `p '{A} {N}' 'S01E0{2} - {1}.final'` renames `pilot 7.mkv` to
 `S01E07 - pilot.final.mkv`.
 
-### Interative Reorder
+### Interactive Reorder
 
-The interactive reorder instruction will pause processing of the instruction
-sequence, the filename will be split along whitespace into fields and the fields
-numbered and shown the user will be prompted for a sequence of numbers.
-The resulting new filename will be constructed by concatenating the selected
-fields in the order given, allowing the user to reorder the fields.
+The `o` instruction splits the stem at each space and displays one-based
+indexes. Enter indexes separated by single spaces. Selected fields are
+joined with spaces; omissions and repetitions are allowed. An invalid
+index aborts planning. Even a dry run requires input.
 
 ### Examples
+
+Each row starts in a fresh directory with just the indicated file. Run
+`ocd mrn --dry-run "RULES"`, substituting the middle column, to preview it.
+These rows double as CLI test fixtures.
+
+<!-- mrn-examples -->
+| Input | RULES | Output |
+|---|---|---|
+| `Hello World.TXT` | `cl,rsu` | `hello_world.TXT` |
+| `abc.txt` | `r 'b' ''` | `ac.txt` |
+| `Notes.md` | `em 'txt'` | `Notes.txt` |
+| `a.tar.gz` | `er,cu` | `A.TAR` |
+| `café.txt` | `d 0 3,i end '!'` | `é!.txt` |
+| `Track_07.mp3` | `cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'` | `07 track-FINAL.mp3` |
+| `20240229 Trip - 7.txt` | `p '{D} {X} - {N}' '{3} {2} {1}'` | `7 Trip 2024-02-29.txt` |
+| `pilot 7.mkv` | `p '{A} {N}' 'S01E0{2} - {1}.final'` | `S01E07 - pilot.final.mkv` |
+| `Clip.mp4` | `p '{X}' '{sng10+2,3}-{1}'` | `010-Clip.mp4` |
+| `Mix.wav` | `p '{X}' '{rng5-5,3}-{1}'` | `005-Mix.wav` |
+<!-- /mrn-examples -->
+
+For a larger collection, start with a preview. These are independent examples:
+
+```sh
+ocd mrn --dry-run cl '*.MP3'
+ocd mrn --dry-run --recurse js
+ocd mrn --dry-run --git rsu
+ocd tss --dry-run --extensions .heic,mov --source path
+```
+
+To try undo in a scratch directory containing `One File.txt`:
+
+```sh
+ocd mrn --dry-run --undo rsu  # preview only; no undo.sh yet
+ocd mrn --yes --undo rsu      # rename and record the operation
+sh undo.sh                    # restore One File.txt
+```
+
+Inspect the script before running it from the same directory. Move it
+aside before requesting another undo script.
 
 #### Interactive Reorder
 ```bash
@@ -412,6 +485,28 @@ apply to every crate.
 ```sh
 cargo fmt --all --check
 cargo lint              # clippy, whole workspace, all targets, -D warnings
-cargo test --workspace
+cargo test --workspace --locked
 make complexity         # rank functions by cognitive complexity
 ```
+
+### Testing and coverage
+
+Add grammar examples to `mrn/language_tests.rs` using `parse_program`,
+not a generated parser. Diagnostics tests use the same boundary. Run
+the README examples in the marked table with `cargo test --test cli readme::`.
+
+To reproduce the Coverage job with the repository toolchain:
+
+```sh
+rustup component add llvm-tools-preview
+cargo install --locked --version 0.9.2 cargo-llvm-cov
+make coverage
+```
+
+Open `target/coverage/html/index.html` for annotated source or read
+`target/coverage/summary.txt`. CI publishes the summary and a
+`workspace-coverage` artifact (14 days). The report excludes generated
+`mrn_parser.rs`, not the handwritten lexer or parser adapter. Inline unit
+tests can contribute to these counts. Compare like platforms and toolchains;
+coverage is informational, not a minimum percentage. Failed tests or report
+generation still fail the job.

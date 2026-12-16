@@ -45,7 +45,7 @@ pub struct TimeStampSortArgs {
     #[arg(short = 'd')]
     dir: PathBuf,
 
-    #[arg(help = "Do not effect any changes on the filesystem.")]
+    #[arg(help = "Preview the plan without changing the filesystem.")]
     #[arg(long = "dry-run")]
     dry_run: bool,
 
