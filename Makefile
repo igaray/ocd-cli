@@ -7,7 +7,20 @@ usage:
 	@echo "    build:     build the command"
 	@echo "    install:   build in release mode and install ocd with cargo install"
 	@echo "    uninstall: remove the ocd installed by cargo install"
+	@echo "    coverage:  run workspace tests and write text and HTML coverage reports"
 	@echo "    complexity: rank functions by cognitive complexity"
+
+# Report handwritten workspace code only. Keep the lexer and parser adapter.
+COVERAGE_DIR := target/coverage
+COVERAGE_FILTER := --ignore-filename-regex '(^|/)mrn_parser\.rs$$'
+
+.PHONY: coverage
+coverage:
+	cargo llvm-cov --workspace --locked --no-report
+	mkdir -p $(COVERAGE_DIR)
+	cargo llvm-cov report $(COVERAGE_FILTER) --summary-only > $(COVERAGE_DIR)/summary.txt
+	@cat $(COVERAGE_DIR)/summary.txt
+	cargo llvm-cov report $(COVERAGE_FILTER) --html --output-dir $(COVERAGE_DIR)
 
 .PHONY: build
 build:
