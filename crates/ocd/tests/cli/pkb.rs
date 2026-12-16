@@ -43,6 +43,25 @@ fn bmcleaner_accepts_bare_file_names() {
 }
 
 #[test]
+fn bmcleaner_rejects_aliases_before_publishing_either_file() {
+    let dir = tree(&[]);
+    dir.child("in.md").write_str("original").unwrap();
+    dir.child("nested").create_dir_all().unwrap();
+    for (output, log, message) in [
+        ("out.md", "nested/../in.md", "input and log"),
+        ("out.md", "nested/../out.md", "output and log"),
+    ] {
+        ocd(&dir)
+            .args(["pkb", "bmcleaner", "in.md", output, log])
+            .assert()
+            .code(1)
+            .stderr(predicate::str::contains(message));
+        dir.child("in.md").assert("original");
+        dir.child("out.md").assert(predicate::path::missing());
+    }
+}
+
+#[test]
 fn unimplemented_subcommands_fail() {
     for subcommand in ["id3", "lphc", "lphs"] {
         ocd(&tree(&[]))

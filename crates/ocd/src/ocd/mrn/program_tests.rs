@@ -27,6 +27,27 @@ fn pair(from: &str, to: &str) -> (String, String) {
 }
 
 #[test]
+fn casing_and_word_boundaries_preserve_the_extension() {
+    for (rules, original, expected) in [
+        ("ct", "hello-world", "Hello World"),
+        ("cs", "hELLO   WORLD", "Hello world"),
+        ("jc", "hello world", "HelloWorld"),
+        ("jk", "HelloWorld", "hello-world"),
+        ("js", "HelloWorld", "hello_world"),
+        ("sc", "helloWorld", "Hello World"),
+        ("sk", "hello-world", "Hello World"),
+        ("ss", "hello_world", "Hello World"),
+    ] {
+        let file = format!("{original}.TXT");
+        assert_eq!(
+            renames(rules, &[&file]),
+            [pair(&file, &format!("{expected}.TXT"))],
+            "{rules}"
+        );
+    }
+}
+
+#[test]
 fn instructions_apply_in_order_and_keep_the_extension() {
     assert_eq!(
         renames("cl,rsu", &["dir/Hello World.TXT"]),
