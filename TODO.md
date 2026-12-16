@@ -5,16 +5,16 @@ TODO:
   - [ ] use tracing for logging
     - https://github.com/igaray/ocd-cli/issues/36
   - DOCUMENT
-    - [ ] add examples to README
+    - [x] add tested MRN examples to README
       - https://github.com/igaray/ocd-cli/issues/50
   - TESTING
-    - [ ] setup ci coverage
-      - https://github.com/igaray/ocd-cli/issues/42
-    - [ ] add failure tests to lexer
+    - [x] publish workspace coverage in CI
+      - https://github.com/igaray/ocd-cli/issues/43
+    - [x] add failure tests to lexer
       - https://github.com/igaray/ocd-cli/issues/20
-    - [ ] add failure tests to lalrpop parser
+    - [x] add failure tests for invalid rules
       - https://github.com/igaray/ocd-cli/issues/21
-    - [ ] move lalrpop tests to main mrn module and make parser-implementation agnostic, and use test cases to test the different parsers.
+    - [x] test the MRN language through parse_program independently of the parser backend.
       - https://github.com/igaray/ocd-cli/issues/49
   - MRN
     - [ ] move thread rng from pattern_match module to config

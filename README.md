@@ -485,6 +485,28 @@ apply to every crate.
 ```sh
 cargo fmt --all --check
 cargo lint              # clippy, whole workspace, all targets, -D warnings
-cargo test --workspace
+cargo test --workspace --locked
 make complexity         # rank functions by cognitive complexity
 ```
+
+### Testing and coverage
+
+Add grammar examples to `mrn/language_tests.rs` using `parse_program`,
+not a generated parser. Diagnostics tests use the same boundary. Run
+the README examples in the marked table with `cargo test --test cli readme::`.
+
+To reproduce the Coverage job with the repository toolchain:
+
+```sh
+rustup component add llvm-tools-preview
+cargo install --locked --version 0.9.2 cargo-llvm-cov
+make coverage
+```
+
+Open `target/coverage/html/index.html` for annotated source or read
+`target/coverage/summary.txt`. CI publishes the summary and a
+`workspace-coverage` artifact (14 days). The report excludes generated
+`mrn_parser.rs`, not the handwritten lexer or parser adapter. Inline unit
+tests can contribute to these counts. Compare like platforms and toolchains;
+coverage is informational, not a minimum percentage. Failed tests or report
+generation still fail the job.

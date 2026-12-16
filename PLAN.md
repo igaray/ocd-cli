@@ -10,8 +10,7 @@ gh issue list --repo igaray/ocd-cli --state open --limit 200 \
 ```
 
 The repository had 19 open issues at the time of the snapshot. `README.md` has
-no TODO section; the backlog is in `TODO.md`. README's incomplete MRN
-explanations and examples are tracked by issue #50 and Phase 5 below.
+no TODO section; the backlog is in `TODO.md`. Phase 5 addresses the MRN documentation gaps tracked by #50.
 
 ## Sources of pending work
 
@@ -31,16 +30,15 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7 decision |
 | [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2, done in PR #60 |
 | [#38](https://github.com/igaray/ocd-cli/issues/38) | Refactor replace | Phase 7 decision |
-| [#43](https://github.com/igaray/ocd-cli/issues/43) | Setup CI coverage | Phase 5 |
+| [#43](https://github.com/igaray/ocd-cli/issues/43) | Setup CI coverage | Phase 5, done in PR #63 |
 | [#47](https://github.com/igaray/ocd-cli/issues/47) | Collapse tss into mrn | Phase 7 decision |
 | [#48](https://github.com/igaray/ocd-cli/issues/48) | Add ratatui | Phase 6 |
-| [#49](https://github.com/igaray/ocd-cli/issues/49) | Make parsing tests parser agnostic | Phase 5 decision |
-| [#50](https://github.com/igaray/ocd-cli/issues/50) | Extensively document MRN and add examples | Phase 5 |
+| [#49](https://github.com/igaray/ocd-cli/issues/49) | Make parsing tests parser agnostic | Phase 5, done in PR #63 |
+| [#50](https://github.com/igaray/ocd-cli/issues/50) | Extensively document MRN and add examples | Phase 5, done in PR #63 |
 | [#51](https://github.com/igaray/ocd-cli/issues/51) | ID3 Fixer | Phase 8 |
 | [#52](https://github.com/igaray/ocd-cli/issues/52) | Elephant | Phase 8 |
 
-Issue #38 conflicts with its historical checkbox state, and #49 has a stale multi-parser premise. Closed issues are not work items. `TODO.md` incorrectly links coverage
-to closed issue #42; the open coverage issue is #43.
+Issue #38 conflicts with its historical checkbox state. Closed issues are not work items.
 
 ## Phase 1 — Prevent data loss and surface failures
 
@@ -251,7 +249,17 @@ new dependencies or changes to date inference.
 
 ## Phase 5 — Documentation, test organization, and CI coverage
 
-Issues #50, #49 and #43. Work in review order:
+Implemented in [PR #63](https://github.com/igaray/ocd-cli/pull/63) for #50, #49 and #43.
+
+Local baseline (macOS arm64, Rust 1.100.1, cargo-llvm-cov 0.9.2):
+before targeted tests, 95.09% lines, 93.50% functions, 92.96% regions.
+After testing MRN word transformations, bookmark path aliases and local HTTP
+responses, 96.17% lines, 94.39% functions, 93.70% regions. Generated
+`mrn_parser.rs` excluded; inline tests included. These are not branch
+coverage figures. Review uncovered behavior in the artifact before setting
+a threshold; first collect comparable Linux runs across several changes.
+
+Completed work:
 
 1. Fix stale CLI help and refresh README excerpts. GLOB is positional;
    lowercase florbs and position-first inserts are already supported.
