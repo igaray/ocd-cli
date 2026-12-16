@@ -40,10 +40,6 @@ mod transform;
 mod transform_tests;
 
 pub fn run(config: &MassRenameArgs) -> Result<()> {
-    if config.verbosity() >= Verbosity::Silent {
-        println!("Verbosity: {:?}", config.verbosity());
-    }
-
     // Parse instructions
     let program = parse_program(&config.input)
         .map_err(|diagnostic| anyhow!(diagnostic.render(&config.input, color_on_stderr())))?;

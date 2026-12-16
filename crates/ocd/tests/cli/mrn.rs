@@ -11,7 +11,7 @@ use predicates::prelude::*;
 #[test]
 fn dry_run_prints_the_plan_and_changes_nothing() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "sub/Inner File.txt"]);
-    let expected = "Verbosity: Low\n./Hello World.TXT renamed to ./hello_world.TXT\n";
+    let expected = "./Hello World.TXT renamed to ./hello_world.TXT\n";
     ocd(&dir)
         .args(["mrn", "--dry-run", "cl,rsu"])
         .assert()
@@ -102,7 +102,7 @@ fn glob_limits_the_files_renamed() {
 #[test]
 fn dir_option_selects_the_directory() {
     let dir = tree(&["Outer File.txt", "inner/Inner File.txt"]);
-    let expected = "Verbosity: Low\ninner/Inner File.txt renamed to inner/Inner_File.txt\n";
+    let expected = "inner/Inner File.txt renamed to inner/Inner_File.txt\n";
     ocd(&dir)
         .args(["mrn", "--yes", "--dir", "inner", "rsu"])
         .assert()
@@ -114,15 +114,15 @@ fn dir_option_selects_the_directory() {
     );
 }
 
-/// CURRENT BEHAVIOR: `--silent` hides the plan but still prints the verbosity line.
 #[test]
-fn silent_prints_only_the_verbosity_line() {
+fn silent_renames_without_output() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
         .args(["mrn", "--yes", "--silent", "rsu"])
         .assert()
         .success()
-        .stdout("Verbosity: Silent\n");
+        .stdout("")
+        .stderr("");
     assert_eq!(listing(&dir), ["One_File.txt"]);
 }
 
@@ -136,7 +136,7 @@ fn invalid_rules_fail_without_touching_files() {
             .args(["mrn", "--yes", rules])
             .assert()
             .code(1)
-            .stdout("Verbosity: Low\n")
+            .stdout("")
             .stderr(predicate::str::starts_with("Error: invalid rules: "));
     }
     assert_eq!(listing(&dir), ["One File.txt"]);
