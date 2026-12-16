@@ -2,34 +2,32 @@
 use crate::ocd::plan::{Action, Plan};
 use std::path::Path;
 
-/// One line per action, with sources and destinations in aligned columns.
+/// One line per action, with source names padded to the same width.
 pub(super) fn render_short(plan: &Plan) -> String {
-    let widest = |lengths: &mut dyn Iterator<Item = usize>| lengths.max().unwrap_or(0);
-    let msl = widest(&mut plan.actions.keys().map(|src| path_length(src)));
-    let mdl = widest(
-        &mut plan
-            .actions
-            .values()
-            .map(|action| path_length(action.path())),
-    );
+    let width = plan
+        .actions
+        .keys()
+        .map(|src| path_length(src))
+        .max()
+        .unwrap_or(0);
     let lines: Vec<String> = plan
         .actions
         .iter()
         .map(|(src, action)| {
             let verb = match action {
-                Action::Move { .. } => "moved to",
-                Action::Rename { .. } => "renamed to",
+                Action::Move { .. } => "move",
+                Action::Rename { .. } => "rename",
             };
             let (src, dst) = (src.display(), action.path().display());
-            format!("{src:<msl$} {verb} {dst:<mdl$}")
+            format!("{verb} {src:<width$} to {dst}")
         })
         .collect();
     text_of(&lines)
 }
 
-/// A block of lines per action, under a `Result:` heading.
+/// A block of lines per action, under a `Plan:` heading.
 pub(super) fn render_long(plan: &Plan) -> String {
-    let mut lines = vec!["-".repeat(80), "Result:".to_string()];
+    let mut lines = vec!["-".repeat(80), "Plan:".to_string()];
     for (src, action) in &plan.actions {
         match action {
             Action::Move { date_source, path } => {
@@ -87,16 +85,16 @@ mod tests {
     }
 
     #[test]
-    fn short_rendering_aligns_both_columns_in_source_order() {
+    fn short_rendering_pads_sources_in_source_order() {
         let mut plan = Plan::new();
         move_to(&mut plan, "./long name.jpg", "./2024-02-29");
         move_to(&mut plan, "./b.jpg", "./2021-03-03");
         rename(&mut plan, "./a.txt", "./c.txt");
         assert_eq!(
             render_short(&plan),
-            "./a.txt         renamed to ./c.txt     \n\
-             ./b.jpg         moved to ./2021-03-03\n\
-             ./long name.jpg moved to ./2024-02-29\n"
+            "rename ./a.txt         to ./c.txt\n\
+             move ./b.jpg         to ./2021-03-03\n\
+             move ./long name.jpg to ./2024-02-29\n"
         );
     }
 
@@ -105,7 +103,7 @@ mod tests {
         let mut plan = Plan::new();
         rename(&mut plan, "é", "x");
         rename(&mut plan, "ab", "y");
-        assert_eq!(render_short(&plan), "ab renamed to y\né  renamed to x\n");
+        assert_eq!(render_short(&plan), "rename ab to y\nrename é  to x\n");
     }
 
     #[test]
@@ -115,7 +113,7 @@ mod tests {
         move_to(&mut plan, "./b.jpg", "./2021-03-03");
         let rule = "-".repeat(80);
         let expected = format!(
-            "{rule}\nResult:\n  rename\n    - ./a.txt\n    + ./c.txt\n  move\n    \
+            "{rule}\nPlan:\n  rename\n    - ./a.txt\n    + ./c.txt\n  move\n    \
              * date source: Some(Path)\n    - ./b.jpg\n    > ./2021-03-03\n"
         );
         assert_eq!(render_long(&plan), expected);

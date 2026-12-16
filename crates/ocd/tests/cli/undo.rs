@@ -22,7 +22,7 @@ fn run_undo(dir: &assert_fs::TempDir) {
 fn undo_script_reverses_renames_last_first() {
     let dir = tree(&["One File.txt", "Two File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--undo", "rsu"])
+        .args(["mrn", "-v", "--yes", "--undo", "rsu"])
         .assert()
         .success()
         .stdout(predicate::str::contains("Creating undo script.\n"));

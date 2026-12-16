@@ -37,7 +37,7 @@ pub struct Execution {
 pub fn carry_out(plan: &Plan, output: &Output, options: Execution) -> Result<()> {
     preflight::check(plan)?;
     output.plan(plan);
-    if options.dry_run {
+    if plan.actions.is_empty() || options.dry_run {
         return Ok(());
     }
     if options.undo {

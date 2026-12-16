@@ -11,7 +11,7 @@ use predicates::prelude::*;
 #[test]
 fn dry_run_prints_the_plan_and_changes_nothing() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "sub/Inner File.txt"]);
-    let expected = "./Hello World.TXT renamed to ./hello_world.TXT\n";
+    let expected = "rename ./Hello World.TXT to ./hello_world.TXT\n";
     ocd(&dir)
         .args(["mrn", "--dry-run", "cl,rsu"])
         .assert()
@@ -102,7 +102,7 @@ fn glob_limits_the_files_renamed() {
 #[test]
 fn dir_option_selects_the_directory() {
     let dir = tree(&["Outer File.txt", "inner/Inner File.txt"]);
-    let expected = "inner/Inner File.txt renamed to inner/Inner_File.txt\n";
+    let expected = "rename inner/Inner File.txt to inner/Inner_File.txt\n";
     ocd(&dir)
         .args(["mrn", "--yes", "--dir", "inner", "rsu"])
         .assert()

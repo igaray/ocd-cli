@@ -1,6 +1,7 @@
 //! CLI presentation policy shared by MRN and TSS.
 mod mrn;
 mod plan;
+
 use crate::ocd::options::Verbosity;
 use crate::ocd::plan::Plan;
 
@@ -15,15 +16,26 @@ impl Output {
     }
 
     pub(crate) fn plan(&self, plan: &Plan) {
+        let count = plan.actions.len();
+        if count == 0 {
+            if self.verbosity >= Verbosity::Medium {
+                println!("No changes planned.");
+            }
+            return;
+        }
         match self.verbosity {
             Verbosity::Silent => {}
             Verbosity::Low | Verbosity::Medium => print!("{}", plan::render_short(plan)),
             Verbosity::High | Verbosity::Debug => print!("{}", plan::render_long(plan)),
         }
+        if self.verbosity >= Verbosity::Medium {
+            let noun = if count == 1 { "action" } else { "actions" };
+            println!("\n{count} {noun} planned.");
+        }
     }
 
     pub(crate) fn creating_undo_script(&self) {
-        if !self.verbosity.is_silent() {
+        if self.verbosity >= Verbosity::Medium {
             println!("Creating undo script.");
         }
     }

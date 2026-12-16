@@ -30,10 +30,6 @@ impl Verbosity {
             (false, _) => Self::Debug,
         }
     }
-
-    pub(crate) const fn is_silent(self) -> bool {
-        matches!(self, Self::Silent)
-    }
 }
 
 impl fmt::Display for Verbosity {
