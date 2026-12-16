@@ -169,11 +169,44 @@ so it is also correct when an operation failed part way. Nothing is written for
 An existing `undo.sh` is never overwritten: move it away first.
 
 ### Rewrite instructions
-The `INPUT` argument is a string of comma-separated rewrite instructions.
+Pass the comma-separated rules as **one** argument. MRN applies them from
+left to right to each selected name. Use double quotes around the rules in
+a POSIX shell and single quotes around text inside them. A comma inside
+quoted text is literal. There is no escape for a single quote in rule text.
+An empty program changes nothing; a trailing comma is allowed.
+
+By default MRN selects files directly under `--dir` (the current directory
+if omitted). Use `--mode directories` or `--mode all` to include directories.
+`--recurse` visits descendants, not the root. A positional glob after the
+rules replaces recursive discovery; quote it so the shell does not expand it.
+Use `**/*.mp3` to match recursively with a glob.
+
+| Rule | Effect on the current stem |
+|---|---|
+| `s` | Keep runs of ASCII letters and digits, joined by single spaces. Non-ASCII letters are separators, not transliterated. |
+| `cl`, `cu` | Lowercase or uppercase the text. |
+| `ct`, `cs` | Title Case or Sentence case. |
+| `jc`, `jk`, `js` | Join words as UpperCamelCase, kebab-case or snake_case. |
+| `sc`, `sk`, `ss` | Split words into Title Case. All three use the same word boundaries. |
+| `r 'old' 'new'` | Replace every literal occurrence, case-sensitively. Use `''` to remove matches. |
+| `i 2 'x'`, `i end 'x'` | Insert before character 2 or append. |
+| `d 2 5`, `d 2 end` | Delete characters 2 through 4 or everything from 2 onward. |
+| `em 'txt'`, `er` | Set or remove the extension instead of editing the stem. |
+| `p 'match' 'replacement'` | Capture and rearrange fields (see below). |
+| `o` | Prompt for field indexes (see Interactive Reorder). |
+
+Replacement shortcuts use `r` followed by the old and new separator:
+`d` dash, `p` period, `s` space, `u` underscore. For example, `rsu` is
+`r ' ' '_'` and `rus` reverses that substitution.
+
+Positions start at zero and count Unicode scalar values, not bytes or
+grapheme clusters. Combining marks count separately. Positions beyond a
+stem clamp to its end. Equal deletion bounds do nothing; reversed bounds
+are errors.
 
 Example:
 ```bash
-$ ocd mrn "cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'"
+$ ocd mrn --dry-run "cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
 
 Instructions change the name without its extension. The extension is the text
@@ -184,7 +217,10 @@ A period that an instruction puts into the name is part of the name:
 
 The new name must be a plain file name: a rule cannot move a file to another
 directory or leave it without a name. This is checked once, on the name that
-the whole program gives.
+the whole program gives. Names must be UTF-8. Before execution, even in a
+dry run, MRN rejects duplicate or occupied destinations, rename chains,
+swaps and selecting both a directory and a descendant for renaming.
+Use `--git` to move tracked paths with `git mv`.
 
 An invalid rule is reported before any file is read, with the place in the
 rules that is wrong:
@@ -285,11 +321,10 @@ Example: `p '{A} {N}' 'S01E0{2} - {1}.final'` renames `pilot 7.mkv` to
 
 ### Interactive Reorder
 
-The interactive reorder instruction will pause processing of the instruction
-sequence, the filename will be split along whitespace into fields and the fields
-numbered and shown the user will be prompted for a sequence of numbers.
-The resulting new filename will be constructed by concatenating the selected
-fields in the order given, allowing the user to reorder the fields.
+The `o` instruction splits the stem at each space and displays one-based
+indexes. Enter indexes separated by single spaces. Selected fields are
+joined with spaces; omissions and repetitions are allowed. An invalid
+index aborts planning. Even a dry run requires input.
 
 ### Examples
 
