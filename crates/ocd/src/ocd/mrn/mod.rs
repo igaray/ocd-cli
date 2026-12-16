@@ -28,6 +28,8 @@ use std::path::Path;
 pub mod args;
 mod diagnostics;
 mod lalrpop;
+#[cfg(test)]
+mod language_tests;
 mod listing;
 mod name;
 mod pattern_match;
