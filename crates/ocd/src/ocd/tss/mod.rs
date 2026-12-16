@@ -301,11 +301,13 @@ mod tests {
             Ok(Some((DateSource::Filesystem, DATE)))
         })
         .unwrap();
-        let rendered = plan.render_long();
-        assert!(
-            rendered.contains("date source: Some(Filesystem)"),
-            "{rendered}"
-        );
+        assert!(matches!(
+            plan.actions.get(Path::new("./a.jpg")),
+            Some(Action::Move {
+                date_source: Some(DateSource::Filesystem),
+                ..
+            })
+        ));
     }
 
     #[test]

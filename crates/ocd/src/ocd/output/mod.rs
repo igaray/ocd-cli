@@ -1,4 +1,5 @@
 //! CLI presentation policy shared by MRN and TSS.
+mod plan;
 use crate::ocd::options::Verbosity;
 use crate::ocd::plan::Plan;
 
@@ -15,8 +16,8 @@ impl Output {
     pub(crate) fn plan(&self, plan: &Plan) {
         match self.verbosity {
             Verbosity::Silent => {}
-            Verbosity::Low | Verbosity::Medium => print!("{}", plan.render_short()),
-            Verbosity::High | Verbosity::Debug => print!("{}", plan.render_long()),
+            Verbosity::Low | Verbosity::Medium => print!("{}", plan::render_short(plan)),
+            Verbosity::High | Verbosity::Debug => print!("{}", plan::render_long(plan)),
         }
     }
 
