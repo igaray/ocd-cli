@@ -355,7 +355,10 @@ The `path` source uses the first candidate it finds. If it is not a valid calend
 date, TSS reports the date and path and stops before moving any files. For
 example, `trip-2023-02-29-to-2024-03-01.jpg` is an error, not a March photo.
 This includes out-of-range months and days such as `2024-13-01` or `2024-01-32`.
-Valid dates produce directories named `YYYY-MM-DD`.
+TSS groups files in `YYYY-MM-DD` directories directly under the selected
+root, even during recursive sorts. Files already in their destination
+directory are left alone. If a different file would overwrite one of them,
+TSS rejects the whole plan, including in `--dry-run`.
 
 ## PKB: Personal Knowledge Base Utilities
 

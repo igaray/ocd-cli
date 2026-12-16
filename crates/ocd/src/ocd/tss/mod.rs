@@ -150,9 +150,13 @@ fn plan_moves(
         if is_image(&file, extensions)
             && let Some((source, date)) = date_of(&file)?
         {
+            let destination = date_directory(dir, date);
+            if file.parent() == Some(destination.as_path()) {
+                continue;
+            }
             let action = Action::Move {
                 date_source: Some(source),
-                path: date_directory(dir, date),
+                path: destination,
             };
             plan.insert(file, action);
         }

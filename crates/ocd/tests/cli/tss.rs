@@ -1,12 +1,11 @@
-//! Command-line behavior of `ocd tss`, pinned before refactoring.
-//! Tests marked CURRENT BEHAVIOR record output that is questionable but must
-//! change only on purpose.
+//! Command-line behavior of `ocd tss`.
 //!
 //! Only the filesystem-only test relies on the local creation day.
 
 use crate::common::listing;
 use crate::common::ocd;
 use crate::common::tree;
+use predicates::prelude::PredicateBooleanExt;
 
 const IMAGES: [&str; 3] = [
     "20240229_x.png",
@@ -29,6 +28,17 @@ fn invalid_first_date_aborts_before_any_move() {
             "./trip-2023-02-29-to-2024-03-01.jpg",
         ));
     assert_eq!(listing(&dir), images);
+}
+
+#[test]
+fn undated_images_without_exif_stay_put_without_an_undo_script() {
+    let dir = tree(&["holiday.jpg"]);
+    ocd(&dir)
+        .args(["tss", "--yes", "--undo", "--source", "exif"])
+        .assert()
+        .success()
+        .stdout("");
+    assert_eq!(listing(&dir), ["holiday.jpg"]);
 }
 
 #[test]
@@ -242,7 +252,32 @@ fn hidden_root_is_honored_but_hidden_descendants_are_skipped() {
     }
 }
 
-/// CURRENT BEHAVIOR: files found in subdirectories move to date directories
+#[test]
+fn recursive_sort_skips_sorted_images_and_is_a_no_op_on_rerun() {
+    let dir = tree(&["2024-02-29/keep.jpg", "20240229.png", "29 Feb 2024.jpg"]);
+    ocd(&dir)
+        .args(["tss", "--recurse", "--yes"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("keep.jpg").not());
+    let sorted = [
+        "2024-02-29/",
+        "2024-02-29/20240229.png",
+        "2024-02-29/29 Feb 2024.jpg",
+        "2024-02-29/keep.jpg",
+    ];
+    assert_eq!(listing(&dir), sorted);
+    for mode in ["--dry-run", "--yes"] {
+        ocd(&dir)
+            .args(["tss", "--recurse", "--undo", mode])
+            .assert()
+            .success()
+            .stdout("");
+        assert_eq!(listing(&dir), sorted);
+    }
+}
+
+/// Files found in subdirectories move to date directories
 /// directly below the directory `tss` runs in, not next to the file.
 #[test]
 fn recurse_moves_images_from_subdirectories_to_the_top() {
@@ -286,16 +321,42 @@ fn source_requires_known_values() {
     assert_eq!(listing(&dir), ["20240229_x.png"]);
 }
 
-#[test]
-fn source_order_overrides_the_default_and_stops_at_the_first_date() {
-    let image = "20240229.tif";
-    let dir = tree(&[image]);
+fn tiff_with_timestamp(timestamp: &[u8; 20]) -> Vec<u8> {
     // Little-endian TIFF: primary IFD at 8 points to the EXIF IFD at 26.
     // Its DateTimeOriginal tag points to the 20-byte ASCII value at 44.
     let tiff = b"II\x2a\0\x08\0\0\0\
         \x01\0\x69\x87\x04\0\x01\0\0\0\x1a\0\0\0\0\0\0\0\
-        \x01\0\x03\x90\x02\0\x14\0\0\0\x2c\0\0\0\0\0\0\0\
-        2021:03:15 12:00:00\0";
+        \x01\0\x03\x90\x02\0\x14\0\0\0\x2c\0\0\0\0\0\0\0";
+    [tiff.as_slice(), timestamp.as_slice()].concat()
+}
+
+#[test]
+fn invalid_exif_date_falls_back_to_path_but_only_if_selected() {
+    let image = "20240229.tif";
+    let dir = tree(&[image]);
+    let tiff = tiff_with_timestamp(b"2023:02:29 12:00:00\0");
+    std::fs::write(dir.path().join(image), &tiff).unwrap();
+    ocd(&dir)
+        .args(["tss", "--yes", "--source", "exif", "--undo"])
+        .assert()
+        .success()
+        .stdout("");
+    assert_eq!(listing(&dir), [image]);
+    ocd(&dir)
+        .args(["tss", "--yes", "--source", "exif,path"])
+        .assert()
+        .success();
+    assert_eq!(
+        std::fs::read(dir.path().join("2024-02-29/20240229.tif")).unwrap(),
+        tiff
+    );
+}
+
+#[test]
+fn source_order_overrides_the_default_and_stops_at_the_first_date() {
+    let image = "20240229.tif";
+    let dir = tree(&[image]);
+    let tiff = tiff_with_timestamp(b"2021:03:15 12:00:00\0");
     std::fs::write(dir.path().join(image), tiff).unwrap();
 
     for (args, expected) in [

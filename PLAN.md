@@ -22,7 +22,7 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | [#19](https://github.com/igaray/ocd-cli/issues/19) | Improve insert error message | Phase 2, done in PR #60 |
 | [#20](https://github.com/igaray/ocd-cli/issues/20) | Add failure tests to lexer | Phase 2, done in PR #60 |
 | [#21](https://github.com/igaray/ocd-cli/issues/21) | Add failure tests to parser | Phase 2, done in PR #60 |
-| [#25](https://github.com/igaray/ocd-cli/issues/25) | Add tests to tss | Phase 3 |
+| [#25](https://github.com/igaray/ocd-cli/issues/25) | Add tests to tss | Phase 3, done in PR #61 |
 | [#28](https://github.com/igaray/ocd-cli/issues/28) | Table output | Phase 6 |
 | [#29](https://github.com/igaray/ocd-cli/issues/29) | Progress bar while renaming | Phase 6 |
 | [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4 |
@@ -176,9 +176,9 @@ Phase 6.
 
 ## Phase 3 — TSS completion and tests
 
-This phase covers #25 and the unfinished TSS options in `TODO.md`.
+Implemented in [PR #61](https://github.com/igaray/ocd-cli/pull/61), covering #25 and both TSS options in `TODO.md`.
 
-### Already in main
+### Baseline before Phase 3
 
 - Shared date parsing uses named captures. Phase 2 fixed numeric and repeated
   MRN `{D}` captures. Dates are displayed as `YYYY-MM-DD`.
@@ -187,10 +187,7 @@ This phase covers #25 and the unfinished TSS options in `TODO.md`.
 - EXIF parsing already guards against empty ASCII vectors and invalid UTF-8.
 - TSS builds a plan and uses shared preflight, dry run, Git and undo handling.
 
-### Remaining work, in review order
-
-One commit per item. Include tests with each change and stop for review
-before starting the next item.
+### Completed work, in review order
 
 1. **Validate calendar dates (done in PR #61).** Replaced the unchecked `Date` struct with
    `chrono::NaiveDate`. Use the first date candidate, not the first valid
@@ -223,10 +220,12 @@ before starting the next item.
 8. **Skip hidden descendants (done in PR #61).** Use WalkDir's
    `filter_entry` to skip hidden files and prune hidden directories. Honor
    an explicitly selected hidden root. Test both recursive and shallow walks.
-9. **Complete #25 integration coverage.** Check source ordering and exclusion,
-   EXIF fallback, dated paths, filtering, recursion, undated files, padded
-   destinations, multiple files per date, already sorted files, dry runs and
-   collisions. Add regression tests for any gaps left by steps 1–8.
+9. **Complete #25 integration coverage (done in PR #61).** CLI tests cover
+   ordered and restricted sources, invalid EXIF fallback, dated ancestors,
+   extension filters, hidden descendants, recursion, missing dates and padded
+   destinations. Recursive reruns skip files already in their date directory,
+   even when sorting other images into it. Dry runs and real runs still
+   refuse overwrites. Git and undo tests cover shared execution.
 
 Do not collapse TSS into MRN here; that is the separate #47 architecture
 choice in Phase 7.
@@ -441,7 +440,7 @@ commands.
 
 1. Phase 1: data-loss prevention and reliable errors.
 2. Phase 2: MRN correctness and parser failure coverage.
-3. Phase 3: finish and test TSS.
+3. Phase 3: finish and test TSS (implemented in PR #61).
 4. Phase 4: make output behavior consistent.
 5. Phase 5: document verified behavior and add coverage.
 6. Triage Phase 7 decisions and close/rewrite stale issues.
