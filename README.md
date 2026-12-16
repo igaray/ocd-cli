@@ -45,8 +45,8 @@ needed because the repository is a Cargo workspace: running
 `cargo install --path .` in its root fails with "found a virtual manifest".
 
 ### Usage
-```bash
-$ ocd
+```text
+$ ocd --help
 A swiss army knife of utilities to work with files.
 
 Usage: ocd <COMMAND>
@@ -66,7 +66,8 @@ Options:
 ```
 
 ## MRN: Mass ReNamer
-```bash
+```text
+$ ocd mrn --help
 Mass Re-Name
 
 Usage: ocd mrn [OPTIONS] <INPUT> [GLOB]
@@ -79,7 +80,7 @@ Arguments:
            cu                   Upper case
            ct                   Title case
            cs                   Sentence case
-           jc                   Join camel case
+           jc                   Join upper camel case
            jk                   Join kebab case
            js                   Join snake case
            sc                   Split camel case
@@ -101,10 +102,10 @@ Arguments:
            rus                  Replace underscores with spaces
            i <pos> <text>       Insert <text> before the character at <pos>
                                 <text> is a single-quote delimited string
-                                <pos> may be a non-negative integer or the keyword 'end'
+                                <pos> may be a non-negative integer or the unquoted keyword end
            d <index> <pos>      Delete from <index> up to, not including, <pos>
                                 <index> is a non-negative integer,
-                                <pos> may be a non-negative integer or the keyword 'end'
+                                <pos> may be a non-negative integer or the unquoted keyword end
                                 Positions count characters from 0. One past the end of
                                 a name is the end of that name.
            em <extension>       Change the extension, or add it if the file has none.
@@ -112,26 +113,21 @@ Arguments:
            er                   Remove the extension.
            o                    Interactive reorder, see documentation on use.
            p <match> <replace>  Pattern match, see documentation on use.
-  [GLOB]   Operate only on files matching the glob pattern, e.g. `-g \"*.mp3\"`.
-           If --dir is specified as well it will be concatenated with the glob pattern.
-           If --recurse is also specified it will be ignored.
+  [GLOB]   Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
+           Paths are relative to --dir. A glob takes precedence over --recurse.
 
 Options:
-  -v...                  Show a short plan by default. -v adds a summary, -vv shows details,
-                         -vvv or more also sends diagnostics to stderr.
-      --silent           Suppress plans and debug output, not prompts, warnings or errors.
-  -d, --dir <DIR>        Run inside a given directory.
-                         [default: ./]
-      --dry-run          Do not effect any changes on the filesystem.
-  -u, --undo             Create undo script.
-      --yes              Do not ask for confirmation.
-      --git              Rename files by calling `git mv`
-  -m, --mode <MODE>      Specified whether the rules are applied to directories,
-                         files or all.
-                         [default: files]
-                         [possible values: all, directories, files]
-  -r, --recurse          Recurse directories.
-  -h, --help             Print help
+  -v...              Show a short plan by default. -v adds a summary, -vv shows details,
+                     -vvv or more also sends diagnostics to stderr.
+      --silent       Suppress plans and debug output, not prompts, warnings or errors.
+  -d, --dir <DIR>    Run inside a given directory. [default: ./]
+      --dry-run      Preview the plan without changing the filesystem.
+  -u, --undo         Create undo script.
+      --yes          Do not ask for confirmation.
+      --git          Rename files by calling `git mv`
+  -m, --mode <MODE>  Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
+  -r, --recurse      Recurse directories.
+  -h, --help         Print help
 ```
 
 ### Verbosity
@@ -287,7 +283,7 @@ replace pattern.
 Example: `p '{A} {N}' 'S01E0{2} - {1}.final'` renames `pilot 7.mkv` to
 `S01E07 - pilot.final.mkv`.
 
-### Interative Reorder
+### Interactive Reorder
 
 The interactive reorder instruction will pause processing of the instruction
 sequence, the filename will be split along whitespace into fields and the fields

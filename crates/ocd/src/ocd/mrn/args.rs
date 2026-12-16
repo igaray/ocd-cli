@@ -29,7 +29,7 @@ pub struct MassRenameArgs {
     #[arg(short = 'd')]
     pub(super) dir: PathBuf,
 
-    #[arg(help = "Do not effect any changes on the filesystem.")]
+    #[arg(help = "Preview the plan without changing the filesystem.")]
     #[arg(long = "dry-run")]
     pub(super) dry_run: bool,
 
@@ -47,7 +47,7 @@ pub struct MassRenameArgs {
     pub(super) git: bool,
 
     #[arg(default_value = "files")]
-    #[arg(help = "Specified whether the rules are applied to directories, files or all.")]
+    #[arg(help = "Specify whether the rules are applied to directories, files or all.")]
     #[arg(short = 'm')]
     #[arg(long)]
     pub(super) mode: Mode,
@@ -64,7 +64,7 @@ cl                   Lower case
 cu                   Upper case
 ct                   Title case
 cs                   Sentence case
-jc                   Join camel case
+jc                   Join upper camel case
 jk                   Join kebab case
 js                   Join snake case
 sc                   Split camel case
@@ -86,10 +86,10 @@ rup                  Replace underscores with periods
 rus                  Replace underscores with spaces
 i <pos> <text>       Insert <text> before the character at <pos>
                      <text> is a single-quote delimited string
-                     <pos> may be a non-negative integer or the keyword 'end'
+                     <pos> may be a non-negative integer or the unquoted keyword end
 d <index> <pos>      Delete from <index> up to, not including, <pos>
                      <index> is a non-negative integer,
-                     <pos> may be a non-negative integer or the keyword 'end'
+                     <pos> may be a non-negative integer or the unquoted keyword end
                      Positions count characters from 0. One past the end of
                      a name is the end of that name.
 em <extension>       Change the extension, or add it if the file has none.
@@ -100,9 +100,8 @@ p <match> <replace>  Pattern match, see documentation on use."#)]
     pub(super) input: String,
 
     #[arg(
-        help = r#"Operate only on files matching the glob pattern, e.g. `-g \"*.mp3\"`.
-If --dir is specified as well it will be concatenated with the glob pattern.
-If --recurse is also specified it will be ignored."#
+        help = r#"Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
+Paths are relative to --dir. A glob takes precedence over --recurse."#
     )]
     pub(super) glob: Option<String>,
 }
