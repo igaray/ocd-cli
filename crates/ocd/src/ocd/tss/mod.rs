@@ -93,10 +93,8 @@ impl Speaker for TimeStampSortArgs {
 }
 
 pub fn run(config: &TimeStampSortArgs) -> Result<()> {
-    // Initialize plan
-    let plan = create_plan(config)?;
-
     let output = Output::new(config.verbosity());
+    let plan = create_plan(config, &output)?;
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,
@@ -107,7 +105,7 @@ pub fn run(config: &TimeStampSortArgs) -> Result<()> {
 
 /// Walks the directory and plans a move for every regular file that
 /// [`plan_moves`] accepts.
-fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
+fn create_plan(config: &TimeStampSortArgs, output: &Output) -> Result<Plan> {
     let max_depth = if config.recurse { usize::MAX } else { 1 };
     let walker = WalkDir::new(&config.dir)
         .max_depth(max_depth)
@@ -123,16 +121,20 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
         }
     }
     let sources = unique_sources(&config.source);
-    Ok(plan_moves(&config.dir, files, &config.extensions, |path| {
-        find_date(path, &sources)
-    })?
-    .with_git(config.git))
+    output.date_sources(&sources);
+    Ok(
+        plan_moves(output, &config.dir, files, &config.extensions, |path| {
+            find_date(path, &sources, output)
+        })?
+        .with_git(config.git),
+    )
 }
 
 /// Plans a move below `dir` for each selected image with a date. The walker
 /// has already excluded hidden descendants. `date_of`
 /// decides where dates come from, so this function does not read the files.
 fn plan_moves(
+    output: &Output,
     dir: &Path,
     files: impl IntoIterator<Item = PathBuf>,
     extensions: &[impl AsRef<OsStr>],
@@ -140,19 +142,25 @@ fn plan_moves(
 ) -> Result<Plan> {
     let mut plan = Plan::new();
     for file in files {
-        if is_image(&file, extensions)
-            && let Some((source, date)) = date_of(&file)?
-        {
-            let destination = date_directory(dir, date);
-            if file.parent() == Some(destination.as_path()) {
-                continue;
-            }
-            let action = Action::Move {
+        if !is_image(&file, extensions) {
+            continue;
+        }
+        let Some((source, date)) = date_of(&file)? else {
+            output.skipped(&file, "no date");
+            continue;
+        };
+        let destination = date_directory(dir, date);
+        if file.parent() == Some(destination.as_path()) {
+            output.skipped(&file, "already sorted");
+            continue;
+        }
+        plan.insert(
+            file,
+            Action::Move {
                 date_source: Some(source),
                 path: destination,
-            };
-            plan.insert(file, action);
-        }
+            },
+        );
     }
     Ok(plan)
 }
@@ -194,13 +202,18 @@ fn unique_sources(requested: &[DateSource]) -> Vec<DateSource> {
 }
 
 /// Stop at the first usable date or error. Missing metadata is not an error.
-fn find_date(path: &Path, sources: &[DateSource]) -> Result<Option<(DateSource, NaiveDate)>> {
+fn find_date(
+    path: &Path,
+    sources: &[DateSource],
+    output: &Output,
+) -> Result<Option<(DateSource, NaiveDate)>> {
     for source in sources {
         let date = match source {
             DateSource::Path => path_date(path)?,
             DateSource::Exif => exif_date(path),
             DateSource::Filesystem => metadata_date(path),
         };
+        output.date_lookup(path, *source, date.map(|(_, day)| day));
         if date.is_some() {
             return Ok(date);
         }
@@ -212,6 +225,7 @@ fn find_date(path: &Path, sources: &[DateSource]) -> Result<Option<(DateSource, 
 mod tests {
     use super::*;
 
+    const SILENT: Output = Output::new(Verbosity::Silent);
     const DATE: NaiveDate = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
 
     #[test]
@@ -226,7 +240,7 @@ mod tests {
     /// The planned moves as `(file, directory)`, with every file dated `DATE`.
     fn moves(dir: &str, files: &[&str]) -> Vec<(String, String)> {
         let files = files.iter().map(PathBuf::from);
-        let plan = plan_moves(Path::new(dir), files, &IMAGE_EXTENSIONS, |_| {
+        let plan = plan_moves(&SILENT, Path::new(dir), files, &IMAGE_EXTENSIONS, |_| {
             Ok(Some((DateSource::Exif, DATE)))
         })
         .unwrap();
@@ -290,14 +304,17 @@ mod tests {
     #[test]
     fn files_without_a_date_are_not_planned() {
         let files = vec![PathBuf::from("./a.jpg")];
-        let plan = plan_moves(Path::new("."), files, &IMAGE_EXTENSIONS, |_| Ok(None)).unwrap();
+        let plan = plan_moves(&SILENT, Path::new("."), files, &IMAGE_EXTENSIONS, |_| {
+            Ok(None)
+        })
+        .unwrap();
         assert!(plan.actions.is_empty());
     }
 
     #[test]
     fn the_date_source_is_recorded_on_the_move() {
         let files = vec![PathBuf::from("./a.jpg")];
-        let plan = plan_moves(Path::new("."), files, &IMAGE_EXTENSIONS, |_| {
+        let plan = plan_moves(&SILENT, Path::new("."), files, &IMAGE_EXTENSIONS, |_| {
             Ok(Some((DateSource::Filesystem, DATE)))
         })
         .unwrap();
@@ -313,7 +330,7 @@ mod tests {
     #[test]
     fn a_failing_date_lookup_stops_planning() {
         let files = vec![PathBuf::from("./a.jpg")];
-        let failed = plan_moves(Path::new("."), files, &IMAGE_EXTENSIONS, |_| {
+        let failed = plan_moves(&SILENT, Path::new("."), files, &IMAGE_EXTENSIONS, |_| {
             anyhow::bail!("no date")
         });
         assert!(failed.is_err());

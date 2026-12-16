@@ -1,12 +1,13 @@
 //! CLI presentation policy shared by MRN and TSS.
 mod mrn;
 mod plan;
+mod tss;
 
 use crate::ocd::options::Verbosity;
 use crate::ocd::plan::Plan;
 
 #[derive(Debug)]
-pub(crate) struct Output {
+pub struct Output {
     verbosity: Verbosity,
 }
 

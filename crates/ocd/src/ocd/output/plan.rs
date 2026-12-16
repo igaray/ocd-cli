@@ -32,7 +32,9 @@ pub(super) fn render_long(plan: &Plan) -> String {
         match action {
             Action::Move { date_source, path } => {
                 lines.push("  move".to_string());
-                lines.push(format!("    * date source: {date_source:?}"));
+                if let Some(source) = date_source {
+                    lines.push(format!("    * date source: {source:?}"));
+                }
                 lines.push(format!("    - {}", src.display()));
                 lines.push(format!("    > {}", path.display()));
             }
@@ -114,7 +116,7 @@ mod tests {
         let rule = "-".repeat(80);
         let expected = format!(
             "{rule}\nPlan:\n  rename\n    - ./a.txt\n    + ./c.txt\n  move\n    \
-             * date source: Some(Path)\n    - ./b.jpg\n    > ./2021-03-03\n"
+             * date source: Path\n    - ./b.jpg\n    > ./2021-03-03\n"
         );
         assert_eq!(render_long(&plan), expected);
     }

@@ -103,13 +103,33 @@ fn high_verbosity_prints_the_long_plan_with_the_date_source() {
     let dir = tree(&["20240229_x.png"]);
     let rule = "-".repeat(80);
     let expected = format!(
-        "{rule}\nPlan:\n  move\n    * date source: Some(Path)\n    - ./20240229_x.png\n    > ./2024-02-29\n\n1 action planned.\n"
+        "{rule}\nPlan:\n  move\n    * date source: Path\n    - ./20240229_x.png\n    > ./2024-02-29\n\n1 action planned.\n"
     );
     ocd(&dir)
         .args(["tss", "--dry-run", "-vv"])
         .assert()
         .success()
         .stdout(expected);
+}
+
+#[test]
+fn debug_traces_only_attempted_sources() {
+    let dir = tree(&["20240229.jpg"]);
+    ocd(&dir)
+        .args([
+            "tss",
+            "--dry-run",
+            "-vvv",
+            "--source",
+            "exif,path,filesystem",
+        ])
+        .assert()
+        .success()
+        .stderr(
+            "Date sources: [Exif, Path, Filesystem]\n\
+                 ./20240229.jpg: Exif: no usable date\n\
+                 ./20240229.jpg: selected Path: 2024-02-29\n",
+        );
 }
 
 #[test]
