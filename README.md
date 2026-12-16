@@ -331,6 +331,45 @@ index aborts planning. Even a dry run requires input.
 
 ### Examples
 
+Each row starts in a fresh directory with just the indicated file. Run
+`ocd mrn --dry-run "RULES"`, substituting the middle column, to preview it.
+These rows double as CLI test fixtures.
+
+<!-- mrn-examples -->
+| Input | RULES | Output |
+|---|---|---|
+| `Hello World.TXT` | `cl,rsu` | `hello_world.TXT` |
+| `abc.txt` | `r 'b' ''` | `ac.txt` |
+| `Notes.md` | `em 'txt'` | `Notes.txt` |
+| `a.tar.gz` | `er,cu` | `A.TAR` |
+| `café.txt` | `d 0 3,i end '!'` | `é!.txt` |
+| `Track_07.mp3` | `cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'` | `07 track-FINAL.mp3` |
+| `20240229 Trip - 7.txt` | `p '{D} {X} - {N}' '{3} {2} {1}'` | `7 Trip 2024-02-29.txt` |
+| `pilot 7.mkv` | `p '{A} {N}' 'S01E0{2} - {1}.final'` | `S01E07 - pilot.final.mkv` |
+| `Clip.mp4` | `p '{X}' '{sng10+2,3}-{1}'` | `010-Clip.mp4` |
+| `Mix.wav` | `p '{X}' '{rng5-5,3}-{1}'` | `005-Mix.wav` |
+<!-- /mrn-examples -->
+
+For a larger collection, start with a preview. These are independent examples:
+
+```sh
+ocd mrn --dry-run cl '*.MP3'
+ocd mrn --dry-run --recurse js
+ocd mrn --dry-run --git rsu
+ocd tss --dry-run --extensions .heic,mov --source path
+```
+
+To try undo in a scratch directory containing `One File.txt`:
+
+```sh
+ocd mrn --dry-run --undo rsu  # preview only; no undo.sh yet
+ocd mrn --yes --undo rsu      # rename and record the operation
+sh undo.sh                    # restore One File.txt
+```
+
+Inspect the script before running it from the same directory. Move it
+aside before requesting another undo script.
+
 #### Interactive Reorder
 ```bash
 $ ls
