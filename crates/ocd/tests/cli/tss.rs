@@ -141,6 +141,52 @@ fn only_exact_image_extensions_move_and_keep_their_case() {
 }
 
 #[test]
+fn custom_extensions_replace_defaults_before_date_lookup() {
+    let dir = tree(&[
+        "20240229.HEIC",
+        "20240229.avif",
+        "20240229.Mov",
+        "20240229.notheic",
+        "20241301.jpg",
+    ]);
+    ocd(&dir)
+        .args([
+            "tss",
+            "--yes",
+            "--extensions",
+            ".heic,AVIF",
+            "--extensions",
+            "mov",
+        ])
+        .assert()
+        .success();
+    assert_eq!(
+        listing(&dir),
+        [
+            "2024-02-29/",
+            "2024-02-29/20240229.HEIC",
+            "2024-02-29/20240229.Mov",
+            "2024-02-29/20240229.avif",
+            "20240229.notheic",
+            "20241301.jpg",
+        ]
+    );
+}
+
+#[test]
+fn malformed_extension_lists_are_rejected_before_planning() {
+    let dir = tree(&["20240229.jpg"]);
+    for value in [".", "jpg,,png", "tar.gz", "dir/jpg"] {
+        ocd(&dir)
+            .args(["tss", "--yes", "--extensions", value])
+            .assert()
+            .code(2)
+            .stderr(predicates::str::contains("--extensions"));
+    }
+    assert_eq!(listing(&dir), ["20240229.jpg"]);
+}
+
+#[test]
 fn files_that_are_hidden_or_not_images_are_left_alone() {
     let dir = tree(&[
         ".2024-02-29.jpg",

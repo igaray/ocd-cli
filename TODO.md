@@ -69,7 +69,7 @@ TODO:
   - [x] FEAT select and order tss date sources with `--source`
         this is to allow controlling how the destination function works,
         mostly to disallow filesystem metadata
-  - [ ] (?) FEAT add an option to allow the user to specify which extensions are considered image files.
+  - [x] FEAT select file extensions for tss with `--extensions`
 - User interface
   - [ ] do something with the output of the external git command when using git to rename files.
   - [ ] review output wrt verbosity levels

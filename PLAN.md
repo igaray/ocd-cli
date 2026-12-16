@@ -217,7 +217,7 @@ before starting the next item.
    explicit `--source filesystem`. Skip files without a usable date.
 6. **Match extensions exactly (done in PR #61).** Ignore ASCII case. Accept `photo.JPG`
    but not `photo.notjpg` or `photo.jpg.bak`.
-7. **Implement `--extensions`.** Accept repeated and comma-separated values,
+7. **Implement `--extensions` (done in PR #61).** Accept repeated and comma-separated values,
    with or without a leading dot. Match as in step 6. Explicit values
    replace the defaults (`jpg,jpeg,tif,tiff,webp,png`).
 8. **Skip hidden descendants.** Simplify `is_hidden` and use WalkDir's

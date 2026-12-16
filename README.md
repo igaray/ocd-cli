@@ -306,9 +306,18 @@ rename
 ```
 
 ## TSS: Time Stamp Sorter
-TSS sorts images into date directories. It matches the final extension
+TSS sorts images into date directories. By default it matches the final extension
 against `jpg`, `jpeg`, `tif`, `tiff`, `webp` and `png`, ignoring ASCII case.
 For example, `photo.JPG` qualifies, but `photo.notjpg` and `photo.jpg.bak` do not.
+
+Use `--extensions` to **replace** the default list. Repeat the option or
+separate extensions with commas. A leading dot is optional. Only the final
+extension is matched; TSS preserves the original filename and capitalization.
+
+```sh
+ocd tss --extensions jpg,png
+ocd tss --extensions .heic,AVIF --extensions mov --source path
+```
 
 By default TSS tries `path`, `exif`,
 then `filesystem`. Use `--source` to replace that list. Repeat the option or
