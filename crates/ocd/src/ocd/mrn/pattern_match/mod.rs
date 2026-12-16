@@ -8,7 +8,7 @@
 use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::program::ReplacePattern;
 use crate::ocd::mrn::program::ReplacePatternComponent;
-use crate::ocd::options::Verbosity;
+use crate::ocd::output::Output;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
@@ -28,29 +28,25 @@ pub mod replace_pattern;
 /// the instruction does not apply to this file and the name is returned
 /// unchanged.
 pub fn apply(
-    verbosity: Verbosity,
+    output: &Output,
     index: usize,
     src: &Path,
     filename: &str,
     match_pattern: &MatchPattern,
     replace_pattern: &ReplacePattern,
 ) -> Result<String> {
-    let Some(florb_matches) = match_pattern
+    let captures = match_pattern
         .captures(filename)
-        .with_context(|| format!("failed to match {}", src.display()))?
-    else {
-        if verbosity == Verbosity::Debug {
-            println!("    Pattern {match_pattern:?} does not match {filename:?}: name kept");
-        }
+        .with_context(|| format!("failed to match {}", src.display()))?;
+    output.pattern(
+        filename,
+        match_pattern,
+        replace_pattern,
+        captures.as_deref(),
+    );
+    let Some(florb_matches) = captures else {
         return Ok(filename.to_string());
     };
-    if verbosity == Verbosity::Debug {
-        println!("    Pattern match instruction debug information:");
-        println!("        filename:        {filename:?}");
-        println!("        match_pattern:   {match_pattern:?}");
-        println!("        replace_pattern: {replace_pattern:?}");
-        println!("        florb matches:   {florb_matches:?}");
-    }
 
     let mut new_filename = String::new();
     for rpc in &replace_pattern.components {

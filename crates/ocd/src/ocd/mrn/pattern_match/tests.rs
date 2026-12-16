@@ -4,6 +4,7 @@
 use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::pattern_match::replace_pattern;
 use crate::ocd::options::Verbosity;
+use crate::ocd::output::Output;
 use std::path::Path;
 
 fn test_pattern(
@@ -17,7 +18,7 @@ fn test_pattern(
     let replace_pattern =
         replace_pattern::parse(replace_pattern_str, match_pattern.florb_count()).unwrap();
     let result = super::apply(
-        Verbosity::Debug,
+        &Output::new(Verbosity::Silent),
         index,
         Path::new(filename),
         filename,

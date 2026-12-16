@@ -17,7 +17,6 @@ use crate::ocd::mrn::transform::{
     apply_title_case, apply_upper_case,
 };
 use crate::ocd::options::Speaker;
-use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
 use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
@@ -43,17 +42,13 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     // Parse instructions
     let program = parse_program(&config.input)
         .map_err(|diagnostic| anyhow!(diagnostic.render(&config.input, color_on_stderr())))?;
-    if config.verbosity() >= Verbosity::Debug {
-        println!("{program:#?}");
-    }
+    let output = Output::new(config.verbosity());
+    output.program(&program);
 
     // Initialize plan
     let mut plan = create_plan(config)?;
 
-    // Apply intructions
-    apply_program(config.verbosity(), &program, &mut plan)?;
-
-    let output = Output::new(config.verbosity());
+    apply_program(&output, &program, &mut plan)?;
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,
@@ -94,7 +89,7 @@ fn create_plan(config: &MassRenameArgs) -> Result<Plan> {
 /// The instructions work on each file name as text. The new path is built
 /// when the whole program has run, so only the final name has to be a valid
 /// one; a name may be empty between two instructions.
-fn apply_program(verbosity: Verbosity, program: &Program, plan: &mut Plan) -> Result<()> {
+fn apply_program(output: &Output, program: &Program, plan: &mut Plan) -> Result<()> {
     let mut names = Vec::new();
     for (src, action) in &plan.actions {
         if let Action::Rename { .. } = action {
@@ -103,17 +98,8 @@ fn apply_program(verbosity: Verbosity, program: &Program, plan: &mut Plan) -> Re
     }
     for instruction in program.instructions() {
         for (index, (src, name)) in names.iter_mut().enumerate() {
-            if verbosity == Verbosity::Debug {
-                println!(
-                    "--------------------------------------------------------------------------------"
-                );
-                println!("Applying");
-                println!("    index:       {index}");
-                println!("    src:         {}", src.display());
-                println!("    name:        {}", name.file_name());
-                println!("    instruction: {instruction}");
-            }
-            apply_instruction(verbosity, index, src, instruction, name)?;
+            output.instruction(index, src, || name.file_name(), instruction);
+            apply_instruction(output, index, src, instruction, name)?;
         }
     }
     for (src, name) in names {
@@ -128,7 +114,7 @@ fn apply_program(verbosity: Verbosity, program: &Program, plan: &mut Plan) -> Re
 
 /// Applies one instruction to the name of the file at `src`.
 fn apply_instruction(
-    verbosity: Verbosity,
+    output: &Output,
     index: usize,
     src: &Path,
     instruction: &Instruction,
@@ -153,7 +139,7 @@ fn apply_instruction(
         Instruction::PatternMatch {
             match_pattern,
             replace_pattern,
-        } => pattern_match::apply(verbosity, index, src, stem, match_pattern, replace_pattern)?,
+        } => pattern_match::apply(output, index, src, stem, match_pattern, replace_pattern)?,
         Instruction::Reorder => apply_interactive_reorder(stem)?,
         Instruction::ExtensionModify(extension) => {
             name.set_extension(extension);
