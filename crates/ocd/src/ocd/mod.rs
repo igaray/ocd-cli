@@ -10,6 +10,7 @@ mod files;
 mod journal;
 pub mod mrn;
 mod options;
+mod output;
 pub mod pkb;
 mod plan;
 mod preflight;

@@ -7,10 +7,10 @@ use crate::ocd::date::exif_date;
 use crate::ocd::date::metadata_date;
 use crate::ocd::date::path_date;
 use crate::ocd::execution::Execution;
-use crate::ocd::execution::Presentation;
 use crate::ocd::execution::carry_out;
 use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
+use crate::ocd::output::Output;
 use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
 use anyhow::Context;
@@ -96,20 +96,13 @@ pub fn run(config: &TimeStampSortArgs) -> Result<()> {
     // Initialize plan
     let plan = create_plan(config)?;
 
-    // Low and Medium verbosity use the short presentation, High and Debug the
-    // long one.
-    let presentation = match config.verbosity() {
-        Verbosity::Silent => None,
-        Verbosity::Low | Verbosity::Medium => Some(Presentation::Short),
-        Verbosity::High | Verbosity::Debug => Some(Presentation::Long),
-    };
+    let output = Output::new(config.verbosity());
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,
         yes: config.yes,
-        verbosity: config.verbosity(),
     };
-    carry_out(&plan, presentation, options)
+    carry_out(&plan, &output, options)
 }
 
 /// Walks the directory and plans a move for every regular file that

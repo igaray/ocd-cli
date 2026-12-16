@@ -4,7 +4,6 @@
 //! common filename manipulation actions.
 
 use crate::ocd::execution::Execution;
-use crate::ocd::execution::Presentation;
 use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::mrn::diagnostics::Diagnostic;
@@ -19,6 +18,7 @@ use crate::ocd::mrn::transform::{
 };
 use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
+use crate::ocd::output::Output;
 use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
 use anyhow::Result;
@@ -57,14 +57,13 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     // Apply intructions
     apply_program(config.verbosity(), &program, &mut plan)?;
 
-    let presentation = (!config.verbosity().is_silent()).then_some(Presentation::Long);
+    let output = Output::new(config.verbosity());
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,
         yes: config.yes,
-        verbosity: config.verbosity(),
     };
-    carry_out(&plan, presentation, options)
+    carry_out(&plan, &output, options)
 }
 
 /// Parses a rule string such as `"cl,rsu"` into a program.
