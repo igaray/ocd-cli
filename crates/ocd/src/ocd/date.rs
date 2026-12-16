@@ -62,7 +62,7 @@ fn datefinder_regex() -> Result<&'static Regex> {
 }
 
 /// Where a date was found.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum DateSource {
     Path,
     Exif,

@@ -15,7 +15,6 @@ use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
 use anyhow::Context;
 use anyhow::Result;
-use anyhow::bail;
 use chrono::NaiveDate;
 use clap::Args;
 use std::path::Path;
@@ -68,9 +67,15 @@ Default is low, one medium, two high, three or more debug."#)]
     #[arg(short = 'r')]
     recurse: bool,
 
-    #[arg(help = "Restricts sources for inferring the image date.")]
-    #[arg(long)]
-    source: bool,
+    /// Try only these date sources, in order. Repeat or separate with commas.
+    /// Duplicates are ignored. Filesystem creation dates from today are skipped.
+    #[arg(
+        long,
+        value_enum,
+        value_delimiter = ',',
+        default_value = "path,exif,filesystem"
+    )]
+    source: Vec<DateSource>,
 }
 
 impl Speaker for TimeStampSortArgs {
@@ -80,10 +85,6 @@ impl Speaker for TimeStampSortArgs {
 }
 
 pub fn run(config: &TimeStampSortArgs) -> Result<()> {
-    if config.source {
-        bail!("--source is not implemented yet");
-    }
-
     // Initialize plan
     let plan = create_plan(config)?;
 
@@ -118,7 +119,8 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
             files.push(entry.into_path());
         }
     }
-    Ok(plan_moves(&config.dir, files, find_date)?.with_git(config.git))
+    let sources = unique_sources(&config.source);
+    Ok(plan_moves(&config.dir, files, |path| find_date(path, &sources))?.with_git(config.git))
 }
 
 /// Plans a move into a date directory below `dir` for every file that is an
@@ -165,16 +167,30 @@ fn is_image(entry: &Path) -> bool {
         })
 }
 
-/// Finds the date of a file.
-/// - Search the filename, then its ancestors up to the filesystem root.
-/// - If that fails, it tries to examine the EXIF data to find a datetime field.
-/// - If that fails, it tries to figure out a data from the filesystem metadata,
-///   by looking at the created date field. If however the creation date is today,
-///   it is discarded as we can assume that the original creation date has been lost.
-fn find_date(path: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
-    Ok(path_date(path)?
-        .or_else(|| exif_date(path))
-        .or_else(|| metadata_date(path)))
+/// Keep the first occurrence of each source, preserving the user's priority.
+fn unique_sources(requested: &[DateSource]) -> Vec<DateSource> {
+    let mut sources = Vec::new();
+    for &source in requested {
+        if !sources.contains(&source) {
+            sources.push(source);
+        }
+    }
+    sources
+}
+
+/// Stop at the first usable date or error. Missing metadata is not an error.
+fn find_date(path: &Path, sources: &[DateSource]) -> Result<Option<(DateSource, NaiveDate)>> {
+    for source in sources {
+        let date = match source {
+            DateSource::Path => path_date(path)?,
+            DateSource::Exif => exif_date(path),
+            DateSource::Filesystem => metadata_date(path),
+        };
+        if date.is_some() {
+            return Ok(date);
+        }
+    }
+    Ok(None)
 }
 
 #[cfg(test)]
@@ -182,6 +198,15 @@ mod tests {
     use super::*;
 
     const DATE: NaiveDate = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
+
+    #[test]
+    fn duplicates_keep_the_first_position() {
+        use DateSource::{Exif, Filesystem, Path};
+        assert_eq!(
+            unique_sources(&[Exif, Path, Exif, Filesystem, Path]),
+            [Exif, Path, Filesystem]
+        );
+    }
 
     /// The planned moves as `(file, directory)`, with every file dated `DATE`.
     fn moves(dir: &str, files: &[&str]) -> Vec<(String, String)> {

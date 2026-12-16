@@ -306,16 +306,27 @@ rename
 ```
 
 ## TSS: Time Stamp Sorter
-The time stamp sorter will examine all files in a directory and check them
-against a regular expression to see whether they contain something that looks
-like a date.
+TSS sorts images into date directories. By default it tries `path`, `exif`,
+then `filesystem`. Use `--source` to replace that list. Repeat the option or
+separate values with commas. The first occurrence of each source determines
+its priority. TSS stops at the first usable date and skips images with none.
 
-The regular expression combines two common patterns:
+```sh
+ocd tss --source exif                      # Only trust EXIF
+ocd tss --source exif,path                 # Prefer EXIF, then try the path
+ocd tss --source exif --source path        # Same order
+```
+
+Filesystem dates use creation time, not modification time. TSS ignores
+files created today (local time) for this source, even when explicitly
+selected. A recently copied file may have lost its original creation time.
+
+The `path` source recognizes two common patterns:
 - `YYYY?MM?DD` (years 1000–2099, each `?` is an optional non-digit),
 - `DAY MONTH YEAR` where `DAY` may be 1-31 and `MONTH` is the case-insensitive
   English name of the month or its three-letter abbreviations.
 
-TSS checks the filename first, then each directory in the absolute path,
+By default, TSS checks the filename first, then each directory in the absolute path,
 nearest first, including ancestors above `--dir`. A date must fit in one
 component: `2024/03/15` does not count. If no component contains a date,
 TSS tries the EXIF `DateTimeOriginal` tag. It accepts the standard
@@ -323,7 +334,7 @@ TSS tries the EXIF `DateTimeOriginal` tag. It accepts the standard
 `dateparser` for nonstandard timestamps. If the tag is missing or unreadable,
 TSS falls back to filesystem creation time.
 
-TSS uses the first candidate it finds. If it is not a valid calendar
+The `path` source uses the first candidate it finds. If it is not a valid calendar
 date, TSS reports the date and path and stops before moving any files. For
 example, `trip-2023-02-29-to-2024-03-01.jpg` is an error, not a March photo.
 This includes out-of-range months and days such as `2024-13-01` or `2024-01-32`.

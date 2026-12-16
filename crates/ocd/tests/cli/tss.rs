@@ -2,7 +2,7 @@
 //! Tests marked CURRENT BEHAVIOR record output that is questionable but must
 //! change only on purpose.
 //!
-//! Fixtures use dated paths to avoid relying on filesystem creation times.
+//! Only the filesystem-only test relies on the local creation day.
 
 use crate::common::listing;
 use crate::common::ocd;
@@ -168,14 +168,88 @@ fn silent_prints_nothing() {
     assert_eq!(listing(&dir), ["2024-02-29/", "2024-02-29/20240229_x.png"]);
 }
 
-/// This used to panic.
 #[test]
-fn source_option_is_reported_as_not_implemented() {
+fn source_requires_known_values() {
+    let dir = tree(&["20240229_x.png"]);
+    for args in [
+        vec!["--source"],
+        vec!["--source", "path,unknown"],
+        vec!["--source", "filename"],
+    ] {
+        ocd(&dir)
+            .args(["tss", "--yes"])
+            .args(args)
+            .assert()
+            .code(2)
+            .stderr(predicates::str::contains("--source"));
+    }
+    assert_eq!(listing(&dir), ["20240229_x.png"]);
+}
+
+#[test]
+fn source_order_overrides_the_default_and_stops_at_the_first_date() {
+    let image = "20240229.tif";
+    let dir = tree(&[image]);
+    // Little-endian TIFF: primary IFD at 8 points to the EXIF IFD at 26.
+    // Its DateTimeOriginal tag points to the 20-byte ASCII value at 44.
+    let tiff = b"II\x2a\0\x08\0\0\0\
+        \x01\0\x69\x87\x04\0\x01\0\0\0\x1a\0\0\0\0\0\0\0\
+        \x01\0\x03\x90\x02\0\x14\0\0\0\x2c\0\0\0\0\0\0\0\
+        2021:03:15 12:00:00\0";
+    std::fs::write(dir.path().join(image), tiff).unwrap();
+
+    for (args, expected) in [
+        (vec![], "2024-02-29"),
+        (vec!["--source", "exif,path"], "2021-03-15"),
+        (
+            vec!["--source", "exif", "--source", "path,exif"],
+            "2021-03-15",
+        ),
+        (vec!["--source", "path", "--source", "exif"], "2024-02-29"),
+    ] {
+        ocd(&dir)
+            .args(["tss", "--dry-run"])
+            .args(args)
+            .assert()
+            .success()
+            .stdout(predicates::str::contains(format!("moved to ./{expected}")));
+    }
+
+    // A later source must not even be consulted after EXIF succeeds.
+    std::fs::rename(dir.path().join(image), dir.path().join("20241301.tif")).unwrap();
+    ocd(&dir)
+        .args(["tss", "--yes", "--source", "exif,path"])
+        .assert()
+        .success();
+    assert!(dir.path().join("2021-03-15/20241301.tif").is_file());
+}
+
+#[test]
+fn missing_exif_falls_back_only_to_selected_sources() {
     let dir = tree(&["20240229_x.png"]);
     ocd(&dir)
-        .args(["tss", "--yes", "--source"])
+        .args(["tss", "--yes", "--source", "exif"])
         .assert()
-        .code(1)
-        .stderr("Error: --source is not implemented yet\n");
+        .success()
+        .stdout("");
     assert_eq!(listing(&dir), ["20240229_x.png"]);
+    ocd(&dir)
+        .args(["tss", "--yes", "--source", "exif,path"])
+        .assert()
+        .success();
+    assert!(dir.path().join("2024-02-29/20240229_x.png").is_file());
+}
+
+#[test]
+fn filesystem_only_ignores_path_errors_and_files_created_today() {
+    let today = chrono::Local::now().date_naive();
+    let dir = tree(&["2024-13-01.jpg"]);
+    let result = ocd(&dir)
+        .args(["tss", "--dry-run", "--source", "filesystem"])
+        .assert()
+        .success();
+    // Crossing local midnight makes yesterday's creation date eligible.
+    if chrono::Local::now().date_naive() == today {
+        result.stdout("");
+    }
 }

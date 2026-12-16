@@ -66,7 +66,7 @@ TODO:
     - no panic, return result
     - make user input more robust, not just a single-space-separated list of correct indices, use proper tokenizer
 - TSS
-  - [ ] (?) FEAT add an option to tss to select/restrict data source
+  - [x] FEAT select and order tss date sources with `--source`
         this is to allow controlling how the destination function works,
         mostly to disallow filesystem metadata
   - [ ] (?) FEAT add an option to allow the user to specify which extensions are considered image files.

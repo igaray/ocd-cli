@@ -15,12 +15,6 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 
 ## Sources of pending work
 
-### Source markers
-
-| Location | Pending work |
-|---|---|
-| `crates/ocd/src/ocd/tss/mod.rs:81` | Implement `tss --source`; it is rejected with an error today |
-
 ### Open GitHub issues
 
 | Issue | Title | Plan |
@@ -189,8 +183,7 @@ This phase covers #25 and the unfinished TSS options in `TODO.md`.
 - Shared date parsing uses named captures. Phase 2 fixed numeric and repeated
   MRN `{D}` captures. Dates are displayed as `YYYY-MM-DD`.
 - TSS tries the path, EXIF, then filesystem. It ignores filesystem creation
-  dates from today (machine-local calendar day). The boolean `--source`
-  returns an explicit error rather than panicking.
+  dates from today (machine-local calendar day).
 - EXIF parsing already guards against empty ASCII vectors and invalid UTF-8.
 - TSS builds a plan and uses shared preflight, dry run, Git and undo handling.
 
@@ -217,7 +210,7 @@ before starting the next item.
    the standard EXIF format before the permissive `dateparser` fallback.
    It accepts trailing NULs. Empty, undecodable or invalid values
    mean no EXIF date; try the next configured source.
-5. **Implement `--source`.** Accept repeated and comma-separated values.
+5. **Implement `--source` (done in PR #61).** Accept repeated and comma-separated values.
    Default to `path,exif,filesystem`. Explicit values replace the
    defaults; try only those sources in argument order, ignoring duplicates
    after their first occurrence. Keep the local today exclusion even for
