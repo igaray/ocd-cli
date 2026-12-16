@@ -209,6 +209,39 @@ fn files_that_are_hidden_or_not_images_are_left_alone() {
     );
 }
 
+#[test]
+fn hidden_root_is_honored_but_hidden_descendants_are_skipped() {
+    for recurse in [false, true] {
+        let dir = tree(&[
+            ".photos/20240229.jpg",
+            ".photos/.20241301.jpg",
+            ".photos/.cache/20241301.jpg",
+            ".photos/album/.thumbs/20241301.jpg",
+            ".photos/album/.20241301.jpg",
+            ".photos/album/20240315.jpg",
+        ]);
+        let mut command = ocd(&dir);
+        command.args(["tss", "--dir", ".photos", "--yes"]);
+        if recurse {
+            command.arg("--recurse");
+        }
+        // Hidden entries contain impossible dates: even looking them up would fail.
+        command.assert().success();
+        let root = dir.path().join(".photos");
+        assert!(root.join("2024-02-29/20240229.jpg").is_file());
+        assert_eq!(root.join("2024-03-15/20240315.jpg").is_file(), recurse);
+        assert_eq!(root.join("album/20240315.jpg").is_file(), !recurse);
+        for hidden in [
+            ".20241301.jpg",
+            ".cache/20241301.jpg",
+            "album/.thumbs/20241301.jpg",
+            "album/.20241301.jpg",
+        ] {
+            assert!(root.join(hidden).is_file(), "{hidden}");
+        }
+    }
+}
+
 /// CURRENT BEHAVIOR: files found in subdirectories move to date directories
 /// directly below the directory `tss` runs in, not next to the file.
 #[test]

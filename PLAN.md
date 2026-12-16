@@ -220,7 +220,7 @@ before starting the next item.
 7. **Implement `--extensions` (done in PR #61).** Accept repeated and comma-separated values,
    with or without a leading dot. Match as in step 6. Explicit values
    replace the defaults (`jpg,jpeg,tif,tiff,webp,png`).
-8. **Skip hidden descendants.** Simplify `is_hidden` and use WalkDir's
+8. **Skip hidden descendants (done in PR #61).** Use WalkDir's
    `filter_entry` to skip hidden files and prune hidden directories. Honor
    an explicitly selected hidden root. Test both recursive and shallow walks.
 9. **Complete #25 integration coverage.** Check source ordering and exclusion,

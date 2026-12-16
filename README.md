@@ -310,6 +310,10 @@ TSS sorts images into date directories. By default it matches the final extensio
 against `jpg`, `jpeg`, `tif`, `tiff`, `webp` and `png`, ignoring ASCII case.
 For example, `photo.JPG` qualifies, but `photo.notjpg` and `photo.jpg.bak` do not.
 
+TSS skips files and subdirectories whose names start with a dot. With
+`--recurse`, it never descends into those subdirectories. An explicitly
+selected root such as `ocd tss --dir .photos --recurse` is still searched.
+
 Use `--extensions` to **replace** the default list. Repeat the option or
 separate extensions with commas. A leading dot is optional. Only the final
 extension is matched; TSS preserves the original filename and capitalization.

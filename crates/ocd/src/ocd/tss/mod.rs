@@ -41,7 +41,7 @@ Default is low, one medium, two high, three or more debug."#)]
     silent: bool,
 
     #[arg(default_value = "./")]
-    #[arg(help = "Run inside a given directory.")]
+    #[arg(help = "Run inside this directory, even if its name starts with a dot.")]
     #[arg(long)]
     #[arg(short = 'd')]
     dir: PathBuf,
@@ -63,7 +63,9 @@ Default is low, one medium, two high, three or more debug."#)]
     #[arg(long)]
     git: bool,
 
-    #[arg(help = "Recurse directories.")]
+    #[arg(
+        help = "Recurse into subdirectories. Dot-prefixed files and subdirectories are skipped."
+    )]
     #[arg(long)]
     #[arg(short = 'r')]
     recurse: bool,
@@ -116,7 +118,9 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
     let max_depth = if config.recurse { usize::MAX } else { 1 };
     let walker = WalkDir::new(&config.dir)
         .max_depth(max_depth)
-        .sort_by_file_name();
+        .sort_by_file_name()
+        .into_iter()
+        .filter_entry(|entry| entry.depth() == 0 || !crate::ocd::files::is_hidden(entry.path()));
     let mut files = Vec::new();
     for entry in walker {
         let entry =
@@ -132,8 +136,8 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
     .with_git(config.git))
 }
 
-/// Plans a move into a date directory below `dir` for every file that is an
-/// image, is not hidden, and for which `date_of` finds a date. `date_of`
+/// Plans a move below `dir` for each selected image with a date. The walker
+/// has already excluded hidden descendants. `date_of`
 /// decides where dates come from, so this function does not read the files.
 fn plan_moves(
     dir: &Path,
@@ -143,8 +147,7 @@ fn plan_moves(
 ) -> Result<Plan> {
     let mut plan = Plan::new();
     for file in files {
-        if !crate::ocd::files::is_hidden(&file)
-            && is_image(&file, extensions)
+        if is_image(&file, extensions)
             && let Some((source, date)) = date_of(&file)?
         {
             let action = Action::Move {
@@ -283,8 +286,8 @@ mod tests {
     }
 
     #[test]
-    fn hidden_files_and_other_file_types_are_not_planned() {
-        assert_eq!(moves(".", &["./.hidden.jpg", "./notes.txt"]), []);
+    fn other_file_types_are_not_planned() {
+        assert_eq!(moves(".", &["./notes.txt"]), []);
     }
 
     #[test]
