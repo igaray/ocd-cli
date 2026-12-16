@@ -60,7 +60,7 @@ pub fn carry_out(plan: &Plan, output: &Output, options: Execution) -> Result<()>
         (Err(error), Ok(())) => Err(error),
         (Err(error), Err(undo_error)) => {
             // The execution failure is the one to report; do not lose the other.
-            eprintln!("warning: {undo_error:#}");
+            Output::warning(&undo_error);
             Err(error)
         }
     }

@@ -35,6 +35,10 @@ impl Output {
         }
     }
 
+    pub(crate) fn warning(error: &anyhow::Error) {
+        eprintln!("warning: {error:#}");
+    }
+
     pub(crate) fn creating_undo_script(&self) {
         if self.verbosity >= Verbosity::Medium {
             println!("Creating undo script.");

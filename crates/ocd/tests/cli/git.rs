@@ -76,10 +76,11 @@ fn a_failing_git_mv_is_an_error_with_the_message_from_git() {
 fn git_outside_a_repository_is_an_error() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--git", "rsu"])
+        .args(["mrn", "--silent", "--yes", "--git", "rsu"])
         .env("GIT_CEILING_DIRECTORIES", dir.path())
         .assert()
         .code(1)
+        .stdout("")
         .stderr(predicate::str::contains("`git mv` failed ("));
     assert_eq!(listing(&dir), ["One File.txt"]);
 }

@@ -240,9 +240,10 @@ fn sha_generator_names_the_file_after_its_digest() {
 fn a_failing_sha256sum_is_an_error() {
     let dir = tree(&["a.txt"]);
     with_sha256sum(&dir, "echo 'cannot read' >&2; exit 3")
-        .args(["mrn", "--yes", "p '{X}' 'x{sha}'"])
+        .args(["mrn", "--silent", "--yes", "p '{X}' 'x{sha}'"])
         .assert()
         .code(1)
+        .stdout("")
         .stderr("Error: `sha256sum ./a.txt` failed (exit status: 3): cannot read\n");
     dir.child("a.txt").assert(predicate::path::exists());
 }

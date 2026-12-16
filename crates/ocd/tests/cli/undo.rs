@@ -86,9 +86,10 @@ fn an_existing_undo_script_is_not_overwritten() {
     let dir = tree(&["One File.txt"]);
     dir.child("undo.sh").write_str("precious\n").unwrap();
     ocd(&dir)
-        .args(["mrn", "--yes", "--undo", "rsu"])
+        .args(["mrn", "--silent", "--yes", "--undo", "rsu"])
         .assert()
         .code(1)
+        .stdout("")
         .stderr("Error: undo.sh already exists; move it away or run without --undo\n");
     dir.child("undo.sh").assert("precious\n");
     dir.child("One File.txt").assert(predicate::path::exists());
