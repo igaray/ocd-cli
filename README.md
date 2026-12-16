@@ -217,7 +217,7 @@ All text in a match pattern is literal, except the florbs. Characters such as
 | `{A}` | One or more letters `a`-`z`, `A`-`Z`. |
 | `{N}` | One or more digits `0`-`9`. |
 | `{X}` | Any text. It may be empty. |
-| `{D}` | A date: `YYYY-MM-DD`, with any one character or none between the parts, or `DD MONTH YYYY`, with the month as an English name or its first three letters in any case. The captured date is written as `YYYY-MM-DD` in the new name. |
+| `{D}` | A date: `YYYY-MM-DD`, with one optional non-digit between parts (numeric years 1000–2099), or `DD MONTH YYYY`, with the month as an English name or its first three letters in any case. Dates are written as `YYYY-MM-DD`. An impossible date in a matched `{D}` stops the run before any renames. |
 
 - Florb names may be in upper or lower case: `{a}` is `{A}`.
 - Florbs are numbered from 1, left to right. The replace pattern refers to
@@ -306,17 +306,59 @@ rename
 ```
 
 ## TSS: Time Stamp Sorter
-The time stamp sorter will examine all files in a directory and check them
-against a regular expression to see whether they contain something that looks
-like a date.
+TSS sorts images into date directories. By default it matches the final extension
+against `jpg`, `jpeg`, `tif`, `tiff`, `webp` and `png`, ignoring ASCII case.
+For example, `photo.JPG` qualifies, but `photo.notjpg` and `photo.jpg.bak` do not.
 
-The regular expression combines two common patterns:
-- `YYYY?MM?DD` or `YYYYMMDD`,
+TSS skips files and subdirectories whose names start with a dot. With
+`--recurse`, it never descends into those subdirectories. An explicitly
+selected root such as `ocd tss --dir .photos --recurse` is still searched.
+
+Use `--extensions` to **replace** the default list. Repeat the option or
+separate extensions with commas. A leading dot is optional. Only the final
+extension is matched; TSS preserves the original filename and capitalization.
+
+```sh
+ocd tss --extensions jpg,png
+ocd tss --extensions .heic,AVIF --extensions mov --source path
+```
+
+By default TSS tries `path`, `exif`,
+then `filesystem`. Use `--source` to replace that list. Repeat the option or
+separate values with commas. The first occurrence of each source determines
+its priority. TSS stops at the first usable date and skips images with none.
+
+```sh
+ocd tss --source exif                      # Only trust EXIF
+ocd tss --source exif,path                 # Prefer EXIF, then try the path
+ocd tss --source exif --source path        # Same order
+```
+
+Filesystem dates use creation time, not modification time. TSS ignores
+files created today (local time) for this source, even when explicitly
+selected. A recently copied file may have lost its original creation time.
+
+The `path` source recognizes two common patterns:
+- `YYYY?MM?DD` (years 1000–2099, each `?` is an optional non-digit),
 - `DAY MONTH YEAR` where `DAY` may be 1-31 and `MONTH` is the case-insensitive
   English name of the month or its three-letter abbreviations.
 
-If the filename does contain a date it will create a directory named after the
-date and move the file into it.
+By default, TSS checks the filename first, then each directory in the absolute path,
+nearest first, including ancestors above `--dir`. A date must fit in one
+component: `2024/03/15` does not count. If no component contains a date,
+TSS tries the EXIF `DateTimeOriginal` tag. It accepts the standard
+`YYYY:MM:DD HH:MM:SS` format (including a trailing NUL) and tries
+`dateparser` for nonstandard timestamps. If the tag is missing or unreadable,
+TSS falls back to filesystem creation time.
+
+The `path` source uses the first candidate it finds. If it is not a valid calendar
+date, TSS reports the date and path and stops before moving any files. For
+example, `trip-2023-02-29-to-2024-03-01.jpg` is an error, not a March photo.
+This includes out-of-range months and days such as `2024-13-01` or `2024-01-32`.
+TSS groups files in `YYYY-MM-DD` directories directly under the selected
+root, even during recursive sorts. Files already in their destination
+directory are left alone. If a different file would overwrite one of them,
+TSS rejects the whole plan, including in `--dry-run`.
 
 ## PKB: Personal Knowledge Base Utilities
 

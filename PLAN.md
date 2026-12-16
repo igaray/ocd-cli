@@ -15,12 +15,6 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 
 ## Sources of pending work
 
-### Source markers
-
-| Location | Pending work |
-|---|---|
-| `crates/ocd/src/ocd/tss/mod.rs:81` | Implement `tss --source`; it is rejected with an error today |
-
 ### Open GitHub issues
 
 | Issue | Title | Plan |
@@ -28,7 +22,7 @@ explanations and examples are tracked by issue #50 and Phase 5 below.
 | [#19](https://github.com/igaray/ocd-cli/issues/19) | Improve insert error message | Phase 2, done in PR #60 |
 | [#20](https://github.com/igaray/ocd-cli/issues/20) | Add failure tests to lexer | Phase 2, done in PR #60 |
 | [#21](https://github.com/igaray/ocd-cli/issues/21) | Add failure tests to parser | Phase 2, done in PR #60 |
-| [#25](https://github.com/igaray/ocd-cli/issues/25) | Add tests to tss | Phase 3 |
+| [#25](https://github.com/igaray/ocd-cli/issues/25) | Add tests to tss | Phase 3, done in PR #61 |
 | [#28](https://github.com/igaray/ocd-cli/issues/28) | Table output | Phase 6 |
 | [#29](https://github.com/igaray/ocd-cli/issues/29) | Progress bar while renaming | Phase 6 |
 | [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4 |
@@ -182,32 +176,56 @@ Phase 6.
 
 ## Phase 3 — TSS completion and tests
 
-This phase covers issue #25 and the unfinished TSS options in `TODO.md`.
+Implemented in [PR #61](https://github.com/igaray/ocd-cli/pull/61), covering #25 and both TSS options in `TODO.md`.
 
-- Replace the boolean `--source` with repeatable/enum values for `filename`,
-  `exif`, and `filesystem`; default to the current precedence order and remove
-  the runtime `todo!()`.
-- Add an option for the image extensions considered by TSS, while retaining the
-  current set as defaults.
-- Make image extension matching exact and ASCII-case-insensitive.
-- Fix/simplify `is_hidden`; `(s != "." || s != "./")` is a tautology, and entry
-  paths should have explicit, tested hidden-file behavior.
-- Make `regex_date` use named captures instead of fragile numeric offsets.
-- Fix the `{D}` typo (`[0-9];{4}`), use one canonical date regex, and test its
-  integration with MRN.
-- Return a validated date type such as `NaiveDate` from shared date parsing
-  rather than unchecked `(year, month, day)` tuples. Regexes should identify
-  candidates, while calendar validation rejects impossible dates and accepts
-  valid leap days.
-- Make `filename_date()` inspect only `path.file_name()`, not the full path; a
-  date in a parent directory must not suppress EXIF or metadata fallback.
-- Treat malformed EXIF as a failed source rather than a panic. Empty ASCII
-  vectors, invalid UTF-8, invalid dates, and NUL-terminated values need focused
-  tests and must fall through to the next configured source.
-- Add #25 tests for source precedence/filtering, image filtering, recursion,
-  date padding, filename dates, EXIF fallback where practical, hidden files,
-  no-date files, dated parent directories, calendar validation, and malformed
-  EXIF payloads.
+### Baseline before Phase 3
+
+- Shared date parsing uses named captures. Phase 2 fixed numeric and repeated
+  MRN `{D}` captures. Dates are displayed as `YYYY-MM-DD`.
+- TSS tries the path, EXIF, then filesystem. It ignores filesystem creation
+  dates from today (machine-local calendar day).
+- EXIF parsing already guards against empty ASCII vectors and invalid UTF-8.
+- TSS builds a plan and uses shared preflight, dry run, Git and undo handling.
+
+### Completed work, in review order
+
+1. **Validate calendar dates (done in PR #61).** Replaced the unchecked `Date` struct with
+   `chrono::NaiveDate`. Use the first date candidate, not the first valid
+   date. If it is impossible, report the date and path as an error. Do not
+   try a later date, a parent or another source. Test valid and invalid leap
+   days and an invalid date followed by a valid one.
+2. **Consolidate date recognition (done in PR #61).** One builder generates
+   named captures for TSS and a capture-free fragment for MRN `{D}`. Numeric
+   separators are optional non-digits. Chrono validates month and day;
+   impossible dates in matched florbs abort planning.
+3. **Search the absolute path (done in PR #61).** The `path` source never
+   joins dates across components. Search the filename first, then each
+   parent directory from nearest to farthest, only advancing when there is
+   no candidate. For `2020-01-01/2021-02-02/2022-03-03.jpg`, use 2022-03-03;
+   for `2020-01-01/2021-02-02/photo.jpg`, use 2021-02-02.
+4. **Isolate EXIF value parsing (done in PR #61).** `parse_exif_date` tries
+   the standard EXIF format before the permissive `dateparser` fallback.
+   It accepts trailing NULs. Empty, undecodable or invalid values
+   mean no EXIF date; try the next configured source.
+5. **Implement `--source` (done in PR #61).** Accept repeated and comma-separated values.
+   Default to `path,exif,filesystem`. Explicit values replace the
+   defaults; try only those sources in argument order, ignoring duplicates
+   after their first occurrence. Keep the local today exclusion even for
+   explicit `--source filesystem`. Skip files without a usable date.
+6. **Match extensions exactly (done in PR #61).** Ignore ASCII case. Accept `photo.JPG`
+   but not `photo.notjpg` or `photo.jpg.bak`.
+7. **Implement `--extensions` (done in PR #61).** Accept repeated and comma-separated values,
+   with or without a leading dot. Match as in step 6. Explicit values
+   replace the defaults (`jpg,jpeg,tif,tiff,webp,png`).
+8. **Skip hidden descendants (done in PR #61).** Use WalkDir's
+   `filter_entry` to skip hidden files and prune hidden directories. Honor
+   an explicitly selected hidden root. Test both recursive and shallow walks.
+9. **Complete #25 integration coverage (done in PR #61).** CLI tests cover
+   ordered and restricted sources, invalid EXIF fallback, dated ancestors,
+   extension filters, hidden descendants, recursion, missing dates and padded
+   destinations. Recursive reruns skip files already in their date directory,
+   even when sorting other images into it. Dry runs and real runs still
+   refuse overwrites. Git and undo tests cover shared execution.
 
 Do not collapse TSS into MRN here; that is the separate #47 architecture
 choice in Phase 7.
@@ -422,7 +440,7 @@ commands.
 
 1. Phase 1: data-loss prevention and reliable errors.
 2. Phase 2: MRN correctness and parser failure coverage.
-3. Phase 3: finish and test TSS.
+3. Phase 3: finish and test TSS (implemented in PR #61).
 4. Phase 4: make output behavior consistent.
 5. Phase 5: document verified behavior and add coverage.
 6. Triage Phase 7 decisions and close/rewrite stale issues.

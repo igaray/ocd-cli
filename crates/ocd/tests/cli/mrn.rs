@@ -173,6 +173,21 @@ fn match_pattern_text_is_literal() {
     assert_eq!(listing(&dir), ["aab.txt", "brace.txt", "plus.txt"]);
 }
 
+#[test]
+fn invalid_date_florb_aborts_before_any_rename() {
+    let files = ["IMG_20240229.jpg", "IMG_20241301.jpg"];
+    let dir = tree(&files);
+    ocd(&dir)
+        .args(["mrn", "--yes", "p 'IMG_{D}' 'photo-{1}'"])
+        .assert()
+        .failure()
+        .stderr(
+            predicate::str::contains("IMG_20241301.jpg")
+                .and(predicate::str::contains("invalid calendar date '20241301'")),
+        );
+    assert_eq!(listing(&dir), files);
+}
+
 /// The numeric form never matched, and a second `{D}` was an error.
 #[test]
 fn date_florbs_match_numeric_dates() {

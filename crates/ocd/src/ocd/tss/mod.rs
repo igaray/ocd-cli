@@ -2,11 +2,10 @@
 //!
 //! This command sorts image files into folders named after a date extracted from the image.
 
-use crate::ocd::date::Date;
 use crate::ocd::date::DateSource;
 use crate::ocd::date::exif_date;
-use crate::ocd::date::filename_date;
 use crate::ocd::date::metadata_date;
+use crate::ocd::date::path_date;
 use crate::ocd::execution::Execution;
 use crate::ocd::execution::Presentation;
 use crate::ocd::execution::carry_out;
@@ -16,8 +15,9 @@ use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
 use anyhow::Context;
 use anyhow::Result;
-use anyhow::bail;
+use chrono::NaiveDate;
 use clap::Args;
+use std::ffi::OsStr;
 use std::path::Path;
 use std::path::PathBuf;
 use walkdir::WalkDir;
@@ -41,7 +41,7 @@ Default is low, one medium, two high, three or more debug."#)]
     silent: bool,
 
     #[arg(default_value = "./")]
-    #[arg(help = "Run inside a given directory.")]
+    #[arg(help = "Run inside this directory, even if its name starts with a dot.")]
     #[arg(long)]
     #[arg(short = 'd')]
     dir: PathBuf,
@@ -63,14 +63,27 @@ Default is low, one medium, two high, three or more debug."#)]
     #[arg(long)]
     git: bool,
 
-    #[arg(help = "Recurse directories.")]
+    #[arg(
+        help = "Recurse into subdirectories. Dot-prefixed files and subdirectories are skipped."
+    )]
     #[arg(long)]
     #[arg(short = 'r')]
     recurse: bool,
 
-    #[arg(help = "Restricts sources for inferring the image date.")]
-    #[arg(long)]
-    source: bool,
+    /// Try only these date sources, in order. Repeat or separate with commas.
+    /// Duplicates are ignored. Filesystem creation dates from today are skipped.
+    #[arg(
+        long,
+        value_enum,
+        value_delimiter = ',',
+        default_value = "path,exif,filesystem"
+    )]
+    source: Vec<DateSource>,
+
+    /// Replace the default extensions. Repeat or separate with commas.
+    /// A leading dot is optional. Matching ignores ASCII case.
+    #[arg(long, value_delimiter = ',', default_values = IMAGE_EXTENSIONS, value_parser = parse_extension)]
+    extensions: Vec<String>,
 }
 
 impl Speaker for TimeStampSortArgs {
@@ -80,10 +93,6 @@ impl Speaker for TimeStampSortArgs {
 }
 
 pub fn run(config: &TimeStampSortArgs) -> Result<()> {
-    if config.source {
-        bail!("--source is not implemented yet");
-    }
-
     // Initialize plan
     let plan = create_plan(config)?;
 
@@ -109,7 +118,9 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
     let max_depth = if config.recurse { usize::MAX } else { 1 };
     let walker = WalkDir::new(&config.dir)
         .max_depth(max_depth)
-        .sort_by_file_name();
+        .sort_by_file_name()
+        .into_iter()
+        .filter_entry(|entry| entry.depth() == 0 || !crate::ocd::files::is_hidden(entry.path()));
     let mut files = Vec::new();
     for entry in walker {
         let entry =
@@ -118,26 +129,34 @@ fn create_plan(config: &TimeStampSortArgs) -> Result<Plan> {
             files.push(entry.into_path());
         }
     }
-    Ok(plan_moves(&config.dir, files, find_date)?.with_git(config.git))
+    let sources = unique_sources(&config.source);
+    Ok(plan_moves(&config.dir, files, &config.extensions, |path| {
+        find_date(path, &sources)
+    })?
+    .with_git(config.git))
 }
 
-/// Plans a move into a date directory below `dir` for every file that is an
-/// image, is not hidden, and for which `date_of` finds a date. `date_of`
+/// Plans a move below `dir` for each selected image with a date. The walker
+/// has already excluded hidden descendants. `date_of`
 /// decides where dates come from, so this function does not read the files.
 fn plan_moves(
     dir: &Path,
     files: impl IntoIterator<Item = PathBuf>,
-    date_of: impl Fn(&Path) -> Result<Option<(DateSource, Date)>>,
+    extensions: &[impl AsRef<OsStr>],
+    date_of: impl Fn(&Path) -> Result<Option<(DateSource, NaiveDate)>>,
 ) -> Result<Plan> {
     let mut plan = Plan::new();
     for file in files {
-        if !crate::ocd::files::is_hidden(&file)
-            && is_image(&file)
+        if is_image(&file, extensions)
             && let Some((source, date)) = date_of(&file)?
         {
+            let destination = date_directory(dir, date);
+            if file.parent() == Some(destination.as_path()) {
+                continue;
+            }
             let action = Action::Move {
                 date_source: Some(source),
-                path: date_directory(dir, date),
+                path: destination,
             };
             plan.insert(file, action);
         }
@@ -146,51 +165,75 @@ fn plan_moves(
 }
 
 /// The directory below `dir` that holds the files of `date`.
-fn date_directory(dir: &Path, date: Date) -> PathBuf {
+fn date_directory(dir: &Path, date: NaiveDate) -> PathBuf {
     dir.join(date.to_string())
 }
 
-/// Returns true if the directory entry has an extension of `jpg`, `jpeg`, `tif`, `tiff`, `webp`, or `png`.
-fn is_image(entry: &Path) -> bool {
-    entry
-        .extension()
-        .and_then(|s| s.to_str())
-        .is_some_and(|ext| {
-            ext.ends_with("jpg")
-                || ext.ends_with("jpeg")
-                || ext.ends_with("tif")
-                || ext.ends_with("tiff")
-                || ext.ends_with("webp")
-                || ext.ends_with("png")
-        })
+const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "tif", "tiff", "webp", "png"];
+
+/// Accept one final extension, with or without its leading dot.
+fn parse_extension(value: &str) -> Result<String, String> {
+    let ext = value.strip_prefix('.').unwrap_or(value);
+    if ext.is_empty() || ext.contains(['.', '/', '\\']) {
+        return Err("expected a single extension such as jpg or .jpg".to_string());
+    }
+    Ok(ext.to_string())
 }
 
-/// Finds the date of a file.
-/// - It first tries to find a date in the file name, by matching it against a regex.
-/// - If that fails, it tries to examine the EXIF data to find a datetime field.
-/// - If that fails, it tries to figure out a data from the filesystem metadata,
-///   by looking at the created date field. If however the creation date is today,
-///   it is discarded as we can assume that the original creation date has been lost.
-fn find_date(path: &Path) -> Result<Option<(DateSource, Date)>> {
-    Ok(filename_date(path)?
-        .or_else(|| exif_date(path))
-        .or_else(|| metadata_date(path)))
+/// Match the entire final extension, ignoring ASCII case.
+fn is_image(entry: &Path, extensions: &[impl AsRef<OsStr>]) -> bool {
+    entry.extension().is_some_and(|ext| {
+        extensions
+            .iter()
+            .any(|candidate| ext.eq_ignore_ascii_case(candidate.as_ref()))
+    })
+}
+
+/// Keep the first occurrence of each source, preserving the user's priority.
+fn unique_sources(requested: &[DateSource]) -> Vec<DateSource> {
+    let mut sources = Vec::new();
+    for &source in requested {
+        if !sources.contains(&source) {
+            sources.push(source);
+        }
+    }
+    sources
+}
+
+/// Stop at the first usable date or error. Missing metadata is not an error.
+fn find_date(path: &Path, sources: &[DateSource]) -> Result<Option<(DateSource, NaiveDate)>> {
+    for source in sources {
+        let date = match source {
+            DateSource::Path => path_date(path)?,
+            DateSource::Exif => exif_date(path),
+            DateSource::Filesystem => metadata_date(path),
+        };
+        if date.is_some() {
+            return Ok(date);
+        }
+    }
+    Ok(None)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const DATE: Date = Date {
-        year: 2024,
-        month: 2,
-        day: 29,
-    };
+    const DATE: NaiveDate = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
+
+    #[test]
+    fn duplicates_keep_the_first_position() {
+        use DateSource::{Exif, Filesystem, Path};
+        assert_eq!(
+            unique_sources(&[Exif, Path, Exif, Filesystem, Path]),
+            [Exif, Path, Filesystem]
+        );
+    }
 
     /// The planned moves as `(file, directory)`, with every file dated `DATE`.
     fn moves(dir: &str, files: &[&str]) -> Vec<(String, String)> {
         let files = files.iter().map(PathBuf::from);
-        let plan = plan_moves(Path::new(dir), files, |_| {
+        let plan = plan_moves(Path::new(dir), files, &IMAGE_EXTENSIONS, |_| {
             Ok(Some((DateSource::Exif, DATE)))
         })
         .unwrap();
@@ -210,18 +253,21 @@ mod tests {
     #[test]
     fn image_extensions_are_recognized() {
         for name in ["a.jpg", "a.jpeg", "a.tif", "a.tiff", "a.webp", "a.png"] {
-            assert!(is_image(Path::new(name)), "{name}");
+            assert!(is_image(Path::new(name), &IMAGE_EXTENSIONS), "{name}");
         }
         for name in ["a.txt", "a.gif", "jpg", "a.jpg.txt", "a"] {
-            assert!(!is_image(Path::new(name)), "{name}");
+            assert!(!is_image(Path::new(name), &IMAGE_EXTENSIONS), "{name}");
         }
     }
 
-    /// CURRENT BEHAVIOR: matching is by suffix and is case-sensitive.
     #[test]
-    fn image_matching_is_by_suffix_and_case_sensitive() {
-        assert!(is_image(Path::new("a.xjpg")));
-        assert!(!is_image(Path::new("a.JPG")));
+    fn image_extensions_match_exactly_ignoring_ascii_case() {
+        for name in ["a.JPG", "a.Jpeg", "a.TIF", "a.TiFf", "a.WebP", "a.PNG"] {
+            assert!(is_image(Path::new(name), &IMAGE_EXTENSIONS), "{name}");
+        }
+        for name in ["a.xjpg", "a.fakepng", "a.jpg.bak", "a.", ".jpg"] {
+            assert!(!is_image(Path::new(name), &IMAGE_EXTENSIONS), "{name}");
+        }
     }
 
     #[test]
@@ -244,21 +290,21 @@ mod tests {
     }
 
     #[test]
-    fn hidden_files_and_other_file_types_are_not_planned() {
-        assert_eq!(moves(".", &["./.hidden.jpg", "./notes.txt"]), []);
+    fn other_file_types_are_not_planned() {
+        assert_eq!(moves(".", &["./notes.txt"]), []);
     }
 
     #[test]
     fn files_without_a_date_are_not_planned() {
         let files = vec![PathBuf::from("./a.jpg")];
-        let plan = plan_moves(Path::new("."), files, |_| Ok(None)).unwrap();
+        let plan = plan_moves(Path::new("."), files, &IMAGE_EXTENSIONS, |_| Ok(None)).unwrap();
         assert!(plan.actions.is_empty());
     }
 
     #[test]
     fn the_date_source_is_recorded_on_the_move() {
         let files = vec![PathBuf::from("./a.jpg")];
-        let plan = plan_moves(Path::new("."), files, |_| {
+        let plan = plan_moves(Path::new("."), files, &IMAGE_EXTENSIONS, |_| {
             Ok(Some((DateSource::Filesystem, DATE)))
         })
         .unwrap();
@@ -272,7 +318,9 @@ mod tests {
     #[test]
     fn a_failing_date_lookup_stops_planning() {
         let files = vec![PathBuf::from("./a.jpg")];
-        let failed = plan_moves(Path::new("."), files, |_| anyhow::bail!("no date"));
+        let failed = plan_moves(Path::new("."), files, &IMAGE_EXTENSIONS, |_| {
+            anyhow::bail!("no date")
+        });
         assert!(failed.is_err());
     }
 }

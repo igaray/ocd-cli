@@ -1,101 +1,102 @@
 //! Date extraction for files, shared by `tss` and the `{D}` florb of `mrn`.
 //!
-//! A date can come from the file name, from EXIF data or from the filesystem
+//! A date can come from the path, from EXIF data or from the filesystem
 //! metadata. [`DateSource`] records which one was used.
 
+use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
-use chrono::Datelike;
+use chrono::NaiveDate;
 use chrono::NaiveDateTime;
 use exif::In;
 use exif::Tag;
 use exif::Value;
 use regex::Captures;
 use regex::Regex;
-use std::fmt;
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// What the `{D}` florb of `mrn` matches: `YYYY?MM?DD`, where `?` is any one
-/// character or none, or `DD MONTH YYYY` with the month name in any case.
-/// These are the forms that the date finder below reads.
-///
-/// It has no capture group, and the case-insensitive part ends with the month
-/// name, so it can be put anywhere in a larger expression.
-pub const DATE_FLORB_REGEX_STR: &str = r"(?:1\d\d\d|20\d\d).?(?:0[1-9]|1[012]).?(?:0[1-9]|[12]\d|30|31)|\d{1,2}\s(?i:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s\d{1,4}";
-/// The default datefinder reges string is the same as the default date regex but includes non-alphanumeric catch-all patterns before and after.
-/// Case A: a date in the format YYYY?MM?DD or YYYYMMDD
-/// `(?<a>(?<y1>1\d\d\d|20\d\d).?(?<m1>0[1-9]|1[012]).?(?<d1>0[1-9]|[12]\d|30|31))`
-/// Case B: case insensitive, DD MONTH YYYY
-/// where MONTH may be the full month name or the three letter short version.
-/// `(?i)(?<b>(?<d2>\d{1,2})\s(?<m2>jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s(?<y2>\d{1,4}))`
-const DEFAULT_DATEFINDER_REGEX_STR: &str = r"\D*(?<a>(?<y1>1\d\d\d|20\d\d).?(?<m1>0[1-9]|1[012]).?(?<d1>0[1-9]|[12]\d|30|31))|(?i)(?<b>(?<d2>\d{1,2})\s(?<m2>jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\s(?<y2>\d{1,4}))\D*";
+#[derive(Clone, Copy)]
+enum CaptureMode {
+    Match,
+    Extract,
+}
+
+/// MRN supplies its own capture around each florb. Only the standalone
+/// date finder needs named groups for the calendar components.
+fn date_pattern(mode: CaptureMode) -> String {
+    let group = |name: &str, pattern: &str| match mode {
+        CaptureMode::Match => format!("(?:{pattern})"),
+        CaptureMode::Extract => format!("(?<{name}>{pattern})"),
+    };
+
+    let year = group("y1", r"1[0-9]{3}|20[0-9]{2}");
+    let month = group("m1", r"[0-9]{2}");
+    let day = group("d1", r"[0-9]{2}");
+    // Never consume a digit from an adjacent field as a separator.
+    let numeric = format!(r"{year}\D?{month}\D?{day}");
+
+    let day = group("d2", r"[0-9]{1,2}");
+    let month = group(
+        "m2",
+        r"(?i:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)",
+    );
+    let year = group("y2", r"[0-9]{1,4}");
+    format!(r"(?:{numeric}|{day}\s{month}\s{year})")
+}
+
+/// The date candidate pattern without internal captures, for MRN's `{D}`.
+pub fn date_florb_pattern() -> &'static str {
+    static PATTERN: LazyLock<String> = LazyLock::new(|| date_pattern(CaptureMode::Match));
+    &PATTERN
+}
+
 static DEFAULT_DATEFINDER_REGEX: LazyLock<Result<Regex, regex::Error>> =
-    LazyLock::new(|| Regex::new(DEFAULT_DATEFINDER_REGEX_STR));
+    LazyLock::new(|| Regex::new(&date_pattern(CaptureMode::Extract)));
 
 /// The compiled default datefinder regex.
-pub fn datefinder_regex() -> Result<&'static Regex> {
+fn datefinder_regex() -> Result<&'static Regex> {
     DEFAULT_DATEFINDER_REGEX
         .as_ref()
         .map_err(|error| anyhow!("invalid built-in date pattern: {error}"))
 }
 
-/// A calendar date. The values are not validated: day 31 of any month passes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Date {
-    /// The year, from year 0 on.
-    pub year: u32,
-    /// The month, from 1.
-    pub month: u32,
-    /// The day of the month, from 1.
-    pub day: u32,
-}
-
-impl Date {
-    /// The date of a `chrono` value. `None` for a year before year 0.
-    fn of(date: &impl Datelike) -> Option<Self> {
-        Some(Self {
-            year: u32::try_from(date.year()).ok()?,
-            month: date.month(),
-            day: date.day(),
-        })
-    }
-}
-
-/// `YYYY-MM-DD`, zero-padded.
-impl fmt::Display for Date {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
-    }
-}
-
 /// Where a date was found.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum DateSource {
-    Filename,
+    Path,
     Exif,
     Filesystem,
 }
 
-/// Finds the first date in `haystack`, as year, month and day.
-pub fn regex_date(haystack: &str) -> Result<Option<Date>> {
-    Ok(datefinder_regex()?
-        .captures(haystack)
-        .and_then(|capture| captured_date(&capture)))
+/// Returns the first date, or an error if the first candidate is invalid.
+pub fn regex_date(haystack: &str) -> Result<Option<NaiveDate>> {
+    let Some(capture) = datefinder_regex()?.captures(haystack) else {
+        return Ok(None);
+    };
+    let candidate = capture
+        .get(0)
+        .ok_or_else(|| anyhow!("missing date capture"))?;
+    let date = captured_date(&capture).ok_or_else(|| {
+        anyhow!(
+            "invalid calendar date '{}' in '{haystack}'",
+            candidate.as_str()
+        )
+    })?;
+    Ok(Some(date))
 }
 
-/// Reads the date out of a datefinder match: case A is numeric, case B names
-/// the month. `None` when a group is missing or its number does not fit.
-fn captured_date(capture: &Captures) -> Option<Date> {
+/// Reads a numeric date or one with a named month.
+fn captured_date(capture: &Captures) -> Option<NaiveDate> {
     let text = |name: &str| capture.name(name).map(|group| group.as_str());
     let number = |name: &str| text(name)?.parse::<u32>().ok();
-    let (year, month, day) = if capture.name("a").is_some() {
+    let (year, month, day) = if capture.name("y1").is_some() {
         (number("y1")?, number("m1")?, number("d1")?)
     } else {
         let month = english_month_to_number(text("m2")?)?;
         (number("y2")?, month, number("d2")?)
     };
-    Some(Date { year, month, day })
+    NaiveDate::from_ymd_opt(year.try_into().ok()?, month, day)
 }
 
 fn english_month_to_number(month: &str) -> Option<u32> {
@@ -117,49 +118,68 @@ fn english_month_to_number(month: &str) -> Option<u32> {
     Some(number)
 }
 
-/// Given a filename, extracts a date by matching against a regex.
-/// A file name that is not valid UTF-8 has no date.
-pub fn filename_date(file_name: &Path) -> Result<Option<(DateSource, Date)>> {
-    let Some(file_name) = file_name.to_str() else {
+/// Searches the absolute path from the filename outwards, one component
+/// at a time. A non-UTF-8 path supplies no date.
+pub fn path_date(path: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
+    // absolute() preserves .. on Unix. Don't infer a date from a directory
+    // we backed out of, or resolve the image itself if it is a symlink.
+    let absolute = match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name))
+            if parent
+                .components()
+                .any(|c| c == std::path::Component::ParentDir) =>
+        {
+            parent.canonicalize().map(|dir| dir.join(name))
+        }
+        _ => std::path::absolute(path),
+    }
+    .with_context(|| format!("failed to make {} absolute", path.display()))?;
+    let Some(text) = absolute.to_str() else {
         return Ok(None);
     };
-    let date = regex_date(file_name)?;
-    Ok(date.map(|date| (DateSource::Filename, date)))
+    for component in text.rsplit(std::path::MAIN_SEPARATOR) {
+        if let Some(date) = regex_date(component)
+            .with_context(|| format!("failed to infer date from {}", path.display()))?
+        {
+            return Ok(Some((DateSource::Path, date)));
+        }
+    }
+    Ok(None)
 }
 
-/// Attempts to extract the creation data from the EXIF data in an image file.
-/// In order, this function tries to:
-/// - open the file
-/// - read the exif data
-/// - get the `DateTimeOriginal` field
-/// - parse the result with `NaiveDateTime::parse_from_str` as a date with format `%Y:%m:%d %H:%M:%S`.
-///   This format is specified in the [CIPA EXIF standard document](https://www.cipa.jp/std/documents/download_e.html?DC-008-Translation-2023-E) for the `DateTimeOriginal` tag.
-/// - if for some reason the exif tag is not in the right format and
-///   `chrono::NaiveDateTime::parse_from_str` cannot parse it, parse the result
-///   with `dateparser::parse` as a date with format `"%Y-%m-%d`.
-pub fn exif_date(path: &Path) -> Option<(DateSource, Date)> {
+/// Reads the primary EXIF `DateTimeOriginal` tag. Missing or unreadable
+/// metadata leaves the next date source available.
+pub fn exif_date(path: &Path) -> Option<(DateSource, NaiveDate)> {
     let file = std::fs::File::open(path).ok()?;
     let mut bufreader = std::io::BufReader::new(&file);
     let exif = exif::Reader::new()
         .read_from_container(&mut bufreader)
         .ok()?;
-    let datetimeoriginal = exif.get_field(Tag::DateTimeOriginal, In::PRIMARY)?;
-    let Value::Ascii(text) = &datetimeoriginal.value else {
+    let field = exif.get_field(Tag::DateTimeOriginal, In::PRIMARY)?;
+    Some((DateSource::Exif, parse_exif_date(&field.value)?))
+}
+
+/// Prefer the EXIF timestamp format, but accept nonstandard camera dates.
+fn parse_exif_date(value: &Value) -> Option<NaiveDate> {
+    let Value::Ascii(values) = value else {
         return None;
     };
-    let text = String::from_utf8(text.first()?.clone()).ok()?;
-    let date = if let Ok(parsed) = NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S") {
-        Date::of(&parsed)?
-    } else {
-        Date::of(&dateparser::parse(&text).ok()?)?
-    };
-    Some((DateSource::Exif, date))
+    let text = std::str::from_utf8(values.first()?)
+        .ok()?
+        .trim_end_matches('\0');
+    if text.is_empty() || text.contains('\0') {
+        return None;
+    }
+    if let Ok(timestamp) = NaiveDateTime::parse_from_str(text, "%Y:%m:%d %H:%M:%S") {
+        return Some(timestamp.date());
+    }
+    Some(dateparser::parse(text).ok()?.date_naive())
 }
 
 /// The date a file was created, from the filesystem metadata, in the machine's
 /// local time. `None` when the file was created today: such a file was most
 /// likely just copied, so its original creation date is lost.
-pub fn metadata_date(path: &Path) -> Option<(DateSource, Date)> {
+pub fn metadata_date(path: &Path) -> Option<(DateSource, NaiveDate)> {
     let created = std::fs::metadata(path).ok()?.created().ok()?;
     let created = chrono::DateTime::<chrono::Local>::from(created).naive_local();
     let now = chrono::Local::now().naive_local();
@@ -168,11 +188,11 @@ pub fn metadata_date(path: &Path) -> Option<(DateSource, Date)> {
 
 /// The date of `created`, unless it falls on the same calendar day as `now`.
 /// Both are local times.
-fn earlier_day(created: NaiveDateTime, now: NaiveDateTime) -> Option<Date> {
+fn earlier_day(created: NaiveDateTime, now: NaiveDateTime) -> Option<NaiveDate> {
     if created.date() == now.date() {
         None
     } else {
-        Date::of(&created)
+        Some(created.date())
     }
 }
 
@@ -181,8 +201,8 @@ mod test {
     use super::*;
     use std::path::Path;
 
-    const fn date(year: u32, month: u32, day: u32) -> Date {
-        Date { year, month, day }
+    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(year, month, day).unwrap()
     }
 
     #[test]
@@ -193,32 +213,80 @@ mod test {
     }
 
     #[test]
-    fn filename_date1() {
-        let file_name = Path::new("An image file from 2024-12-31.jpg");
-        let expected = Some((DateSource::Filename, date(2024, 12, 31)));
-        let result = filename_date(file_name).unwrap();
-        assert_eq!(expected, result);
+    fn path_dates_start_at_the_filename_and_work_outwards() {
+        for (path, expected) in [
+            (
+                "/2023-02-29/An image file from 2024-12-31.jpg",
+                date(2024, 12, 31),
+            ),
+            (
+                "/2020-01-01/2021-02-02/IMG_20241231.jpg",
+                date(2024, 12, 31),
+            ),
+            ("/2020-01-01/2021-02-02/photo.jpg", date(2021, 2, 2)),
+            ("/31 March 2023/album/photo.jpg", date(2023, 3, 31)),
+            ("/2024-12-01 to 2024-12-31.jpg", date(2024, 12, 1)),
+        ] {
+            assert_eq!(
+                path_date(Path::new(path)).unwrap(),
+                Some((DateSource::Path, expected)),
+                "{path}"
+            );
+        }
     }
 
     #[test]
-    fn filename_date2() {
-        let file_name = Path::new("An image file from 20241231.jpg");
-        let expected = Some((DateSource::Filename, date(2024, 12, 31)));
-        let result = filename_date(file_name).unwrap();
-        assert_eq!(expected, result);
+    fn dates_cannot_span_directories() {
+        assert_eq!(
+            path_date(Path::new("/photos/2024/03/15/image.jpg")).unwrap(),
+            None
+        );
     }
 
     #[test]
-    fn filename_date3() {
-        let file_name = Path::new("An image file from 2024-12-01 to 2024-12-31.jpg");
-        let expected = Some((DateSource::Filename, date(2024, 12, 1)));
-        let result = filename_date(file_name).unwrap();
-        assert_eq!(expected, result);
+    fn invalid_parent_date_stops_the_search() {
+        let path = Path::new("/2020-01-01/2023-02-29/photo.jpg");
+        let error = path_date(path).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("/2020-01-01/2023-02-29/photo.jpg")
+        );
+        assert!(
+            error
+                .root_cause()
+                .to_string()
+                .contains("invalid calendar date '2023-02-29'")
+        );
     }
 
     #[test]
     fn built_in_date_pattern_compiles() {
         assert!(datefinder_regex().is_ok());
+        assert_eq!(Regex::new(date_florb_pattern()).unwrap().captures_len(), 1);
+    }
+
+    #[test]
+    fn validates_the_first_calendar_date() {
+        for text in ["2024-02-29", "29 February 2024"] {
+            assert_eq!(regex_date(text).unwrap(), Some(date(2024, 2, 29)));
+        }
+        for text in [
+            "2023-02-29",
+            "31 April 2024",
+            "20240231",
+            "2024-13-01",
+            "2024-00-15",
+            "2024-01-32",
+            "12345678",
+        ] {
+            let input = format!("from {text} to 2024-03-01");
+            let error = regex_date(&input).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!("invalid calendar date '{text}' in '{input}'")
+            );
+        }
     }
 
     #[test]
@@ -236,6 +304,35 @@ mod test {
     fn unknown_month_names_are_not_a_month() {
         assert_eq!(english_month_to_number("Smarch"), None);
         assert_eq!(english_month_to_number("SEPTEMBER"), Some(9));
+    }
+
+    #[test]
+    fn exif_accepts_standard_terminated_and_nonstandard_timestamps() {
+        for text in [
+            "2024:02:29 13:45:00",
+            "2024:02:29 13:45:00\0",
+            "2024-02-29T13:45:00Z",
+        ] {
+            let value = Value::Ascii(vec![text.as_bytes().to_vec()]);
+            assert_eq!(parse_exif_date(&value), Some(date(2024, 2, 29)), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn malformed_exif_supplies_no_date() {
+        for value in [
+            Value::Short(vec![42]),
+            Value::Ascii(vec![]),
+            Value::Ascii(vec![vec![]]),
+            Value::Ascii(vec![vec![0xff]]),
+            Value::Ascii(vec![b"\0".to_vec()]),
+            Value::Ascii(vec![b"2024:02:29 13:45:00\0junk".to_vec()]),
+            Value::Ascii(vec![b"2023:02:29 13:45:00".to_vec()]),
+            Value::Ascii(vec![b"2024-02-31".to_vec()]),
+            Value::Ascii(vec![b"not a date".to_vec()]),
+        ] {
+            assert_eq!(parse_exif_date(&value), None, "{value:?}");
+        }
     }
 
     fn local(text: &str) -> NaiveDateTime {

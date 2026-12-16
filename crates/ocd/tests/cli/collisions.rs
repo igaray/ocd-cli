@@ -93,12 +93,19 @@ fn an_image_already_present_in_its_date_directory_is_refused() {
     dir.child("2024-02-29/2024-02-29.jpg")
         .write_str("old")
         .unwrap();
-    refused(
-        &dir,
-        &["tss", "--yes"],
-        "`./2024-02-29.jpg` would overwrite `./2024-02-29/2024-02-29.jpg`, which already exists",
-    );
-    dir.child("2024-02-29/2024-02-29.jpg").assert("old");
+    for args in [
+        &["tss", "--yes"][..],
+        &["tss", "--recurse", "--dry-run"],
+        &["tss", "--recurse", "--yes"],
+    ] {
+        refused(
+            &dir,
+            args,
+            "`./2024-02-29.jpg` would overwrite `./2024-02-29/2024-02-29.jpg`, which already exists",
+        );
+        dir.child("2024-02-29.jpg").assert("new");
+        dir.child("2024-02-29/2024-02-29.jpg").assert("old");
+    }
 }
 
 /// On a case-insensitive filesystem the new name "exists": it is the file itself.

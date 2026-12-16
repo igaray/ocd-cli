@@ -35,7 +35,10 @@ pub fn apply(
     match_pattern: &MatchPattern,
     replace_pattern: &ReplacePattern,
 ) -> Result<String> {
-    let Some(florb_matches) = match_pattern.captures(filename) else {
+    let Some(florb_matches) = match_pattern
+        .captures(filename)
+        .with_context(|| format!("failed to match {}", src.display()))?
+    else {
         if verbosity == Verbosity::Debug {
             println!("    Pattern {match_pattern:?} does not match {filename:?}: name kept");
         }

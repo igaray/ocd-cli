@@ -3,7 +3,7 @@
 //! A match pattern is literal text and florbs. It is parsed and compiled to a
 //! regular expression once, when the rules are parsed.
 
-use crate::ocd::date::DATE_FLORB_REGEX_STR;
+use crate::ocd::date::date_florb_pattern;
 use crate::ocd::date::regex_date;
 use crate::ocd::mrn::pattern_match::braces::PatternError;
 use crate::ocd::mrn::pattern_match::braces::Segment;
@@ -38,12 +38,12 @@ impl Florb {
 
     /// The regular expression of the florb, without its capture group. It
     /// must not contain a capture group of its own.
-    const fn regex(self) -> &'static str {
+    fn regex(self) -> &'static str {
         match self {
             Self::Alpha => "[[:alpha:]]+",
             Self::Number => "[[:digit:]]+",
             Self::Any => ".*",
-            Self::Date => DATE_FLORB_REGEX_STR,
+            Self::Date => date_florb_pattern(),
         }
     }
 }
@@ -95,29 +95,22 @@ impl MatchPattern {
 
     /// The text that each florb captured in `name`, in order, or `None` when
     /// the pattern does not match the whole of `name`.
-    pub fn captures(&self, name: &str) -> Option<Vec<String>> {
-        let captures = self.regex.captures(name)?;
-        let texts = self.florbs.iter().zip(captures.iter().skip(1));
-        Some(
-            texts
-                .map(|(florb, capture)| {
-                    let text = capture.map_or("", |capture| capture.as_str());
-                    match florb {
-                        Florb::Date => normalized_date(text),
-                        Florb::Alpha | Florb::Number | Florb::Any => text.to_string(),
-                    }
-                })
-                .collect(),
-        )
-    }
-}
-
-/// `text`, which a `{D}` florb captured, as `YYYY-MM-DD`.
-fn normalized_date(text: &str) -> String {
-    match regex_date(text) {
-        Ok(Some(date)) => date.to_string(),
-        // The florb only captures what the date finder reads.
-        Ok(None) | Err(_) => text.to_string(),
+    /// An impossible date in a matched `{D}` is an error, not a mismatch.
+    pub fn captures(&self, name: &str) -> anyhow::Result<Option<Vec<String>>> {
+        let Some(captures) = self.regex.captures(name) else {
+            return Ok(None);
+        };
+        let mut texts = Vec::with_capacity(self.florbs.len());
+        for (florb, capture) in self.florbs.iter().zip(captures.iter().skip(1)) {
+            let text = capture.map_or("", |capture| capture.as_str());
+            texts.push(match florb {
+                Florb::Date => regex_date(text)?
+                    .ok_or_else(|| anyhow::anyhow!("missing date in '{text}'"))?
+                    .to_string(),
+                Florb::Alpha | Florb::Number | Florb::Any => text.to_string(),
+            });
+        }
+        Ok(Some(texts))
     }
 }
 
@@ -146,7 +139,10 @@ mod tests {
     use super::*;
 
     fn captures(pattern: &str, name: &str) -> Option<Vec<String>> {
-        MatchPattern::parse(pattern).unwrap().captures(name)
+        MatchPattern::parse(pattern)
+            .unwrap()
+            .captures(name)
+            .unwrap()
     }
 
     #[expect(clippy::unnecessary_wraps, reason = "compared with `captures`")]
@@ -218,18 +214,46 @@ mod tests {
 
     #[test]
     fn a_date_florb_reads_numeric_and_named_month_dates() {
-        for name in ["2024-02-29", "20240229", "2024.02.29", "2024_02_29"] {
-            assert_eq!(captures("{D}", name), matched(&["2024-02-29"]), "{name}");
-        }
-        for name in ["29 feb 2024", "29 February 2024", "29 FEB 2024"] {
+        for name in [
+            "2024-02-29",
+            "20240229",
+            "2024.02.29",
+            "2024_02_29",
+            "2024-0229",
+            "202402_29",
+            "29 feb 2024",
+            "29 February 2024",
+            "29 FEB 2024",
+        ] {
+            let path = format!("IMG_{name}.jpg");
+            let (_, date) = crate::ocd::date::path_date(std::path::Path::new(&path))
+                .unwrap()
+                .unwrap();
+            assert_eq!(date.to_string(), "2024-02-29", "{name}");
             assert_eq!(captures("{D}", name), matched(&["2024-02-29"]), "{name}");
         }
         assert_eq!(captures("{D}", "1999-12-31"), matched(&["1999-12-31"]));
     }
 
     #[test]
+    fn dates_and_adjacent_fields_keep_their_capture_numbers() {
+        assert_eq!(
+            captures("{A}{D}{N}_{X}", "IMG20240229123_trip"),
+            matched(&["IMG", "2024-02-29", "123", "trip"])
+        );
+    }
+
+    #[test]
+    fn a_date_florb_rejects_impossible_dates() {
+        let pattern = MatchPattern::parse("{D}").unwrap();
+        for name in ["2024-13-01", "2024-02-32", "12345678", "29 feb 2023"] {
+            assert!(pattern.captures(name).is_err(), "{name}");
+        }
+    }
+
+    #[test]
     fn a_date_florb_does_not_match_other_numbers() {
-        for name in ["2024-13-01", "2024-02-32", "3024-02-29", "12345678", "feb"] {
+        for name in ["3024-02-29", "1234567", "feb"] {
             assert_eq!(captures("{D}", name), None, "{name}");
         }
     }
