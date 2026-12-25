@@ -46,10 +46,11 @@ impl Interpreter<'_> {
             });
         }
         for instruction in program.instructions() {
+            let mut matched = 0;
             for (index, file) in working.iter_mut().enumerate() {
                 self.output
                     .instruction(index, &file.source, || file.name.file_name(), instruction);
-                self.apply_instruction(index, instruction, file)?;
+                self.apply_instruction(&mut matched, instruction, file)?;
             }
         }
         let mut plan = Plan::new();
@@ -64,7 +65,7 @@ impl Interpreter<'_> {
 
     fn apply_instruction(
         &mut self,
-        index: usize,
+        matched: &mut usize,
         instruction: &Instruction,
         file: &mut WorkingFile,
     ) -> Result<()> {
@@ -80,10 +81,11 @@ impl Interpreter<'_> {
                 replace_pattern,
             } => {
                 let Some(updated) =
-                    pattern_match::apply(self, index, file, match_pattern, replace_pattern)?
+                    pattern_match::apply(self, *matched, file, match_pattern, replace_pattern)?
                 else {
                     return Ok(());
                 };
+                *matched += 1;
                 updated
             }
             Instruction::Reorder => apply_interactive_reorder(stem, self.effects)?,

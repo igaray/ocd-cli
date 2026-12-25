@@ -133,7 +133,7 @@ fn literal_digits_and_punctuation_reach_the_new_name() {
 }
 
 #[test]
-fn sequential_numbers_follow_the_file_index() {
+fn sequential_numbers_follow_the_match_index() {
     test_pattern(0, "a", "{A}", "{sng}", "1");
     test_pattern(4, "a", "{A}", "{1}-{sng10+5,4}", "a-0030");
 }

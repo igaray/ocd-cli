@@ -285,3 +285,22 @@ fn positions_past_the_end_of_a_name_are_its_end() {
         [pair("song.mp3", "son.mp3")]
     );
 }
+
+#[test]
+fn sequences_count_identity_matches_but_not_skips() {
+    assert_eq!(
+        renames("p '{N}' '{sng}'", &["1.txt", "1skip.txt", "5.txt"]),
+        [pair("5.txt", "2.txt")]
+    );
+}
+
+#[test]
+fn generators_share_a_match_index_and_each_pattern_restarts() {
+    assert_eq!(
+        renames(
+            "p '{N}' '{sng}-{sng10+5}',p '{X}' '{sng}-{1}'",
+            &["1", "2a", "3"]
+        ),
+        [pair("1", "1-1-10"), pair("2a", "2-2a"), pair("3", "3-2-15")]
+    );
+}
