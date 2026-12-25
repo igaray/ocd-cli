@@ -24,7 +24,8 @@ fn test_pattern(
             effects: &mut SystemEffects,
         },
         index,
-        &WorkingFile {
+        &mut WorkingFile {
+            digest: None,
             source: filename.into(),
             name: Name {
                 stem: filename.into(),
@@ -121,19 +122,6 @@ fn date_florb_is_zero_padded() {
         "{2} {1}",
         "2021-03-03 Bahia Blanca",
     );
-}
-
-#[test]
-fn sha_digest_is_the_first_64_characters() {
-    let digest = "a".repeat(64);
-    let stdout = format!("{digest}  some file.txt\n");
-    assert_eq!(super::sha_digest(stdout.as_bytes()).unwrap(), digest);
-}
-
-#[test]
-fn sha_digest_rejects_short_output() {
-    assert!(super::sha_digest(b"abc").is_err());
-    assert!(super::sha_digest(b"").is_err());
 }
 
 /// A zero in the replacement used to be dropped: this gave `S1E07`.

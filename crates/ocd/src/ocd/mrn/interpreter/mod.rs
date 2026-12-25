@@ -13,6 +13,17 @@ pub(super) use effects::{Effects, SystemEffects};
 pub(super) struct WorkingFile {
     pub source: PathBuf,
     pub name: Name,
+    pub digest: Option<String>,
+}
+
+impl WorkingFile {
+    /// A fresh working file per evaluation keeps the digest local to that run.
+    pub fn digest(&mut self, effects: &mut dyn Effects) -> Result<&str> {
+        if let Some(ref digest) = self.digest {
+            return Ok(digest);
+        }
+        Ok(self.digest.insert(effects.sha256(&self.source)?))
+    }
 }
 
 pub(super) struct Interpreter<'a> {
@@ -30,6 +41,7 @@ impl Interpreter<'_> {
         for source in files {
             working.push(WorkingFile {
                 name: Name::of(&source)?,
+                digest: None,
                 source,
             });
         }
@@ -41,7 +53,7 @@ impl Interpreter<'_> {
             }
         }
         let mut plan = Plan::new();
-        for WorkingFile { source, name } in working {
+        for WorkingFile { source, name, .. } in working {
             let path = name.replace_in(&source)?;
             if path != source {
                 plan.insert(source, Action::Rename { path });
