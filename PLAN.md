@@ -25,11 +25,11 @@ no TODO section; the backlog is in `TODO.md`. Phase 5 addresses the MRN document
 | [#28](https://github.com/igaray/ocd-cli/issues/28) | Table output | Phase 6 |
 | [#29](https://github.com/igaray/ocd-cli/issues/29) | Progress bar while renaming | Phase 6 |
 | [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4, done in PR #62 |
-| [#32](https://github.com/igaray/ocd-cli/issues/32) | Refactor case commands | Phase 7 decision |
+| [#32](https://github.com/igaray/ocd-cli/issues/32) | Refactor case commands | Phase 7A, PR #64 |
 | [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2, done in PR #60 |
 | [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7 decision |
 | [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2, done in PR #60 |
-| [#38](https://github.com/igaray/ocd-cli/issues/38) | Refactor replace | Phase 7 decision |
+| [#38](https://github.com/igaray/ocd-cli/issues/38) | Refactor replace | Phase 7A, PR #64 |
 | [#43](https://github.com/igaray/ocd-cli/issues/43) | Setup CI coverage | Phase 5, done in PR #63 |
 | [#47](https://github.com/igaray/ocd-cli/issues/47) | Collapse tss into mrn | Phase 7 decision |
 | [#48](https://github.com/igaray/ocd-cli/issues/48) | Add ratatui | Phase 6 |
@@ -139,7 +139,7 @@ Remaining:
 
 - Only the first problem in a rule string is reported.
 - Text in single quotes cannot contain a single quote: there is no escape.
-- `cl,` and an empty rule string are accepted on purpose; the grammar is
+- `s l,` and an empty rule string are accepted on purpose; the grammar is
   unchanged.
 
 ### Filename transformations
@@ -353,20 +353,19 @@ repeating a number repeats the field.
 
 ## Phase 7 — Decisions and structural work
 
-These issues need an explicit scope decision before implementation; #38 also
-conflicts directly with its completed GitHub checkboxes.
+[PR #64](https://github.com/igaray/ocd-cli/pull/64) implements Phase 7A (#38 and #32).
 
 ### #32 — Refactor case commands
 
-After #38, introduce `s [case [separator]]`. Bare `s` preserves sanitization.
-Case alone (l lower, u upper, i invert, t title, s sentence) preserves
+The grammar uses `s [case [separator]]`. Bare `s` preserves sanitization.
+Case alone (l lower, u upper, i invert, t title, s sentence, c camel) preserves
 separators. An explicit separator enables word splitting and rejoining:
 n (no separator), s (space), p (period), u (underscore), d (dash).
-Support all 25 pairs. Split on whitespace, underscores, periods, dashes,
+Support all 30 pairs. Split on whitespace, underscores, periods, dashes,
 case boundaries (including acronym runs) and independent digit runs.
 Preserve other punctuation, leading hidden-file dots and extensions.
-Settle legacy commands and the representation of bare sanitize before
-implementing; omitted separator and explicit n must remain distinct.
+Legacy shortcuts are removed. Style::Sanitize, Characters and Words distinguish
+bare s, an omitted separator and an explicit join (None for n).
 
 ### #38 — Refactor replace
 

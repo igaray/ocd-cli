@@ -59,9 +59,8 @@ TODO:
       - ocd::move_file
   - [x] FEAT improve ea (renamed to `em`; the quotes stay)
     - https://github.com/igaray/ocd-cli/issues/37
-  - [ ] FEAT refactor case commands
-    - [ ] https://github.com/igaray/ocd-cli/issues/32
-    - [ ] collapse join/split into case conversions, rethink the case join/split instructions, maybe just have to_{camel,snake,kebab}
+  - [x] Replace case and join/split commands with s [case [separator]] (#32)
+  - [x] Separate replacement operands: r <from> <to> (#38)
   - [ ] FEAT more robust interactive reorder
     - no panic, return result
     - make user input more robust, not just a single-space-separated list of correct indices, use proper tokenizer

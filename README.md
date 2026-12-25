@@ -173,6 +173,42 @@ Use `**/*.mp3` to match recursively with a glob.
 | `p 'match' 'replacement'` | Capture and rearrange fields (see below). |
 | `o` | Prompt for field indexes (see Interactive Reorder). |
 
+### Style: `s [case [separator]]`
+
+Bare `s` sanitizes without changing case. With a case argument, MRN instead
+preserves punctuation and uses Unicode capitalization. With **no separator
+argument**, spacing and separators stay exactly as written. Only whitespace,
+periods, underscores and dashes mark word starts for title and camel case.
+
+| Case | Operation | On `helloWorld__BLUE-fox` |
+|---|---|---|
+| `s l` | Lowercase | `helloworld__blue-fox` |
+| `s u` | Uppercase | `HELLOWORLD__BLUE-FOX` |
+| `s i` | Invert each letter | `HELLOwORLD__blue-FOX` |
+| `s t` | Capitalize each word, lowercase the rest | `Helloworld__Blue-Fox` |
+| `s s` | Capitalize the first cased letter only, lowercase the rest | `Helloworld__blue-fox` |
+| `s c` | Lowercase the first cased word, capitalize subsequent words | `helloworld__Blue-Fox` |
+
+Adding **any** separator argument enables word detection. MRN collapses
+runs of the four explicit separators, splits lower-to-upper transitions,
+recognizes acronym boundaries (`HTTPServer` → `HTTP`, `Server`) and separates
+numbers from letters (`S01E02` → `S`, `01`, `E`, `02`). Other punctuation stays
+in the text. A leading period keeps a hidden name hidden. Numbers alone
+don't consume the first cased word.
+
+Combine any case with `n` (concatenate), `s` (space), `p` (period),
+`u` (underscore) or `d` (dash). For example, `s l` preserves existing
+separators but `s l n` removes them. Use `s c n` for lowerCamelCase,
+`s t n` for PascalCase, `s l u` for snake_case or `s s s` for sentence case.
+
+**Migrating older rules:** replace `cl`/`cu` with `s l`/`s u`, `ct` and
+`sc`/`sk`/`ss` with `s t s`, `cs` with `s s s`, and `jc`/`js`/`jk` with
+`s t n`/`s l u`/`s l d`. Preview first: punctuation and numeric boundaries
+can change results. Compact replacements such as `rdp` now require spaces
+(`r d p`). The old spellings are not aliases.
+
+### Replacement and positions
+
 Each replacement operand can be single-quoted text or a separator:
 `d` dash, `p` period, `s` space, `u` underscore. Write the operands separately:
 `r d p` replaces dashes with periods, `r s u` is equivalent to `r ' ' '_'`,
@@ -328,6 +364,12 @@ These rows double as CLI test fixtures.
 | `pilot 7.mkv` | `p '{A} {N}' 'S01E0{2} - {1}.final'` | `S01E07 - pilot.final.mkv` |
 | `Clip.mp4` | `p '{X}' '{sng10+2,3}-{1}'` | `010-Clip.mp4` |
 | `Mix.wav` | `p '{X}' '{rng5-5,3}-{1}'` | `005-Mix.wav` |
+| `Hello_World-Test.TXT` | `s l n` | `helloworldtest.TXT` |
+| `HTTPServer007.log` | `s c n` | `httpServer007.log` |
+| `S01E02-MyShow.mp4` | `s l u` | `s_01_e_02_my_show.mp4` |
+| `helloWorld__BLUE-fox.txt` | `s t` | `Helloworld__Blue-Fox.txt` |
+| `Rock & Roll.mp3` | `s l d` | `rock-&-roll.mp3` |
+| `Part-01.txt` | `r d p` | `Part.01.txt` |
 <!-- /mrn-examples -->
 
 For a larger collection, start with a preview. These are independent examples:
