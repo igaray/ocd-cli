@@ -19,17 +19,7 @@ impl Program {
 
 #[derive(Debug, PartialEq, Eq, strum_macros::Display)]
 pub enum Instruction {
-    Sanitize,
-    CaseLower,
-    CaseUpper,
-    CaseTitle,
-    CaseSentence,
-    JoinCamel,
-    JoinSnake,
-    JoinKebab,
-    SplitCamel,
-    SplitSnake,
-    SplitKebab,
+    Style(super::style::Style),
     Replace {
         pattern: ReplaceArg,
         replace: ReplaceArg,
@@ -53,20 +43,33 @@ pub enum Instruction {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReplaceArg {
+    Separator(Separator),
+    Text(String),
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Separator {
     Dash,
     Space,
     Period,
     Underscore,
-    Text(String),
 }
 
-impl ReplaceArg {
-    pub const fn as_str(&self) -> &str {
+impl Separator {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Dash => "-",
             Self::Space => " ",
             Self::Period => ".",
             Self::Underscore => "_",
+        }
+    }
+}
+
+impl ReplaceArg {
+    pub const fn as_str(&self) -> &str {
+        match self {
+            Self::Separator(separator) => separator.as_str(),
             Self::Text(text) => text.as_str(),
         }
     }

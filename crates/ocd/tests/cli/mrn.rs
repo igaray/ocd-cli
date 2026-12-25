@@ -13,7 +13,7 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "sub/Inner File.txt"]);
     let expected = "rename ./Hello World.TXT to ./hello_world.TXT\n";
     ocd(&dir)
-        .args(["mrn", "--dry-run", "cl,rsu"])
+        .args(["mrn", "--dry-run", "s l,r s u"])
         .assert()
         .success()
         .stdout(expected)
@@ -28,7 +28,7 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
 fn yes_renames_files_and_leaves_directories_and_other_files() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "Sub Dir/Inner File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "cl,rsu"])
+        .args(["mrn", "--yes", "s l,r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -46,7 +46,7 @@ fn yes_renames_files_and_leaves_directories_and_other_files() {
 fn recurse_renames_files_in_subdirectories() {
     let dir = tree(&["Top File.txt", "sub/Inner File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--recurse", "rsu"])
+        .args(["mrn", "--yes", "--recurse", "r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -59,7 +59,7 @@ fn recurse_renames_files_in_subdirectories() {
 fn mode_directories_renames_only_directories() {
     let dir = tree(&["Some File.txt", "Some Dir/keep.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--mode", "directories", "rsu"])
+        .args(["mrn", "--yes", "--mode", "directories", "r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -74,7 +74,14 @@ fn mode_directories_renames_only_directories() {
 fn recurse_with_mode_directories_renames_directories_at_any_depth() {
     let dir = tree(&["Top Dir/keep.txt", "other/Low Dir/keep.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--recurse", "--mode", "directories", "rsu"])
+        .args([
+            "mrn",
+            "--yes",
+            "--recurse",
+            "--mode",
+            "directories",
+            "r s u",
+        ])
         .assert()
         .success();
     assert_eq!(
@@ -93,7 +100,7 @@ fn recurse_with_mode_directories_renames_directories_at_any_depth() {
 fn glob_limits_the_files_renamed() {
     let dir = tree(&["A One.txt", "A Two.md"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "rsu", "*.md"])
+        .args(["mrn", "--yes", "r s u", "*.md"])
         .assert()
         .success();
     assert_eq!(listing(&dir), ["A One.txt", "A_Two.md"]);
@@ -104,7 +111,7 @@ fn dir_option_selects_the_directory() {
     let dir = tree(&["Outer File.txt", "inner/Inner File.txt"]);
     let expected = "rename inner/Inner File.txt to inner/Inner_File.txt\n";
     ocd(&dir)
-        .args(["mrn", "--yes", "--dir", "inner", "rsu"])
+        .args(["mrn", "--yes", "--dir", "inner", "r s u"])
         .assert()
         .success()
         .stdout(expected);
@@ -118,7 +125,7 @@ fn dir_option_selects_the_directory() {
 fn silent_renames_without_output() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--silent", "rsu"])
+        .args(["mrn", "--yes", "--silent", "r s u"])
         .assert()
         .success()
         .stdout("")
@@ -146,7 +153,7 @@ fn invalid_rules_fail_without_touching_files() {
 fn missing_directory_is_an_error() {
     let dir = tree(&[]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--dir", "missing", "rsu"])
+        .args(["mrn", "--yes", "--dir", "missing", "r s u"])
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(
@@ -199,7 +206,7 @@ fn date_florbs_match_numeric_dates() {
 fn invalid_glob_is_an_error() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "rsu", "["])
+        .args(["mrn", "--yes", "r s u", "["])
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(
@@ -340,11 +347,11 @@ fn refusal(rules: &str) -> String {
 #[test]
 fn invalid_rules_are_reported_like_a_compiler_does() {
     assert_eq!(
-        refusal("cl,i 0 text"),
+        refusal("er,i 0 text"),
         "Error: invalid rules: expected text in single quotes, found `text`
    ╭─[ rules:1:8 ]
    │
- 1 │ cl,i 0 text
+ 1 │ er,i 0 text
    │        ──┬─
    │          ╰─── expected text in single quotes
    │
@@ -363,11 +370,11 @@ fn a_report_that_is_not_for_a_terminal_has_no_colors() {
 #[test]
 fn an_invalid_pattern_is_reported_inside_its_rule() {
     assert_eq!(
-        refusal("cl,p '{A} {Q}' '{1}'"),
+        refusal("er,p '{A} {Q}' '{1}'"),
         "Error: invalid rules: invalid match pattern: unknown florb `{Q}`
    ╭─[ rules:1:11 ]
    │
- 1 │ cl,p '{A} {Q}' '{1}'
+ 1 │ er,p '{A} {Q}' '{1}'
    │           ─┬─
    │            ╰─── not a florb
    │
@@ -387,8 +394,8 @@ fn every_kind_of_invalid_rule_is_refused_with_its_reason() {
         ("zz", "expected an instruction, found `zz`"),
         ("i text 0", "expected a number or `end`, found `text`"),
         ("i 0", "the rules end too early"),
-        ("cl cu", "expected a comma, found `cu`"),
-        ("cl;cu", "cannot read `;`"),
+        ("er em", "expected a comma, found `em`"),
+        ("er;em", "cannot read `;`"),
         ("i 0 'open", "text has no closing quote"),
         ("d 4 2", "the delete range starts after its end"),
         ("p '' 'x'", "invalid match pattern: the pattern is empty"),

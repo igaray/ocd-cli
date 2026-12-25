@@ -21,6 +21,23 @@ fn refused(dir: &assert_fs::TempDir, args: &[&str], problem: &str) {
 }
 
 #[test]
+fn style_collisions_leave_both_originals_untouched() {
+    let dir = tree(&[]);
+    dir.child("Track01.txt").write_str("one").unwrap();
+    dir.child("Track-01.txt").write_str("two").unwrap();
+    for mode in ["--dry-run", "--yes"] {
+        refused(
+            &dir,
+            &["mrn", mode, "--undo", "s l u"],
+            "would both become `./track_01.txt`",
+        );
+        assert_eq!(listing(&dir), ["Track-01.txt", "Track01.txt"]);
+        dir.child("Track01.txt").assert("one");
+        dir.child("Track-01.txt").assert("two");
+    }
+}
+
+#[test]
 fn two_files_that_would_get_the_same_name_are_refused() {
     let dir = tree(&[]);
     dir.child("a 1.txt").write_str("one").unwrap();
@@ -29,7 +46,7 @@ fn two_files_that_would_get_the_same_name_are_refused() {
     dir.child("b-2.txt").write_str("four").unwrap();
     let problem = "`./b 2.txt` and `./b-2.txt` would both become `./b_2.txt`";
     for mode in ["--yes", "--dry-run"] {
-        refused(&dir, &["mrn", mode, "rsu,rdu"], problem);
+        refused(&dir, &["mrn", mode, "r s u,r d u"], problem);
     }
     assert_eq!(listing(&dir), ["a 1.txt", "a_1.txt", "b 2.txt", "b-2.txt"]);
     dir.child("a_1.txt").assert("two");
@@ -42,7 +59,7 @@ fn a_name_that_is_already_taken_is_refused() {
     dir.child("a_1.txt").write_str("two").unwrap();
     refused(
         &dir,
-        &["mrn", "--yes", "rsu"],
+        &["mrn", "--yes", "r s u"],
         "`./a 1.txt` would overwrite `./a_1.txt`, which already exists",
     );
     dir.child("a 1.txt").assert("one");
@@ -65,7 +82,7 @@ fn renaming_a_directory_and_a_file_inside_it_is_refused() {
     let dir = tree(&["Some Dir/Some File.txt"]);
     refused(
         &dir,
-        &["mrn", "--yes", "--recurse", "--mode", "all", "rsu"],
+        &["mrn", "--yes", "--recurse", "--mode", "all", "r s u"],
         "`./Some Dir/Some File.txt` is inside `./Some Dir`, which the plan also renames",
     );
     assert_eq!(listing(&dir), ["Some Dir/", "Some Dir/Some File.txt"]);
@@ -112,7 +129,7 @@ fn an_image_already_present_in_its_date_directory_is_refused() {
 #[test]
 fn a_rename_that_only_changes_case_is_allowed() {
     let dir = tree(&["ABC.txt"]);
-    ocd(&dir).args(["mrn", "--yes", "cl"]).assert().success();
+    ocd(&dir).args(["mrn", "--yes", "s l"]).assert().success();
     assert_eq!(listing(&dir), ["abc.txt"]);
 }
 

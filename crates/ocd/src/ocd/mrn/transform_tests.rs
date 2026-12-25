@@ -2,6 +2,7 @@
 
 use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
+use crate::ocd::mrn::program::Separator;
 use crate::ocd::mrn::transform::*;
 
 macro_rules! test {
@@ -13,28 +14,6 @@ macro_rules! test {
     };
 }
 
-test!(lower_case:
-    apply_lower_case("LoWeRcAsE") => "lowercase");
-test!(upper_case_test:
-    apply_upper_case("UpPeRcAsE") => "UPPERCASE");
-// test!(title_case_test_1:
-//     apply_title_case("A tItLe HaS mUlTiPlE wOrDs") => "A Title Has Multiple Words");
-test!(sentence_case_test_1:
-    apply_sentence_case("A sEnTeNcE HaS mUlTiPlE wOrDs") => "A sentence has multiple words");
-test!(sentence_case_test_2:
-    apply_sentence_case("a sentence has multiple words") => "A sentence has multiple words");
-test!(sentence_case_test_3:
-    apply_sentence_case("A SENTENCE HAS MULTIPLE WORDS") => "A sentence has multiple words");
-test!(sentence_case_test_4:
-    apply_sentence_case("A sEnTeNcE HaS mUlTiPlE wOrDs") => "A sentence has multiple words");
-test!(camel_case_join_test:
-    apply_join_camel_case("Camel case Join") => "CamelCaseJoin");
-test!(camel_case_split_test_1:
-    apply_split_camel_case("CamelCase") => "Camel Case");
-test!(camel_case_split_test_2:
-    apply_split_camel_case("CamelCaseSplit") => "Camel Case Split");
-test!(camel_case_split_test_3:
-    apply_split_camel_case("XMLHttpRequest") => "Xml Http Request");
 test!(insert_test_1:
     apply_insert("aa bb", " cc", &Position::End) => "aa bb cc");
 test!(insert_test_2:
@@ -86,29 +65,29 @@ test!(delete_wide_characters_in_the_middle:
 test!(replace_test:
     apply_replace("aa bbccdd ee", &ReplaceArg::Text("cc".to_string()), &ReplaceArg::Text("ff".to_string())) => "aa bbffdd ee");
 test!(replace_space_dash_test:
-    apply_replace("aa bb cc dd", &ReplaceArg::Space, &ReplaceArg::Dash) => "aa-bb-cc-dd");
+    apply_replace("aa bb cc dd", &ReplaceArg::Separator(Separator::Space), &ReplaceArg::Separator(Separator::Dash)) => "aa-bb-cc-dd");
 test!(replace_space_period_test:
-    apply_replace("aa bb cc dd", &ReplaceArg::Space, &ReplaceArg::Period) => "aa.bb.cc.dd");
+    apply_replace("aa bb cc dd", &ReplaceArg::Separator(Separator::Space), &ReplaceArg::Separator(Separator::Period)) => "aa.bb.cc.dd");
 test!(replace_space_under_test:
-    apply_replace("aa bb cc dd", &ReplaceArg::Space, &ReplaceArg::Underscore) => "aa_bb_cc_dd");
+    apply_replace("aa bb cc dd", &ReplaceArg::Separator(Separator::Space), &ReplaceArg::Separator(Separator::Underscore)) => "aa_bb_cc_dd");
 test!(replace_dash_period_test:
-    apply_replace("aa-bb-cc-dd", &ReplaceArg::Dash, &ReplaceArg::Period) => "aa.bb.cc.dd");
+    apply_replace("aa-bb-cc-dd", &ReplaceArg::Separator(Separator::Dash), &ReplaceArg::Separator(Separator::Period)) => "aa.bb.cc.dd");
 test!(replace_dash_space_test:
-    apply_replace("aa-bb-cc-dd", &ReplaceArg::Dash, &ReplaceArg::Space) => "aa bb cc dd");
+    apply_replace("aa-bb-cc-dd", &ReplaceArg::Separator(Separator::Dash), &ReplaceArg::Separator(Separator::Space)) => "aa bb cc dd");
 test!(replace_dash_under_test:
-    apply_replace("aa-bb-cc-dd", &ReplaceArg::Dash, &ReplaceArg::Underscore) => "aa_bb_cc_dd");
+    apply_replace("aa-bb-cc-dd", &ReplaceArg::Separator(Separator::Dash), &ReplaceArg::Separator(Separator::Underscore)) => "aa_bb_cc_dd");
 test!(replace_period_dash_test:
-    apply_replace("aa.bb.cc.dd", &ReplaceArg::Period, &ReplaceArg::Dash) => "aa-bb-cc-dd");
+    apply_replace("aa.bb.cc.dd", &ReplaceArg::Separator(Separator::Period), &ReplaceArg::Separator(Separator::Dash)) => "aa-bb-cc-dd");
 test!(replace_period_space_test:
-    apply_replace("aa.bb.cc.dd", &ReplaceArg::Period, &ReplaceArg::Space) => "aa bb cc dd");
+    apply_replace("aa.bb.cc.dd", &ReplaceArg::Separator(Separator::Period), &ReplaceArg::Separator(Separator::Space)) => "aa bb cc dd");
 test!(replace_period_under_test:
-    apply_replace("aa.bb.cc.dd", &ReplaceArg::Period, &ReplaceArg::Underscore) => "aa_bb_cc_dd");
+    apply_replace("aa.bb.cc.dd", &ReplaceArg::Separator(Separator::Period), &ReplaceArg::Separator(Separator::Underscore)) => "aa_bb_cc_dd");
 test!(replace_under_dash_test:
-    apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Dash) => "aa-bb-cc-dd");
+    apply_replace("aa_bb_cc_dd", &ReplaceArg::Separator(Separator::Underscore), &ReplaceArg::Separator(Separator::Dash)) => "aa-bb-cc-dd");
 test!(replace_under_period_test:
-    apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Period) => "aa.bb.cc.dd");
+    apply_replace("aa_bb_cc_dd", &ReplaceArg::Separator(Separator::Underscore), &ReplaceArg::Separator(Separator::Period)) => "aa.bb.cc.dd");
 test!(replace_under_space_test:
-    apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Space) => "aa bb cc dd");
+    apply_replace("aa_bb_cc_dd", &ReplaceArg::Separator(Separator::Underscore), &ReplaceArg::Separator(Separator::Space)) => "aa bb cc dd");
 
 #[test]
 fn reorder_joins_the_selected_fields() {

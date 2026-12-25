@@ -75,31 +75,11 @@ Usage: ocd mrn [OPTIONS] <INPUT> [GLOB]
 Arguments:
   <INPUT>  The rewrite rules to apply to filenames.
            The value is a comma-separated list of the following rules:
-           s                    Sanitize
-           cl                   Lower case
-           cu                   Upper case
-           ct                   Title case
-           cs                   Sentence case
-           jc                   Join upper camel case
-           jk                   Join kebab case
-           js                   Join snake case
-           sc                   Split camel case
-           sk                   Split kebab case
-           ss                   Split snake case
-           r <match> <text>     Replace <match> with <text>
-                                <match> and <text> are both single-quote delimited strings
-           rdp                  Replace dashes with periods
-           rds                  Replace dashes with spaces
-           rdu                  Replace dashes with underscores
-           rpd                  Replace periods with dashes
-           rps                  Replace periods with spaces
-           rpu                  Replace periods with underscores
-           rsd                  Replace spaces with dashes
-           rsp                  Replace spaces with periods
-           rsu                  Replace spaces with underscores
-           rud                  Replace underscores with dashes
-           rup                  Replace underscores with periods
-           rus                  Replace underscores with spaces
+           s [case [separator]] Sanitize without arguments; case alone preserves separators
+                                Case: l lower, u upper, i invert, t title, s sentence, c camel
+                                Split words and join: n none, s space, p period, u underscore, d dash
+           r <from> <to>        Replace all occurrences of <from> with <to>
+                                Each operand: 'text', d (dash), p (period), s (space), u (underscore)
            i <pos> <text>       Insert <text> before the character at <pos>
                                 <text> is a single-quote delimited string
                                 <pos> may be a non-negative integer or the unquoted keyword end
@@ -151,7 +131,7 @@ Plans, summaries and undo announcements go to stdout. Debug traces, warnings
 and errors go to stderr. Warnings and errors remain visible at every level.
 
 ```sh
-ocd mrn --dir ./photos -vvv --dry-run 'cl,rsu' >plan.txt 2>diagnostics.txt
+ocd mrn --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics.txt
 ```
 
 ### `--yes`
@@ -184,10 +164,8 @@ Use `**/*.mp3` to match recursively with a glob.
 | Rule | Effect on the current stem |
 |---|---|
 | `s` | Keep runs of ASCII letters and digits, joined by single spaces. Non-ASCII letters are separators, not transliterated. |
-| `cl`, `cu` | Lowercase or uppercase the text. |
-| `ct`, `cs` | Title Case or Sentence case. |
-| `jc`, `jk`, `js` | Join words as UpperCamelCase, kebab-case or snake_case. |
-| `sc`, `sk`, `ss` | Split words into Title Case. All three use the same word boundaries. |
+| `s <case>` | Change capitalization without replacing separators. |
+| `s <case> <separator>` | Split, capitalize and rejoin words. |
 | `r 'old' 'new'` | Replace every literal occurrence, case-sensitively. Use `''` to remove matches. |
 | `i 2 'x'`, `i end 'x'` | Insert before character 2 or append. |
 | `d 2 5`, `d 2 end` | Delete characters 2 through 4 or everything from 2 onward. |
@@ -195,9 +173,47 @@ Use `**/*.mp3` to match recursively with a glob.
 | `p 'match' 'replacement'` | Capture and rearrange fields (see below). |
 | `o` | Prompt for field indexes (see Interactive Reorder). |
 
-Replacement shortcuts use `r` followed by the old and new separator:
-`d` dash, `p` period, `s` space, `u` underscore. For example, `rsu` is
-`r ' ' '_'` and `rus` reverses that substitution.
+### Style: `s [case [separator]]`
+
+Bare `s` sanitizes without changing case. With a case argument, MRN instead
+preserves punctuation and uses Unicode capitalization. With **no separator
+argument**, spacing and separators stay exactly as written. Only whitespace,
+periods, underscores and dashes mark word starts for title and camel case.
+
+| Case | Operation | On `helloWorld__BLUE-fox` |
+|---|---|---|
+| `s l` | Lowercase | `helloworld__blue-fox` |
+| `s u` | Uppercase | `HELLOWORLD__BLUE-FOX` |
+| `s i` | Invert each letter | `HELLOwORLD__blue-FOX` |
+| `s t` | Capitalize each word, lowercase the rest | `Helloworld__Blue-Fox` |
+| `s s` | Capitalize the first cased letter only, lowercase the rest | `Helloworld__blue-fox` |
+| `s c` | Lowercase the first cased word, capitalize subsequent words | `helloworld__Blue-Fox` |
+
+Adding **any** separator argument enables word detection. MRN collapses
+runs of the four explicit separators, splits lower-to-upper transitions,
+recognizes acronym boundaries (`HTTPServer` → `HTTP`, `Server`) and separates
+numbers from letters (`S01E02` → `S`, `01`, `E`, `02`). Other punctuation stays
+in the text. A leading period keeps a hidden name hidden. Numbers alone
+don't consume the first cased word.
+
+Combine any case with `n` (concatenate), `s` (space), `p` (period),
+`u` (underscore) or `d` (dash). For example, `s l` preserves existing
+separators but `s l n` removes them. Use `s c n` for lowerCamelCase,
+`s t n` for PascalCase, `s l u` for snake_case or `s s s` for sentence case.
+
+**Migrating older rules:** replace `cl`/`cu` with `s l`/`s u`, `ct` and
+`sc`/`sk`/`ss` with `s t s`, `cs` with `s s s`, and `jc`/`js`/`jk` with
+`s t n`/`s l u`/`s l d`. Preview first: punctuation and numeric boundaries
+can change results. Compact replacements such as `rdp` now require spaces
+(`r d p`). The old spellings are not aliases.
+
+### Replacement and positions
+
+Each replacement operand can be single-quoted text or a separator:
+`d` dash, `p` period, `s` space, `u` underscore. Write the operands separately:
+`r d p` replaces dashes with periods, `r s u` is equivalent to `r ' ' '_'`,
+and `r u ''` removes underscores. Quote a letter to match it literally:
+`r 'd' s` replaces the letter d with a space.
 
 Positions start at zero and count Unicode scalar values, not bytes or
 grapheme clusters. Combining marks count separately. Positions beyond a
@@ -206,7 +222,7 @@ are errors.
 
 Example:
 ```bash
-$ ocd mrn --dry-run "cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'"
+$ ocd mrn --dry-run "s l,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
 
 Instructions change the name without its extension. The extension is the text
@@ -226,11 +242,11 @@ An invalid rule is reported before any file is read, with the place in the
 rules that is wrong:
 
 ```
-$ ocd mrn "cl,i 0 text"
+$ ocd mrn "er,i 0 text"
 Error: invalid rules: expected text in single quotes, found `text`
    ╭─[ rules:1:8 ]
    │
- 1 │ cl,i 0 text
+ 1 │ er,i 0 text
    │        ──┬─
    │          ╰─── expected text in single quotes
    │
@@ -338,32 +354,38 @@ These rows double as CLI test fixtures.
 <!-- mrn-examples -->
 | Input | RULES | Output |
 |---|---|---|
-| `Hello World.TXT` | `cl,rsu` | `hello_world.TXT` |
+| `Hello World.TXT` | `s l,r s u` | `hello_world.TXT` |
 | `abc.txt` | `r 'b' ''` | `ac.txt` |
 | `Notes.md` | `em 'txt'` | `Notes.txt` |
-| `a.tar.gz` | `er,cu` | `A.TAR` |
+| `a.tar.gz` | `er,s u` | `A.TAR` |
 | `café.txt` | `d 0 3,i end '!'` | `é!.txt` |
-| `Track_07.mp3` | `cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'` | `07 track-FINAL.mp3` |
+| `Track_07.mp3` | `s l,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'` | `07 track-FINAL.mp3` |
 | `20240229 Trip - 7.txt` | `p '{D} {X} - {N}' '{3} {2} {1}'` | `7 Trip 2024-02-29.txt` |
 | `pilot 7.mkv` | `p '{A} {N}' 'S01E0{2} - {1}.final'` | `S01E07 - pilot.final.mkv` |
 | `Clip.mp4` | `p '{X}' '{sng10+2,3}-{1}'` | `010-Clip.mp4` |
 | `Mix.wav` | `p '{X}' '{rng5-5,3}-{1}'` | `005-Mix.wav` |
+| `Hello_World-Test.TXT` | `s l n` | `helloworldtest.TXT` |
+| `HTTPServer007.log` | `s c n` | `httpServer007.log` |
+| `S01E02-MyShow.mp4` | `s l u` | `s_01_e_02_my_show.mp4` |
+| `helloWorld__BLUE-fox.txt` | `s t` | `Helloworld__Blue-Fox.txt` |
+| `Rock & Roll.mp3` | `s l d` | `rock-&-roll.mp3` |
+| `Part-01.txt` | `r d p` | `Part.01.txt` |
 <!-- /mrn-examples -->
 
 For a larger collection, start with a preview. These are independent examples:
 
 ```sh
-ocd mrn --dry-run cl '*.MP3'
-ocd mrn --dry-run --recurse js
-ocd mrn --dry-run --git rsu
+ocd mrn --dry-run 's l' '*.MP3'
+ocd mrn --dry-run --recurse 's l u'
+ocd mrn --dry-run --git 'r s u'
 ocd tss --dry-run --extensions .heic,mov --source path
 ```
 
 To try undo in a scratch directory containing `One File.txt`:
 
 ```sh
-ocd mrn --dry-run --undo rsu  # preview only; no undo.sh yet
-ocd mrn --yes --undo rsu      # rename and record the operation
+ocd mrn --dry-run --undo 'r s u'  # preview only; no undo.sh yet
+ocd mrn --yes --undo 'r s u'      # rename and record the operation
 sh undo.sh                    # restore One File.txt
 ```
 

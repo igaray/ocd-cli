@@ -1,4 +1,4 @@
-//! Parser for the `mrn` instruction language, e.g. `"cl,rsu,i 0 'x'"`.
+//! Parser for the `mrn` instruction language, e.g. `"s l,r s u,i 0 'x'"`.
 //!
 //! `mrn_tokens` defines the tokens (Logos), `mrn_lexer` adapts them to the
 //! iterator LALRPOP expects, and `mrn_parser` is generated at build time from

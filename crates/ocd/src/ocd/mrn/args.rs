@@ -59,31 +59,11 @@ pub struct MassRenameArgs {
 
     #[arg(help = r#"The rewrite rules to apply to filenames.
 The value is a comma-separated list of the following rules:
-s                    Sanitize
-cl                   Lower case
-cu                   Upper case
-ct                   Title case
-cs                   Sentence case
-jc                   Join upper camel case
-jk                   Join kebab case
-js                   Join snake case
-sc                   Split camel case
-sk                   Split kebab case
-ss                   Split snake case
-r <match> <text>     Replace <match> with <text>
-                     <match> and <text> are both single-quote delimited strings
-rdp                  Replace dashes with periods
-rds                  Replace dashes with spaces
-rdu                  Replace dashes with underscores
-rpd                  Replace periods with dashes
-rps                  Replace periods with spaces
-rpu                  Replace periods with underscores
-rsd                  Replace spaces with dashes
-rsp                  Replace spaces with periods
-rsu                  Replace spaces with underscores
-rud                  Replace underscores with dashes
-rup                  Replace underscores with periods
-rus                  Replace underscores with spaces
+s [case [separator]] Sanitize without arguments; case alone preserves separators
+                     Case: l lower, u upper, i invert, t title, s sentence, c camel
+                     Split words and join: n none, s space, p period, u underscore, d dash
+r <from> <to>        Replace all occurrences of <from> with <to>
+                     Each operand: 'text', d (dash), p (period), s (space), u (underscore)
 i <pos> <text>       Insert <text> before the character at <pos>
                      <text> is a single-quote delimited string
                      <pos> may be a non-negative integer or the unquoted keyword end

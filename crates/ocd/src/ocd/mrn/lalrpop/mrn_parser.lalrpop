@@ -3,9 +3,11 @@ use crate::ocd::mrn::pattern_match::replace_pattern;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
+use crate::ocd::mrn::program::Separator;
 use crate::ocd::mrn::lalrpop::mrn_tokens::Token;
 use crate::ocd::mrn::lalrpop::mrn_tokens::LexicalError;
 use crate::ocd::mrn::lalrpop::mrn_tokens::PatternSide;
+use crate::ocd::mrn::style::{Capitalization, Style};
 use lalrpop_util::ParseError;
 
 grammar;
@@ -19,37 +21,20 @@ extern {
         "index" => Token::Index(<usize>),
         "'" => Token::Apostrophe,
         "," => Token::Comma,
-        "s" => Token::Sanitize,
-        "cl" => Token::CaseLower,
-        "cu" => Token::CaseUpper,
-        "ct" => Token::CaseTitle,
-        "cs" => Token::CaseSentence,
-        "jc" => Token::JoinCamel,
-        "js" => Token::JoinSnake,
-        "jk" => Token::JoinKebab,
-        "sc" => Token::SplitCamel,
-        "ss" => Token::SplitSnake,
-        "sk" => Token::SplitKebab,
-        "rdp" => Token::ReplaceDashPeriod,
-        "rds" => Token::ReplaceDashSpace,
-        "rdu" => Token::ReplaceDashUnderscore,
-        "rpd" => Token::ReplacePeriodDash,
-        "rps" => Token::ReplacePeriodSpace,
-        "rpu" => Token::ReplacePeriodUnderscore,
-        "rsd" => Token::ReplaceSpaceDash,
-        "rsp" => Token::ReplaceSpacePeriod,
-        "rsu" => Token::ReplaceSpaceUnderscore,
-        "rud" => Token::ReplaceUnderscoreDash,
-        "rup" => Token::ReplaceUnderscorePeriod,
-        "rus" => Token::ReplaceUnderscoreSpace,
+        "s" => Token::S,
+        "l" => Token::L,
+        "c" => Token::C,
+        "t" => Token::T,
+        "n" => Token::N,
+        "u" => Token::U,
         "r" => Token::Replace,
-        "i" => Token::Insert,
+        "i" => Token::I,
         "end" => Token::End,
-        "d" => Token::Delete,
+        "d" => Token::D,
         "em" => Token::ExtensionModify,
         "er" => Token::ExtensionRemove,
         "o" => Token::Reorder,
-        "p" => Token::PatternMatch,
+        "p" => Token::P,
         "word" => Token::Unknown(<String>),
     }
 }
@@ -66,31 +51,38 @@ Comma<T>: Vec<T> = {
 
 pub Program = Comma<Operation>;
 
+Separator: Separator = {
+    "d" => Separator::Dash,
+    "p" => Separator::Period,
+    "s" => Separator::Space,
+    "u" => Separator::Underscore,
+}
+
+Operand: ReplaceArg = {
+    <sep:Separator> => ReplaceArg::Separator(sep),
+    <text:"stringvalue"> => ReplaceArg::Text(text),
+}
+
+Capitalization: Capitalization = {
+    "l" => Capitalization::Lower,
+    "u" => Capitalization::Upper,
+    "i" => Capitalization::Invert,
+    "t" => Capitalization::Title,
+    "s" => Capitalization::Sentence,
+    "c" => Capitalization::Camel,
+}
+
+StyleSeparator: Option<Separator> = {
+    "n" => None,
+    <sep:Separator> => Some(sep),
+}
+
 Operation: Instruction = {
-    "s" => Instruction::Sanitize,
-    "cl" => Instruction::CaseLower,
-    "cu" => Instruction::CaseUpper,
-    "ct" => Instruction::CaseTitle,
-    "cs" => Instruction::CaseSentence,
-    "jc" => Instruction::JoinCamel,
-    "js" => Instruction::JoinSnake,
-    "jk" => Instruction::JoinKebab,
-    "sc" => Instruction::SplitCamel,
-    "ss" => Instruction::SplitSnake,
-    "sk" => Instruction::SplitKebab,
-    "rdp" => Instruction::Replace{ pattern: ReplaceArg::Dash, replace: ReplaceArg::Period },
-    "rds" => Instruction::Replace{ pattern: ReplaceArg::Dash, replace: ReplaceArg::Space },
-    "rdu" => Instruction::Replace{ pattern: ReplaceArg::Dash, replace: ReplaceArg::Underscore },
-    "rpd" => Instruction::Replace{ pattern: ReplaceArg::Period, replace: ReplaceArg::Dash },
-    "rps" => Instruction::Replace{ pattern: ReplaceArg::Period, replace: ReplaceArg::Space },
-    "rpu" => Instruction::Replace{ pattern: ReplaceArg::Period, replace: ReplaceArg::Underscore },
-    "rsd" => Instruction::Replace{ pattern: ReplaceArg::Space, replace: ReplaceArg::Dash },
-    "rsp" => Instruction::Replace{ pattern: ReplaceArg::Space, replace: ReplaceArg::Period },
-    "rsu" => Instruction::Replace{ pattern: ReplaceArg::Space, replace: ReplaceArg::Underscore },
-    "rud" => Instruction::Replace{ pattern: ReplaceArg::Underscore, replace: ReplaceArg::Dash },
-    "rup" => Instruction::Replace{ pattern: ReplaceArg::Underscore, replace: ReplaceArg::Period },
-    "rus" => Instruction::Replace{ pattern: ReplaceArg::Underscore, replace: ReplaceArg::Space },
-    "r" <p:"stringvalue"> <r:"stringvalue"> => Instruction::Replace{ pattern: ReplaceArg::Text(p), replace: ReplaceArg::Text(r) },
+    "s" => Instruction::Style(Style::Sanitize),
+    "s" <case:Capitalization> => Instruction::Style(Style::Characters(case)),
+    "s" <capitalization:Capitalization> <separator:StyleSeparator> =>
+        Instruction::Style(Style::Words { capitalization, separator }),
+    "r" <pattern:Operand> <replace:Operand> => Instruction::Replace { pattern, replace },
     "i" <p:Position> <s:"stringvalue"> => Instruction::Insert{position: p, text: s},
     <start:@L> "d" <f:"index"> <t:Position> <end:@R> =>? match t {
         Position::Index(to) if f > to => Err(ParseError::User {

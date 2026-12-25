@@ -11,10 +11,7 @@ use crate::ocd::mrn::name::Name;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Program;
 use crate::ocd::mrn::transform::{
-    apply_delete, apply_insert, apply_interactive_reorder, apply_join_camel_case,
-    apply_join_kebab_case, apply_join_snake_case, apply_lower_case, apply_replace, apply_sanitize,
-    apply_sentence_case, apply_split_camel_case, apply_split_kebab_case, apply_split_snake_case,
-    apply_title_case, apply_upper_case,
+    apply_delete, apply_insert, apply_interactive_reorder, apply_replace,
 };
 use crate::ocd::options::Speaker;
 use crate::ocd::output::Output;
@@ -36,6 +33,7 @@ mod pattern_match;
 mod program;
 #[cfg(test)]
 mod program_tests;
+mod style;
 mod transform;
 #[cfg(test)]
 mod transform_tests;
@@ -59,7 +57,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     carry_out(&plan, &output, options)
 }
 
-/// Parses a rule string such as `"cl,rsu"` into a program.
+/// Parses a rule string such as `"s l,r s u"` into a program.
 fn parse_program(input: &str) -> Result<Program, Diagnostic> {
     let lexer = crate::ocd::mrn::lalrpop::mrn_lexer::Lexer::new(input);
     let parser = crate::ocd::mrn::lalrpop::mrn_parser::ProgramParser::new();
@@ -124,17 +122,7 @@ fn apply_instruction(
 ) -> Result<()> {
     let stem = name.stem.as_str();
     name.stem = match instruction {
-        Instruction::Sanitize => apply_sanitize(stem),
-        Instruction::CaseLower => apply_lower_case(stem),
-        Instruction::CaseUpper => apply_upper_case(stem),
-        Instruction::CaseTitle => apply_title_case(stem),
-        Instruction::CaseSentence => apply_sentence_case(stem),
-        Instruction::JoinCamel => apply_join_camel_case(stem),
-        Instruction::JoinSnake => apply_join_snake_case(stem),
-        Instruction::JoinKebab => apply_join_kebab_case(stem),
-        Instruction::SplitCamel => apply_split_camel_case(stem),
-        Instruction::SplitSnake => apply_split_snake_case(stem),
-        Instruction::SplitKebab => apply_split_kebab_case(stem),
+        Instruction::Style(style) => style.apply(stem),
         Instruction::Replace { pattern, replace } => apply_replace(stem, pattern, replace),
         Instruction::Insert { position, text } => apply_insert(stem, text, position),
         Instruction::Delete { from, to } => apply_delete(stem, *from, to),
