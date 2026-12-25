@@ -21,7 +21,7 @@ fn test_pattern(
     let result = super::apply(
         &mut Interpreter {
             output: &Output::new(Verbosity::Silent),
-            effects: &mut SystemEffects,
+            effects: &mut SystemEffects::default(),
         },
         index,
         &mut WorkingFile {

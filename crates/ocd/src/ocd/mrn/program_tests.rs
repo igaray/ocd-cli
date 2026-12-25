@@ -13,7 +13,7 @@ fn renames(rules: &str, files: &[&str]) -> Vec<(String, String)> {
     let program = parse_program(rules).unwrap();
     let plan = Interpreter {
         output: &Output::new(Verbosity::Silent),
-        effects: &mut SystemEffects,
+        effects: &mut SystemEffects::default(),
     }
     .evaluate(&program, files.iter().map(PathBuf::from).collect())
     .unwrap();
@@ -142,7 +142,7 @@ fn refusal(rules: &str, file: &str) -> String {
     let program = parse_program(rules).unwrap();
     let error = Interpreter {
         output: &Output::new(Verbosity::Silent),
-        effects: &mut SystemEffects,
+        effects: &mut SystemEffects::default(),
     }
     .evaluate(&program, vec![PathBuf::from(file)])
     .unwrap_err();

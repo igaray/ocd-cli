@@ -12,8 +12,6 @@ use crate::ocd::mrn::program::ReplacePatternComponent;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
-use rand::distributions::Distribution;
-use rand::distributions::Uniform;
 
 pub mod braces;
 pub mod match_pattern;
@@ -68,9 +66,7 @@ pub fn apply(
                 padding,
             } => {
                 // Parsing checked that the range is not empty.
-                let between = Uniform::new_inclusive(start, end);
-                let mut rng = rand::thread_rng();
-                let n: usize = between.sample(&mut rng);
+                let n = interpreter.effects.random(*start..=*end);
                 let num = format!("{n:0padding$}");
                 new_filename.push_str(num.as_str());
             }

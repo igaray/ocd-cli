@@ -48,7 +48,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     )?;
     let plan = Interpreter {
         output: &output,
-        effects: &mut SystemEffects,
+        effects: &mut SystemEffects::default(),
     }
     .evaluate(&program, files)?
     .with_git(config.git);

@@ -1,16 +1,24 @@
 //! External inputs used while evaluating rules, never filesystem mutations.
 use anyhow::{Context, Result};
+use rand::Rng;
 use sha2::{Digest, Sha256};
 use std::fs::File;
+use std::ops::RangeInclusive;
 use std::path::Path;
 
 pub trait Effects {
+    fn random(&mut self, range: RangeInclusive<usize>) -> usize;
     fn sha256(&mut self, source: &Path) -> Result<String>;
 }
 
-pub struct SystemEffects;
+#[derive(Default)]
+pub struct SystemEffects(rand::rngs::ThreadRng);
 
 impl Effects for SystemEffects {
+    fn random(&mut self, range: RangeInclusive<usize>) -> usize {
+        self.0.gen_range(range)
+    }
+
     fn sha256(&mut self, source: &Path) -> Result<String> {
         let mut file = File::open(source)
             .with_context(|| format!("failed to open {} for hashing", source.display()))?;
