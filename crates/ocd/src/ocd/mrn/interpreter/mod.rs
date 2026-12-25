@@ -93,3 +93,6 @@ impl Interpreter<'_> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
