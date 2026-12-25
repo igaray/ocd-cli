@@ -1,5 +1,6 @@
 //! Formatting modes of the MRN style instruction.
 use super::program::Separator;
+mod words;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Capitalization {
