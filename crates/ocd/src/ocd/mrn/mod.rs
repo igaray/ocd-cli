@@ -37,6 +37,13 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     // Parse instructions
     let program = parse_program(&config.input)
         .map_err(|diagnostic| anyhow!(diagnostic.render(&config.input, color_on_stderr())))?;
+    if config.noui
+        && program
+            .instructions()
+            .contains(&program::Instruction::Reorder)
+    {
+        anyhow::bail!("interactive reorder (`o`) cannot be used with --noui");
+    }
     let output = Output::new(config.verbosity());
     output.program(&program);
 

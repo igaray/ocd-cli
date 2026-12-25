@@ -42,6 +42,12 @@ pub struct MassRenameArgs {
     #[arg(long)]
     pub(super) yes: bool,
 
+    #[arg(
+        long,
+        help = "Reject interactive reorder (o). Use --yes separately to skip confirmation."
+    )]
+    pub(super) noui: bool,
+
     #[arg(help = "Rename files by calling `git mv`")]
     #[arg(long)]
     pub(super) git: bool,

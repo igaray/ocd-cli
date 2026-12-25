@@ -7,6 +7,7 @@ use std::ops::RangeInclusive;
 use std::path::Path;
 
 pub trait Effects {
+    fn reorder_input(&mut self, filename: &str, indices: &str) -> Result<String>;
     fn random(&mut self, range: RangeInclusive<usize>) -> usize;
     fn sha256(&mut self, source: &Path) -> Result<String>;
 }
@@ -15,6 +16,10 @@ pub trait Effects {
 pub struct SystemEffects(rand::rngs::ThreadRng);
 
 impl Effects for SystemEffects {
+    fn reorder_input(&mut self, filename: &str, indices: &str) -> Result<String> {
+        crate::ocd::prompt::reorder_input(filename, indices)
+    }
+
     fn random(&mut self, range: RangeInclusive<usize>) -> usize {
         self.0.gen_range(range)
     }

@@ -401,3 +401,30 @@ fn every_kind_of_invalid_rule_is_refused_with_its_reason() {
         );
     }
 }
+
+#[test]
+fn noui_rejects_reorder_before_discovery_but_not_literal_o() {
+    let dir = tree(&["a.txt"]);
+    for rules in ["o", "s l,o", "p '{X}' '{sha}',o,s u"] {
+        ocd(&dir)
+            .args([
+                "mrn",
+                "--noui",
+                "--silent",
+                "--yes",
+                "--dry-run",
+                "--dir",
+                "missing",
+                rules,
+            ])
+            .assert()
+            .code(1)
+            .stdout("")
+            .stderr("Error: interactive reorder (`o`) cannot be used with --noui\n");
+    }
+    ocd(&dir)
+        .args(["mrn", "--noui", "--yes", "i end 'o'"])
+        .assert()
+        .success();
+    assert_eq!(listing(&dir), ["ao.txt"]);
+}
