@@ -173,6 +173,34 @@ Use `**/*.mp3` to match recursively with a glob.
 | `p 'match' 'replacement'` | Capture and rearrange fields (see below). |
 | `o` | Prompt for field indexes (see Interactive Reorder). |
 
+### Style and replacement grammar
+
+Brackets mark optional arguments. Use lowercase letters and separate
+arguments with spaces. `text` is a single-quoted string, including `''`.
+
+```text
+style         := "s" [case [join]]
+case          := "l" | "u" | "i" | "t" | "s" | "c"
+join          := "n" | separator
+replace       := "r" operand operand
+operand       := text | separator
+separator     := "s" | "p" | "u" | "d"
+```
+
+Position determines meaning: in `s s s`, the three letters mean **style**,
+**sentence case**, and **space**. A join requires a case: `s u` means
+uppercase, not underscore. Only a join accepts `n`; use `r u ''` to delete
+underscores.
+
+On `HelloWorld-Test.txt`, compare these rules:
+
+| Rules | Result | Why |
+|---|---|---|
+| `s l` | `helloworld-test.txt` | Change case only. |
+| `s l n` | `helloworldtest.txt` | Split words and concatenate them. |
+| `s l u` | `hello_world_test.txt` | Split words and join with underscores. |
+| `s l,r d u` | `helloworld_test.txt` | Lowercase, then replace only existing dashes. |
+
 ### Style: `s [case [separator]]`
 
 Bare `s` sanitizes without changing case. With a case argument, MRN instead
