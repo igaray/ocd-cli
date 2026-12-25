@@ -1705,7 +1705,6 @@ dependencies = [
  "dlurl",
  "futures",
  "glob",
- "heck",
  "indicatif",
  "kamadak-exif",
  "lalrpop",

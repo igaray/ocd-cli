@@ -51,7 +51,6 @@ url.workspace = true
 kamadak-exif.workspace = true
 
 # string wrangling
-heck.workspace = true
 strum_macros.workspace = true
 
 [dev-dependencies]
