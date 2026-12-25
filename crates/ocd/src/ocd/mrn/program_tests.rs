@@ -27,6 +27,17 @@ fn pair(from: &str, to: &str) -> (String, String) {
 }
 
 #[test]
+fn numbering_follows_source_order_even_after_names_change() {
+    assert_eq!(
+        renames(
+            "r 'a' 'z',p '{X}' '{sng}-{1}'",
+            &["b.txt", "a.txt", "a.txt"]
+        ),
+        [pair("a.txt", "1-z.txt"), pair("b.txt", "2-b.txt")]
+    );
+}
+
+#[test]
 fn casing_and_word_boundaries_preserve_the_extension() {
     for (rules, original, expected) in [
         ("s", "Hello.World!-X02", "Hello World X02"),
