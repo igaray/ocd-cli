@@ -383,16 +383,21 @@ there are no aliases. Equal operands are valid no-ops.
 
 Do not keep an unused dependency indefinitely.
 
-### #47 — Collapse TSS into MRN
+### Phase 7B — Interpreter and testability
 
-Treat this as a product/architecture migration, not a refactor hidden among bug
-fixes. Define the MRN instruction syntax, image/source filters, move+rename plan
-semantics, directory creation, interaction with glob/recursion, and migration
-of `ocd tss`. The migration must also settle unified WalkDir/max-depth and glob
-filtering, move/rename/no-op actions, intermediate versus final paths, grammar
-coverage for the new instruction, created-directory tracking, and one shared
-filesystem execution path. Preserve TSS behavior and tests before removing the
-subcommand.
+Evaluate immutable programs instruction-first on sorted working files, then
+build a concrete plan once. Inject hashing, randomness and reorder input.
+Stream SHA-256 in process and cache successful results by original source
+only for the current evaluation. Count matches per pattern, including identity
+replacements. Reject reorder with MRN --noui before file discovery. Defer
+the interaction redesign to the TUI.
+
+### Phase 7C — #47: share machinery, keep the commands separate
+
+Keep MRN and TSS as separate user operations. Share the representation of
+final destinations, preflight, journal and execution. Assess shared selection
+and traversal without changing command-specific defaults. Do not add a TSS
+rule or remove the standalone command.
 
 ### Maintenance items without open issues
 
@@ -406,11 +411,6 @@ subcommand.
 - Deduplicate MRN/TSS Clap fields only after #47 is decided; otherwise this
   refactor creates avoidable churn.
 - Delete obsolete commented-out implementations when touching their functions.
-- Inject the side effects of the three MRN instructions that have them, so
-  whole rule programs can be unit tested: the SHA generator (runs `sha256sum`),
-  the random-number generator (thread RNG) and interactive reorder (prompts
-  the user). Pass a hasher, an RNG and a prompt into the interpreter. Deferred
-  from the `Plan` refactor; do it when Phase 2 touches these instructions.
 
 ## Phase 8 — Separate product features
 
