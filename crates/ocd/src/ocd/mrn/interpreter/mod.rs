@@ -85,7 +85,9 @@ impl Interpreter<'_> {
                 else {
                     return Ok(());
                 };
-                *matched += 1;
+                *matched = matched
+                    .checked_add(1)
+                    .ok_or_else(|| anyhow::anyhow!("too many pattern matches"))?;
                 updated
             }
             Instruction::Reorder => apply_interactive_reorder(stem, self.effects)?,

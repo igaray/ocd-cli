@@ -106,3 +106,41 @@ fn hash_failure_stops_before_subsequent_instructions() {
     let error = evaluate(&mut script, "p '{X}' '{sha}',o", &["a", "b", "c"]).unwrap_err();
     assert_eq!(error.to_string(), "read failed");
 }
+
+#[test]
+fn prompts_follow_instruction_order_and_stop_on_failure() {
+    let mut script = Script {
+        answers: [
+            ("a b", Ok("2 1".into())),
+            ("c d", Ok("2 1".into())),
+            ("b a", Err(anyhow::anyhow!("input closed"))),
+        ]
+        .into(),
+        ..Script::default()
+    };
+    let error = evaluate(&mut script, "o,o", &["c d", "a b"]).unwrap_err();
+    assert_eq!(error.to_string(), "input closed");
+}
+
+#[test]
+fn executing_a_plan_does_not_repeat_effects() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("track.txt");
+    std::fs::write(&source, "track").unwrap();
+    let mut script = Script {
+        numbers: [(1..=100, 7)].into(),
+        ..Script::default()
+    };
+    let plan = evaluate(
+        &mut script,
+        "p '{X}' '{rng,3}-{1}'",
+        &[source.to_str().unwrap()],
+    )
+    .unwrap();
+    let destination = dir.path().join("007-track.txt");
+    assert_eq!(plan.actions[&source].path(), destination);
+    assert!(script.numbers.is_empty());
+    plan.execute(&mut crate::ocd::journal::Journal::default())
+        .unwrap();
+    assert_eq!(std::fs::read_to_string(destination).unwrap(), "track");
+}
