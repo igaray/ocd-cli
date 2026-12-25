@@ -32,31 +32,11 @@ TODO:
     - no capture on "index.md"
     - rename of "index.md" to "./"
   - [ ] BUG better error message when strings are double quoted instead of single-quoted. in general, review when 'invalid token' is printed and see if more context can be provided
-  - [ ] FEAT fold tss into mrn as an instruction
-    - https://github.com/igaray/ocd-cli/issues/47
-    - https://github.com/igaray/ocd-cli/issues/25
-    - plan creation:
-      - compare ocd::tss::create_plan vs ocd:mrn::create_plan
-      - make non-recursive cases use walkdir anyway by limiting max depth as in tss
-      - add maxdepth arg
-      - general structure:
-        - walk dir to generate file list
-        - apply filters according to config, see how to integrate walkdir better with glob
-        - integrate tss image and hidden file filters optionally
-    - the plan actions must change so that actions include both move and rename optionally
-    - the plan actions must also include a noop, and each instruction application should check that it actually changes something
-    - the plan must also change so that all intermediate steps are recorded, and the final action is the one that has all changes to be applied.
-    - maybe actions must distinguish between full path, filename, and extension somehow
-    - maybe extension modifications should be an action component
-    - tss must be a token in the lalrpop grammar
-    - tss must be a rule in the lalrpop grammar
-    - test lexer and parser
-    - the tss instruction will:
-      - take the file path and name, try to find a date in it, and if will move the file into a folder named after the date
-      - the final plan application must ensure that folders are created, and created folder and registered
-    - double check and unify the filesystem manipulation code
-      - compare ocd::rename_file vs ocd::fs_rename_file
-      - ocd::move_file
+  - [ ] Share MRN/TSS planning machinery (#47); retain both commands
+    - Unify final destinations in the plan representation, not the rule grammar.
+    - Assess shared traversal, depth limits and glob filtering while retaining command defaults.
+    - Preserve directory tracking, preflight, execution and undo.
+  - [x] Isolate MRN interpretation and test hashing, randomness and reorder input (7B)
   - [x] FEAT improve ea (renamed to `em`; the quotes stay)
     - https://github.com/igaray/ocd-cli/issues/37
   - [x] Replace case and join/split commands with s [case [separator]] (#32)

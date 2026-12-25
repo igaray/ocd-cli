@@ -71,10 +71,8 @@ Do these before adding features.
   crash-safe journaling. Remaining: there is no option to overwrite an
   existing script, and a path that is not valid UTF-8 makes `--undo` refuse
   the run.
-- **External SHA command:** done. A `sha256sum` that cannot start, exits
-  non-zero or prints too little is an error. Still open as a separate
-  decision: replace the external command with an in-process hash. Recent
-  macOS ships `/sbin/sha256sum`, older ones and Windows do not.
+- **SHA failures:** done. Phase 7B replaced the external command with
+  streaming SHA-256. Open and read errors abort planning.
 - **Path failures:** done. Plan presentation, glob traversal, rename execution
   and non-UTF-8 paths return errors instead of panicking; lossy conversion is
   used only for display.
@@ -112,11 +110,8 @@ parses both patterns. There is no separate `Program::check()` pass.
   padding above 255. The end of a random range is included.
 - Unmatched patterns: done. A pattern that does not match a filename leaves
   it unchanged, and later instructions still apply.
-- **Open, not scheduled: `{sng}` gaps.** The sequential number generator
-  numbers a file by its position among all listed files. Files that the match
-  pattern skips still use up a number, so the sequence has gaps (1, 3, 4).
-  Fix: count only the files that the instruction renames, with one counter
-  per instruction.
+- **Sequence gaps:** resolved in Phase 7B. Only matches consume a number,
+  including identity replacements, with one counter per pattern instruction.
 
 ### Lexer/parser diagnostics and failure tests
 
@@ -383,7 +378,7 @@ there are no aliases. Equal operands are valid no-ops.
 
 Do not keep an unused dependency indefinitely.
 
-### Phase 7B — Interpreter and testability
+### Phase 7B — Interpreter and testability (done)
 
 Evaluate immutable programs instruction-first on sorted working files, then
 build a concrete plan once. Inject hashing, randomness and reorder input.
