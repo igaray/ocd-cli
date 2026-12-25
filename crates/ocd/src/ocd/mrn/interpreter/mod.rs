@@ -6,35 +6,43 @@ use super::transform::{apply_delete, apply_insert, apply_interactive_reorder, ap
 use crate::ocd::output::Output;
 use crate::ocd::plan::{Action, Plan};
 use anyhow::Result;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// Applies every instruction to every file in the plan, then drops the files
-/// whose name did not change.
-///
-/// The instructions work on each file name as text. The new path is built
-/// when the whole program has run, so only the final name has to be a valid
-/// one; a name may be empty between two instructions.
-pub(super) fn apply_program(output: &Output, program: &Program, plan: &mut Plan) -> Result<()> {
-    let mut names = Vec::new();
-    for (src, action) in &plan.actions {
-        if let Action::Rename { .. } = action {
-            names.push((src.clone(), Name::of(src)?));
-        }
+struct WorkingFile {
+    source: PathBuf,
+    name: Name,
+}
+
+/// Each instruction sees the previous instruction's names, in original source order.
+/// Only final names become paths; an intermediate stem may be empty.
+pub(super) fn apply_program(
+    output: &Output,
+    program: &Program,
+    mut files: Vec<PathBuf>,
+) -> Result<Plan> {
+    files.sort();
+    files.dedup();
+    let mut working = Vec::with_capacity(files.len());
+    for source in files {
+        working.push(WorkingFile {
+            name: Name::of(&source)?,
+            source,
+        });
     }
     for instruction in program.instructions() {
-        for (index, (src, name)) in names.iter_mut().enumerate() {
-            output.instruction(index, src, || name.file_name(), instruction);
-            apply_instruction(output, index, src, instruction, name)?;
+        for (index, file) in working.iter_mut().enumerate() {
+            output.instruction(index, &file.source, || file.name.file_name(), instruction);
+            apply_instruction(output, index, &file.source, instruction, &mut file.name)?;
         }
     }
-    for (src, name) in names {
-        if name != Name::of(&src)? {
-            let path = name.replace_in(&src)?;
-            plan.insert(src, Action::Rename { path });
+    let mut plan = Plan::new();
+    for WorkingFile { source, name } in working {
+        let path = name.replace_in(&source)?;
+        if path != source {
+            plan.insert(source, Action::Rename { path });
         }
     }
-    plan.clean();
-    Ok(())
+    Ok(plan)
 }
 
 /// Applies one instruction to the name of the file at `src`.

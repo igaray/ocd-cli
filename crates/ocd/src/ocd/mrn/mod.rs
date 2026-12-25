@@ -12,7 +12,6 @@ use crate::ocd::options::Speaker;
 use crate::ocd::output::Output;
 use interpreter::apply_program;
 
-use crate::ocd::plan::Plan;
 use anyhow::Result;
 use anyhow::anyhow;
 use std::io::IsTerminal;
@@ -41,10 +40,13 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     let output = Output::new(config.verbosity());
     output.program(&program);
 
-    // Initialize plan
-    let mut plan = create_plan(config)?;
-
-    apply_program(&output, &program, &mut plan)?;
+    let files = listing::entries(
+        &config.dir,
+        config.glob.as_deref(),
+        config.mode,
+        config.recurse,
+    )?;
+    let plan = apply_program(&output, &program, files)?.with_git(config.git);
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,
@@ -67,14 +69,4 @@ fn parse_program(input: &str) -> Result<Program, Diagnostic> {
 /// `NO_COLOR` is not set.
 fn color_on_stderr() -> bool {
     std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none()
-}
-
-fn create_plan(config: &MassRenameArgs) -> Result<Plan> {
-    let files = listing::entries(
-        &config.dir,
-        config.glob.as_deref(),
-        config.mode,
-        config.recurse,
-    )?;
-    Ok(Plan::new().with_git(config.git).with_files(files))
 }
