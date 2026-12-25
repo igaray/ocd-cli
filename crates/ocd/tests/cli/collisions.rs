@@ -112,7 +112,7 @@ fn an_image_already_present_in_its_date_directory_is_refused() {
 #[test]
 fn a_rename_that_only_changes_case_is_allowed() {
     let dir = tree(&["ABC.txt"]);
-    ocd(&dir).args(["mrn", "--yes", "cl"]).assert().success();
+    ocd(&dir).args(["mrn", "--yes", "s l"]).assert().success();
     assert_eq!(listing(&dir), ["abc.txt"]);
 }
 

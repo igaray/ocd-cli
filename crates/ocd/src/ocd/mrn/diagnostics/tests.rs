@@ -32,10 +32,10 @@ const EARLY: &str = "the rules end too early";
 #[test]
 fn text_that_is_no_token() {
     check(&[
-        ("cl;cu", ("cannot read `;`", ";", NOT_A_RULE, None)),
+        ("er;em", ("cannot read `;`", ";", NOT_A_RULE, None)),
         ("i -1 'x'", ("cannot read `-`", "-", NOT_A_RULE, None)),
         ("@", ("cannot read `@`", "@", NOT_A_RULE, None)),
-        ("cl,ñ", ("cannot read `ñ`", "ñ", NOT_A_RULE, None)),
+        ("er,ñ", ("cannot read `ñ`", "ñ", NOT_A_RULE, None)),
         ("em .txt", ("cannot read `.`", ".", NOT_A_RULE, None)),
     ]);
 }
@@ -93,7 +93,7 @@ fn a_word_that_is_no_instruction() {
             ),
         ),
         (
-            "cl,clcu",
+            "er,clcu",
             (
                 "expected an instruction, found `clcu`",
                 "clcu",
@@ -228,18 +228,18 @@ fn missing_arguments() {
         ("p '{X}'", (EARLY, "", text_here, None)),
         ("em", (EARLY, "", text_here, None)),
         (
-            "i 0,cl",
+            "i 0,er",
             ("expected text in single quotes, found `,`", ",", TEXT, None),
         ),
     ]);
-    assert_eq!(parse_program("cl,i 0").unwrap_err().span, 6..6);
+    assert_eq!(parse_program("er,i 0").unwrap_err().span, 6..6);
 }
 
 #[test]
 fn trailing_junk() {
     check(&[
-        ("cl cu", ("expected a comma, found `cu`", "cu", COMMA, None)),
-        ("cl 3", ("expected a comma, found `3`", "3", COMMA, None)),
+        ("er em", ("expected a comma, found `em`", "em", COMMA, None)),
+        ("er 3", ("expected a comma, found `3`", "3", COMMA, None)),
         (
             "i 0 'a' 'b'",
             ("expected a comma, found `'b'`", "'b'", COMMA, None),
@@ -256,15 +256,15 @@ fn trailing_junk() {
 fn malformed_comma_lists() {
     check(&[
         (
-            "cl,,cu",
+            "er,,em",
             ("expected an instruction, found `,`", ",", INSTRUCTION, None),
         ),
         (
-            ",cl",
+            ",er",
             ("expected an instruction, found `,`", ",", INSTRUCTION, None),
         ),
         (
-            "cl,3",
+            "er,3",
             ("expected an instruction, found `3`", "3", INSTRUCTION, None),
         ),
         (
@@ -277,13 +277,13 @@ fn malformed_comma_lists() {
             ),
         ),
     ]);
-    assert_eq!(parse_program("cl,,cu").unwrap_err().span, 3..4);
+    assert_eq!(parse_program("er,,em").unwrap_err().span, 3..4);
 }
 
 /// The grammar allows these, and they are not errors.
 #[test]
 fn an_empty_program_and_a_trailing_comma_are_accepted() {
-    for rules in ["", " ", "cl,", "cl , cu ,", "\tcl\n"] {
+    for rules in ["", " ", "er,", "er , s l ,", "\ter\n"] {
         assert!(parse_program(rules).is_ok(), "`{rules}`");
     }
 }
@@ -294,7 +294,7 @@ fn a_delete_range_that_starts_after_its_end() {
     let help = Some("write `d <from> <to>` with <from> at or before <to>");
     check(&[
         (
-            "cl,d 4 2,cu",
+            "er,d 4 2,em",
             (message, "d 4 2", "the start 4 is after the end 2", help),
         ),
         (
@@ -317,7 +317,7 @@ fn an_invalid_match_pattern_points_into_the_pattern() {
     let florbs = Some("the florbs are {A}, {N}, {X} and {D}");
     check(&[
         (
-            "cl,p 'é{Q}' 'x'",
+            "er,p 'é{Q}' 'x'",
             (
                 "invalid match pattern: unknown florb `{Q}`",
                 "{Q}",
@@ -465,11 +465,11 @@ fn a_report_shows_the_rules_and_points_at_the_problem() {
 #[test]
 fn a_report_ends_with_the_help() {
     assert_eq!(
-        rendered("cl,p 'é{Q}' 'x'"),
+        rendered("er,p 'é{Q}' 'x'"),
         "invalid rules: invalid match pattern: unknown florb `{Q}`
    ╭─[ rules:1:8 ]
    │
- 1 │ cl,p 'é{Q}' 'x'
+ 1 │ er,p 'é{Q}' 'x'
    │        ─┬─
    │         ╰─── not a florb
    │

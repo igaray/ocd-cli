@@ -54,7 +54,7 @@ fn plan_detail_and_debug_stream_follow_the_same_levels() {
 fn summaries_count_only_changes_and_empty_runs_skip_undo() {
     let dir = tree(&["A.txt", "B.txt", "c.txt"]);
     ocd(&dir)
-        .args(["mrn", "-v", "--yes", "cl"])
+        .args(["mrn", "-v", "--yes", "s l"])
         .assert()
         .success()
         .stdout(predicate::str::ends_with("\n\n2 actions planned.\n"));
@@ -67,7 +67,7 @@ fn summaries_count_only_changes_and_empty_runs_skip_undo() {
         ocd(&dir)
             .args(["mrn", "--undo"])
             .args(flags)
-            .arg("cl")
+            .arg("s l")
             .assert()
             .success()
             .stdout(expected)

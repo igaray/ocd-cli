@@ -13,7 +13,7 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "sub/Inner File.txt"]);
     let expected = "rename ./Hello World.TXT to ./hello_world.TXT\n";
     ocd(&dir)
-        .args(["mrn", "--dry-run", "cl,r s u"])
+        .args(["mrn", "--dry-run", "s l,r s u"])
         .assert()
         .success()
         .stdout(expected)
@@ -28,7 +28,7 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
 fn yes_renames_files_and_leaves_directories_and_other_files() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "Sub Dir/Inner File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "cl,r s u"])
+        .args(["mrn", "--yes", "s l,r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -347,11 +347,11 @@ fn refusal(rules: &str) -> String {
 #[test]
 fn invalid_rules_are_reported_like_a_compiler_does() {
     assert_eq!(
-        refusal("cl,i 0 text"),
+        refusal("er,i 0 text"),
         "Error: invalid rules: expected text in single quotes, found `text`
    ╭─[ rules:1:8 ]
    │
- 1 │ cl,i 0 text
+ 1 │ er,i 0 text
    │        ──┬─
    │          ╰─── expected text in single quotes
    │
@@ -370,11 +370,11 @@ fn a_report_that_is_not_for_a_terminal_has_no_colors() {
 #[test]
 fn an_invalid_pattern_is_reported_inside_its_rule() {
     assert_eq!(
-        refusal("cl,p '{A} {Q}' '{1}'"),
+        refusal("er,p '{A} {Q}' '{1}'"),
         "Error: invalid rules: invalid match pattern: unknown florb `{Q}`
    ╭─[ rules:1:11 ]
    │
- 1 │ cl,p '{A} {Q}' '{1}'
+ 1 │ er,p '{A} {Q}' '{1}'
    │           ─┬─
    │            ╰─── not a florb
    │
@@ -394,8 +394,8 @@ fn every_kind_of_invalid_rule_is_refused_with_its_reason() {
         ("zz", "expected an instruction, found `zz`"),
         ("i text 0", "expected a number or `end`, found `text`"),
         ("i 0", "the rules end too early"),
-        ("cl cu", "expected a comma, found `cu`"),
-        ("cl;cu", "cannot read `;`"),
+        ("er em", "expected a comma, found `em`"),
+        ("er;em", "cannot read `;`"),
         ("i 0 'open", "text has no closing quote"),
         ("d 4 2", "the delete range starts after its end"),
         ("p '' 'x'", "invalid match pattern: the pattern is empty"),

@@ -46,19 +46,9 @@ fn parse_empty() {
 
 #[test]
 fn parse_simple_instructions() {
-    let input = "s,cl,cu,ct,cs,jc,js,jk,sc,ss,sk,r d p,r d s,r d u,r p d,r p s,r p u,r s d,r s p,r s u,r u d,r u p,r u s,er,o";
+    let input = "s,r d p,r d s,r d u,r p d,r p s,r p u,r s d,r s p,r s u,r u d,r u p,r u s,er,o";
     let expected: Vec<Instruction> = vec![
-        Instruction::Sanitize,
-        Instruction::CaseLower,
-        Instruction::CaseUpper,
-        Instruction::CaseTitle,
-        Instruction::CaseSentence,
-        Instruction::JoinCamel,
-        Instruction::JoinSnake,
-        Instruction::JoinKebab,
-        Instruction::SplitCamel,
-        Instruction::SplitSnake,
-        Instruction::SplitKebab,
+        Instruction::Style(super::style::Style::Sanitize),
         Instruction::Replace {
             pattern: ReplaceArg::Separator(Separator::Dash),
             replace: ReplaceArg::Separator(Separator::Period),

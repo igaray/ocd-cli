@@ -77,37 +77,25 @@ pub enum Token {
     #[token(",")]
     Comma,
     #[token("s")]
-    Sanitize,
-    #[token("cl")]
-    CaseLower,
-    #[token("cu")]
-    CaseUpper,
-    #[token("ct")]
-    CaseTitle,
-    #[token("cs")]
-    CaseSentence,
-    #[token("jc")]
-    JoinCamel,
-    #[token("js")]
-    JoinSnake,
-    #[token("jk")]
-    JoinKebab,
-    #[token("sc")]
-    SplitCamel,
-    #[token("ss")]
-    SplitSnake,
-    #[token("sk")]
-    SplitKebab,
+    S,
+    #[token("l")]
+    L,
+    #[token("c")]
+    C,
+    #[token("t")]
+    T,
+    #[token("n")]
+    N,
     #[token("r")]
     Replace,
     #[token("u")]
-    Underscore,
+    U,
     #[token("i")]
-    Insert,
+    I,
     #[token("end")]
     End,
     #[token("d")]
-    Delete,
+    D,
     #[token("em")]
     ExtensionModify,
     #[token("er")]
@@ -115,7 +103,7 @@ pub enum Token {
     #[token("o")]
     Reorder,
     #[token("p")]
-    PatternMatch,
+    P,
     /// A word that is no instruction. No rule of the grammar takes it, so
     /// the parser reports it together with what it expected in its place.
     #[regex("[a-zA-Z]+", |lex| lex.slice().to_string(), priority = 1)]

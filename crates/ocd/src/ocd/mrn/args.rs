@@ -59,17 +59,9 @@ pub struct MassRenameArgs {
 
     #[arg(help = r#"The rewrite rules to apply to filenames.
 The value is a comma-separated list of the following rules:
-s                    Sanitize
-cl                   Lower case
-cu                   Upper case
-ct                   Title case
-cs                   Sentence case
-jc                   Join upper camel case
-jk                   Join kebab case
-js                   Join snake case
-sc                   Split camel case
-sk                   Split kebab case
-ss                   Split snake case
+s [case [separator]] Sanitize without arguments; case alone preserves separators
+                     Case: l lower, u upper, i invert, t title, s sentence, c camel
+                     Split words and join: n none, s space, p period, u underscore, d dash
 r <from> <to>        Replace all occurrences of <from> with <to>
                      Each operand: 'text', d (dash), p (period), s (space), u (underscore)
 i <pos> <text>       Insert <text> before the character at <pos>

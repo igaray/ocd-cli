@@ -19,17 +19,7 @@ impl Program {
 
 #[derive(Debug, PartialEq, Eq, strum_macros::Display)]
 pub enum Instruction {
-    Sanitize,
-    CaseLower,
-    CaseUpper,
-    CaseTitle,
-    CaseSentence,
-    JoinCamel,
-    JoinSnake,
-    JoinKebab,
-    SplitCamel,
-    SplitSnake,
-    SplitKebab,
+    Style(super::style::Style),
     Replace {
         pattern: ReplaceArg,
         replace: ReplaceArg,

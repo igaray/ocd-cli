@@ -7,7 +7,7 @@ fn mrn_lexer_test() {
     let result: Vec<Result<(usize, mrn_tokens::Token, usize), mrn_tokens::LexicalError>> =
         lexer.collect();
     let expected = vec![
-        Ok((0, mrn_tokens::Token::Insert, 1)),
+        Ok((0, mrn_tokens::Token::I, 1)),
         Ok((2, mrn_tokens::Token::Index(0), 3)),
         Ok((
             4,
@@ -32,16 +32,16 @@ fn lexer_errors_carry_their_span() {
     use mrn_tokens::LexicalError::Unreadable;
     use mrn_tokens::Token;
     assert_eq!(
-        lexed("cl;cu"),
+        lexed("er;em"),
         [
-            Ok(Token::CaseLower),
+            Ok(Token::ExtensionRemove),
             Err(Unreadable { span: 2..3 }),
-            Ok(Token::CaseUpper)
+            Ok(Token::ExtensionModify)
         ]
     );
     assert_eq!(
         lexed("i 99999999999999999999999"),
-        [Ok(Token::Insert), Err(NumberTooLarge { span: 2..25 })]
+        [Ok(Token::I), Err(NumberTooLarge { span: 2..25 })]
     );
     assert_eq!(
         lexed("-1"),
@@ -63,14 +63,14 @@ fn unknown_words_are_tokens() {
     assert_eq!(lexed("ends"), [unknown("ends")]);
     assert_eq!(lexed("rsu"), [unknown("rsu")]);
     assert_eq!(
-        lexed("cl end r s u"),
+        lexed("er end r s u"),
         [
-            Ok(Token::CaseLower),
+            Ok(Token::ExtensionRemove),
             Ok(Token::End),
             Ok(Token::Replace),
-            Ok(Token::Sanitize),
-            Ok(Token::Underscore),
+            Ok(Token::S),
+            Ok(Token::U),
         ]
     );
-    assert_eq!(lexed("i0"), [Ok(Token::Insert), Ok(Token::Index(0))]);
+    assert_eq!(lexed("i0"), [Ok(Token::I), Ok(Token::Index(0))]);
 }

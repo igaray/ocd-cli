@@ -1,4 +1,4 @@
-pub(super) fn is_separator(c: char) -> bool {
+pub(super) const fn is_separator(c: char) -> bool {
     c.is_whitespace() || matches!(c, '.' | '_' | '-')
 }
 

@@ -7,6 +7,7 @@ use crate::ocd::mrn::program::Separator;
 use crate::ocd::mrn::lalrpop::mrn_tokens::Token;
 use crate::ocd::mrn::lalrpop::mrn_tokens::LexicalError;
 use crate::ocd::mrn::lalrpop::mrn_tokens::PatternSide;
+use crate::ocd::mrn::style::{Capitalization, Style};
 use lalrpop_util::ParseError;
 
 grammar;
@@ -20,26 +21,20 @@ extern {
         "index" => Token::Index(<usize>),
         "'" => Token::Apostrophe,
         "," => Token::Comma,
-        "s" => Token::Sanitize,
-        "cl" => Token::CaseLower,
-        "cu" => Token::CaseUpper,
-        "ct" => Token::CaseTitle,
-        "cs" => Token::CaseSentence,
-        "jc" => Token::JoinCamel,
-        "js" => Token::JoinSnake,
-        "jk" => Token::JoinKebab,
-        "sc" => Token::SplitCamel,
-        "ss" => Token::SplitSnake,
-        "sk" => Token::SplitKebab,
-        "u" => Token::Underscore,
+        "s" => Token::S,
+        "l" => Token::L,
+        "c" => Token::C,
+        "t" => Token::T,
+        "n" => Token::N,
+        "u" => Token::U,
         "r" => Token::Replace,
-        "i" => Token::Insert,
+        "i" => Token::I,
         "end" => Token::End,
-        "d" => Token::Delete,
+        "d" => Token::D,
         "em" => Token::ExtensionModify,
         "er" => Token::ExtensionRemove,
         "o" => Token::Reorder,
-        "p" => Token::PatternMatch,
+        "p" => Token::P,
         "word" => Token::Unknown(<String>),
     }
 }
@@ -68,18 +63,25 @@ Operand: ReplaceArg = {
     <text:"stringvalue"> => ReplaceArg::Text(text),
 }
 
+Capitalization: Capitalization = {
+    "l" => Capitalization::Lower,
+    "u" => Capitalization::Upper,
+    "i" => Capitalization::Invert,
+    "t" => Capitalization::Title,
+    "s" => Capitalization::Sentence,
+    "c" => Capitalization::Camel,
+}
+
+StyleSeparator: Option<Separator> = {
+    "n" => None,
+    <sep:Separator> => Some(sep),
+}
+
 Operation: Instruction = {
-    "s" => Instruction::Sanitize,
-    "cl" => Instruction::CaseLower,
-    "cu" => Instruction::CaseUpper,
-    "ct" => Instruction::CaseTitle,
-    "cs" => Instruction::CaseSentence,
-    "jc" => Instruction::JoinCamel,
-    "js" => Instruction::JoinSnake,
-    "jk" => Instruction::JoinKebab,
-    "sc" => Instruction::SplitCamel,
-    "ss" => Instruction::SplitSnake,
-    "sk" => Instruction::SplitKebab,
+    "s" => Instruction::Style(Style::Sanitize),
+    "s" <case:Capitalization> => Instruction::Style(Style::Characters(case)),
+    "s" <capitalization:Capitalization> <separator:StyleSeparator> =>
+        Instruction::Style(Style::Words { capitalization, separator }),
     "r" <pattern:Operand> <replace:Operand> => Instruction::Replace { pattern, replace },
     "i" <p:Position> <s:"stringvalue"> => Instruction::Insert{position: p, text: s},
     <start:@L> "d" <f:"index"> <t:Position> <end:@R> =>? match t {

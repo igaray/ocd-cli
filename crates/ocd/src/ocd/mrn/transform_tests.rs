@@ -14,28 +14,6 @@ macro_rules! test {
     };
 }
 
-test!(lower_case:
-    apply_lower_case("LoWeRcAsE") => "lowercase");
-test!(upper_case_test:
-    apply_upper_case("UpPeRcAsE") => "UPPERCASE");
-// test!(title_case_test_1:
-//     apply_title_case("A tItLe HaS mUlTiPlE wOrDs") => "A Title Has Multiple Words");
-test!(sentence_case_test_1:
-    apply_sentence_case("A sEnTeNcE HaS mUlTiPlE wOrDs") => "A sentence has multiple words");
-test!(sentence_case_test_2:
-    apply_sentence_case("a sentence has multiple words") => "A sentence has multiple words");
-test!(sentence_case_test_3:
-    apply_sentence_case("A SENTENCE HAS MULTIPLE WORDS") => "A sentence has multiple words");
-test!(sentence_case_test_4:
-    apply_sentence_case("A sEnTeNcE HaS mUlTiPlE wOrDs") => "A sentence has multiple words");
-test!(camel_case_join_test:
-    apply_join_camel_case("Camel case Join") => "CamelCaseJoin");
-test!(camel_case_split_test_1:
-    apply_split_camel_case("CamelCase") => "Camel Case");
-test!(camel_case_split_test_2:
-    apply_split_camel_case("CamelCaseSplit") => "Camel Case Split");
-test!(camel_case_split_test_3:
-    apply_split_camel_case("XMLHttpRequest") => "Xml Http Request");
 test!(insert_test_1:
     apply_insert("aa bb", " cc", &Position::End) => "aa bb cc");
 test!(insert_test_2:

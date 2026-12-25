@@ -29,14 +29,14 @@ fn pair(from: &str, to: &str) -> (String, String) {
 #[test]
 fn casing_and_word_boundaries_preserve_the_extension() {
     for (rules, original, expected) in [
-        ("ct", "hello-world", "Hello World"),
-        ("cs", "hELLO   WORLD", "Hello world"),
-        ("jc", "hello world", "HelloWorld"),
-        ("jk", "HelloWorld", "hello-world"),
-        ("js", "HelloWorld", "hello_world"),
-        ("sc", "helloWorld", "Hello World"),
-        ("sk", "hello-world", "Hello World"),
-        ("ss", "hello_world", "Hello World"),
+        ("s t s", "hello-world", "Hello World"),
+        ("s s s", "HELLO   WORLD", "Hello world"),
+        ("s t n", "hello world", "HelloWorld"),
+        ("s l d", "HelloWorld", "hello-world"),
+        ("s l u", "HelloWorld", "hello_world"),
+        ("s t s", "helloWorld", "Hello World"),
+        ("s t s", "hello-world", "Hello World"),
+        ("s t s", "hello_world", "Hello World"),
     ] {
         let file = format!("{original}.TXT");
         assert_eq!(
@@ -50,11 +50,11 @@ fn casing_and_word_boundaries_preserve_the_extension() {
 #[test]
 fn instructions_apply_in_order_and_keep_the_extension() {
     assert_eq!(
-        renames("cl,r s u", &["dir/Hello World.TXT"]),
+        renames("s l,r s u", &["dir/Hello World.TXT"]),
         [pair("dir/Hello World.TXT", "dir/hello_world.TXT")]
     );
     assert_eq!(
-        renames("r s u,cu", &["Hello World.txt"]),
+        renames("r s u,s u", &["Hello World.txt"]),
         [pair("Hello World.txt", "HELLO_WORLD.txt")]
     );
 }
@@ -66,7 +66,7 @@ fn files_whose_name_does_not_change_leave_the_plan() {
         renames("r s u", &files),
         [pair("Needs Work.md", "Needs_Work.md")]
     );
-    assert_eq!(renames("cl", &["lower.txt"]), []);
+    assert_eq!(renames("s l", &["lower.txt"]), []);
 }
 
 #[test]
@@ -182,7 +182,10 @@ fn periods_in_a_new_name_stay_in_the_name() {
 /// The extension is split off once, before the first instruction.
 #[test]
 fn the_extension_is_the_one_the_file_started_with() {
-    assert_eq!(renames("er,cu", &["a.tar.gz"]), [pair("a.tar.gz", "A.TAR")]);
+    assert_eq!(
+        renames("er,s u", &["a.tar.gz"]),
+        [pair("a.tar.gz", "A.TAR")]
+    );
     assert_eq!(
         renames("r '.' '_',em 'zip'", &["a.tar.gz"]),
         [pair("a.tar.gz", "a_tar.zip")]
@@ -219,7 +222,7 @@ fn a_pattern_renames_only_the_files_it_matches() {
 #[test]
 fn an_unmatched_pattern_does_not_stop_the_program() {
     assert_eq!(
-        renames("p 'foo' 'bar',cu", &["alpha.txt", "foo.txt"]),
+        renames("p 'foo' 'bar',s u", &["alpha.txt", "foo.txt"]),
         [pair("alpha.txt", "ALPHA.txt"), pair("foo.txt", "BAR.txt")]
     );
 }

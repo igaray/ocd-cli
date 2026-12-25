@@ -75,17 +75,9 @@ Usage: ocd mrn [OPTIONS] <INPUT> [GLOB]
 Arguments:
   <INPUT>  The rewrite rules to apply to filenames.
            The value is a comma-separated list of the following rules:
-           s                    Sanitize
-           cl                   Lower case
-           cu                   Upper case
-           ct                   Title case
-           cs                   Sentence case
-           jc                   Join upper camel case
-           jk                   Join kebab case
-           js                   Join snake case
-           sc                   Split camel case
-           sk                   Split kebab case
-           ss                   Split snake case
+           s [case [separator]] Sanitize without arguments; case alone preserves separators
+                                Case: l lower, u upper, i invert, t title, s sentence, c camel
+                                Split words and join: n none, s space, p period, u underscore, d dash
            r <from> <to>        Replace all occurrences of <from> with <to>
                                 Each operand: 'text', d (dash), p (period), s (space), u (underscore)
            i <pos> <text>       Insert <text> before the character at <pos>
@@ -139,7 +131,7 @@ Plans, summaries and undo announcements go to stdout. Debug traces, warnings
 and errors go to stderr. Warnings and errors remain visible at every level.
 
 ```sh
-ocd mrn --dir ./photos -vvv --dry-run 'cl,r s u' >plan.txt 2>diagnostics.txt
+ocd mrn --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics.txt
 ```
 
 ### `--yes`
@@ -172,10 +164,8 @@ Use `**/*.mp3` to match recursively with a glob.
 | Rule | Effect on the current stem |
 |---|---|
 | `s` | Keep runs of ASCII letters and digits, joined by single spaces. Non-ASCII letters are separators, not transliterated. |
-| `cl`, `cu` | Lowercase or uppercase the text. |
-| `ct`, `cs` | Title Case or Sentence case. |
-| `jc`, `jk`, `js` | Join words as UpperCamelCase, kebab-case or snake_case. |
-| `sc`, `sk`, `ss` | Split words into Title Case. All three use the same word boundaries. |
+| `s <case>` | Change capitalization without replacing separators. |
+| `s <case> <separator>` | Split, capitalize and rejoin words. |
 | `r 'old' 'new'` | Replace every literal occurrence, case-sensitively. Use `''` to remove matches. |
 | `i 2 'x'`, `i end 'x'` | Insert before character 2 or append. |
 | `d 2 5`, `d 2 end` | Delete characters 2 through 4 or everything from 2 onward. |
@@ -196,7 +186,7 @@ are errors.
 
 Example:
 ```bash
-$ ocd mrn --dry-run "cl,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'"
+$ ocd mrn --dry-run "s l,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
 
 Instructions change the name without its extension. The extension is the text
@@ -216,11 +206,11 @@ An invalid rule is reported before any file is read, with the place in the
 rules that is wrong:
 
 ```
-$ ocd mrn "cl,i 0 text"
+$ ocd mrn "er,i 0 text"
 Error: invalid rules: expected text in single quotes, found `text`
    ╭─[ rules:1:8 ]
    │
- 1 │ cl,i 0 text
+ 1 │ er,i 0 text
    │        ──┬─
    │          ╰─── expected text in single quotes
    │
@@ -328,12 +318,12 @@ These rows double as CLI test fixtures.
 <!-- mrn-examples -->
 | Input | RULES | Output |
 |---|---|---|
-| `Hello World.TXT` | `cl,r s u` | `hello_world.TXT` |
+| `Hello World.TXT` | `s l,r s u` | `hello_world.TXT` |
 | `abc.txt` | `r 'b' ''` | `ac.txt` |
 | `Notes.md` | `em 'txt'` | `Notes.txt` |
-| `a.tar.gz` | `er,cu` | `A.TAR` |
+| `a.tar.gz` | `er,s u` | `A.TAR` |
 | `café.txt` | `d 0 3,i end '!'` | `é!.txt` |
-| `Track_07.mp3` | `cl,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'` | `07 track-FINAL.mp3` |
+| `Track_07.mp3` | `s l,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'` | `07 track-FINAL.mp3` |
 | `20240229 Trip - 7.txt` | `p '{D} {X} - {N}' '{3} {2} {1}'` | `7 Trip 2024-02-29.txt` |
 | `pilot 7.mkv` | `p '{A} {N}' 'S01E0{2} - {1}.final'` | `S01E07 - pilot.final.mkv` |
 | `Clip.mp4` | `p '{X}' '{sng10+2,3}-{1}'` | `010-Clip.mp4` |
@@ -343,8 +333,8 @@ These rows double as CLI test fixtures.
 For a larger collection, start with a preview. These are independent examples:
 
 ```sh
-ocd mrn --dry-run cl '*.MP3'
-ocd mrn --dry-run --recurse js
+ocd mrn --dry-run 's l' '*.MP3'
+ocd mrn --dry-run --recurse 's l u'
 ocd mrn --dry-run --git 'r s u'
 ocd tss --dry-run --extensions .heic,mov --source path
 ```
