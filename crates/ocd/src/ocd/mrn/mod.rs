@@ -36,6 +36,9 @@ mod pattern_match;
 mod program;
 #[cfg(test)]
 mod program_tests;
+#[cfg(test)]
+#[allow(dead_code)] // Expose to tests until the grammar is connected.
+mod style;
 mod transform;
 #[cfg(test)]
 mod transform_tests;

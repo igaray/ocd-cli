@@ -2,6 +2,7 @@
 
 use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
+use crate::ocd::mrn::program::Separator;
 use crate::ocd::mrn::transform::*;
 
 macro_rules! test {
@@ -86,29 +87,29 @@ test!(delete_wide_characters_in_the_middle:
 test!(replace_test:
     apply_replace("aa bbccdd ee", &ReplaceArg::Text("cc".to_string()), &ReplaceArg::Text("ff".to_string())) => "aa bbffdd ee");
 test!(replace_space_dash_test:
-    apply_replace("aa bb cc dd", &ReplaceArg::Space, &ReplaceArg::Dash) => "aa-bb-cc-dd");
+    apply_replace("aa bb cc dd", &ReplaceArg::Separator(Separator::Space), &ReplaceArg::Separator(Separator::Dash)) => "aa-bb-cc-dd");
 test!(replace_space_period_test:
-    apply_replace("aa bb cc dd", &ReplaceArg::Space, &ReplaceArg::Period) => "aa.bb.cc.dd");
+    apply_replace("aa bb cc dd", &ReplaceArg::Separator(Separator::Space), &ReplaceArg::Separator(Separator::Period)) => "aa.bb.cc.dd");
 test!(replace_space_under_test:
-    apply_replace("aa bb cc dd", &ReplaceArg::Space, &ReplaceArg::Underscore) => "aa_bb_cc_dd");
+    apply_replace("aa bb cc dd", &ReplaceArg::Separator(Separator::Space), &ReplaceArg::Separator(Separator::Underscore)) => "aa_bb_cc_dd");
 test!(replace_dash_period_test:
-    apply_replace("aa-bb-cc-dd", &ReplaceArg::Dash, &ReplaceArg::Period) => "aa.bb.cc.dd");
+    apply_replace("aa-bb-cc-dd", &ReplaceArg::Separator(Separator::Dash), &ReplaceArg::Separator(Separator::Period)) => "aa.bb.cc.dd");
 test!(replace_dash_space_test:
-    apply_replace("aa-bb-cc-dd", &ReplaceArg::Dash, &ReplaceArg::Space) => "aa bb cc dd");
+    apply_replace("aa-bb-cc-dd", &ReplaceArg::Separator(Separator::Dash), &ReplaceArg::Separator(Separator::Space)) => "aa bb cc dd");
 test!(replace_dash_under_test:
-    apply_replace("aa-bb-cc-dd", &ReplaceArg::Dash, &ReplaceArg::Underscore) => "aa_bb_cc_dd");
+    apply_replace("aa-bb-cc-dd", &ReplaceArg::Separator(Separator::Dash), &ReplaceArg::Separator(Separator::Underscore)) => "aa_bb_cc_dd");
 test!(replace_period_dash_test:
-    apply_replace("aa.bb.cc.dd", &ReplaceArg::Period, &ReplaceArg::Dash) => "aa-bb-cc-dd");
+    apply_replace("aa.bb.cc.dd", &ReplaceArg::Separator(Separator::Period), &ReplaceArg::Separator(Separator::Dash)) => "aa-bb-cc-dd");
 test!(replace_period_space_test:
-    apply_replace("aa.bb.cc.dd", &ReplaceArg::Period, &ReplaceArg::Space) => "aa bb cc dd");
+    apply_replace("aa.bb.cc.dd", &ReplaceArg::Separator(Separator::Period), &ReplaceArg::Separator(Separator::Space)) => "aa bb cc dd");
 test!(replace_period_under_test:
-    apply_replace("aa.bb.cc.dd", &ReplaceArg::Period, &ReplaceArg::Underscore) => "aa_bb_cc_dd");
+    apply_replace("aa.bb.cc.dd", &ReplaceArg::Separator(Separator::Period), &ReplaceArg::Separator(Separator::Underscore)) => "aa_bb_cc_dd");
 test!(replace_under_dash_test:
-    apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Dash) => "aa-bb-cc-dd");
+    apply_replace("aa_bb_cc_dd", &ReplaceArg::Separator(Separator::Underscore), &ReplaceArg::Separator(Separator::Dash)) => "aa-bb-cc-dd");
 test!(replace_under_period_test:
-    apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Period) => "aa.bb.cc.dd");
+    apply_replace("aa_bb_cc_dd", &ReplaceArg::Separator(Separator::Underscore), &ReplaceArg::Separator(Separator::Period)) => "aa.bb.cc.dd");
 test!(replace_under_space_test:
-    apply_replace("aa_bb_cc_dd", &ReplaceArg::Underscore, &ReplaceArg::Space) => "aa bb cc dd");
+    apply_replace("aa_bb_cc_dd", &ReplaceArg::Separator(Separator::Underscore), &ReplaceArg::Separator(Separator::Space)) => "aa bb cc dd");
 
 #[test]
 fn reorder_joins_the_selected_fields() {

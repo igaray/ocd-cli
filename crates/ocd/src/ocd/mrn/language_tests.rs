@@ -6,6 +6,7 @@ use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
 use crate::ocd::mrn::program::ReplacePattern;
 use crate::ocd::mrn::program::ReplacePatternComponent;
+use crate::ocd::mrn::program::Separator;
 
 fn assert_instructions(rules: &str, expected: &[Instruction]) {
     let program = parse_program(rules).unwrap();
@@ -19,15 +20,15 @@ fn replace_operands() {
         &[
             Instruction::Replace {
                 pattern: ReplaceArg::Text("d".into()),
-                replace: ReplaceArg::Space,
+                replace: ReplaceArg::Separator(Separator::Space),
             },
             Instruction::Replace {
-                pattern: ReplaceArg::Underscore,
+                pattern: ReplaceArg::Separator(Separator::Underscore),
                 replace: ReplaceArg::Text(String::new()),
             },
             Instruction::Replace {
-                pattern: ReplaceArg::Period,
-                replace: ReplaceArg::Period,
+                pattern: ReplaceArg::Separator(Separator::Period),
+                replace: ReplaceArg::Separator(Separator::Period),
             },
         ],
     );
@@ -59,52 +60,52 @@ fn parse_simple_instructions() {
         Instruction::SplitSnake,
         Instruction::SplitKebab,
         Instruction::Replace {
-            pattern: ReplaceArg::Dash,
-            replace: ReplaceArg::Period,
+            pattern: ReplaceArg::Separator(Separator::Dash),
+            replace: ReplaceArg::Separator(Separator::Period),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Dash,
-            replace: ReplaceArg::Space,
+            pattern: ReplaceArg::Separator(Separator::Dash),
+            replace: ReplaceArg::Separator(Separator::Space),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Dash,
-            replace: ReplaceArg::Underscore,
+            pattern: ReplaceArg::Separator(Separator::Dash),
+            replace: ReplaceArg::Separator(Separator::Underscore),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Period,
-            replace: ReplaceArg::Dash,
+            pattern: ReplaceArg::Separator(Separator::Period),
+            replace: ReplaceArg::Separator(Separator::Dash),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Period,
-            replace: ReplaceArg::Space,
+            pattern: ReplaceArg::Separator(Separator::Period),
+            replace: ReplaceArg::Separator(Separator::Space),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Period,
-            replace: ReplaceArg::Underscore,
+            pattern: ReplaceArg::Separator(Separator::Period),
+            replace: ReplaceArg::Separator(Separator::Underscore),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Space,
-            replace: ReplaceArg::Dash,
+            pattern: ReplaceArg::Separator(Separator::Space),
+            replace: ReplaceArg::Separator(Separator::Dash),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Space,
-            replace: ReplaceArg::Period,
+            pattern: ReplaceArg::Separator(Separator::Space),
+            replace: ReplaceArg::Separator(Separator::Period),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Space,
-            replace: ReplaceArg::Underscore,
+            pattern: ReplaceArg::Separator(Separator::Space),
+            replace: ReplaceArg::Separator(Separator::Underscore),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Underscore,
-            replace: ReplaceArg::Dash,
+            pattern: ReplaceArg::Separator(Separator::Underscore),
+            replace: ReplaceArg::Separator(Separator::Dash),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Underscore,
-            replace: ReplaceArg::Period,
+            pattern: ReplaceArg::Separator(Separator::Underscore),
+            replace: ReplaceArg::Separator(Separator::Period),
         },
         Instruction::Replace {
-            pattern: ReplaceArg::Underscore,
-            replace: ReplaceArg::Space,
+            pattern: ReplaceArg::Separator(Separator::Underscore),
+            replace: ReplaceArg::Separator(Separator::Space),
         },
         Instruction::ExtensionRemove,
         Instruction::Reorder,

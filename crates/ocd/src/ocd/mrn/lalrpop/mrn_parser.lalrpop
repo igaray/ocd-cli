@@ -3,6 +3,7 @@ use crate::ocd::mrn::pattern_match::replace_pattern;
 use crate::ocd::mrn::program::Instruction;
 use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
+use crate::ocd::mrn::program::Separator;
 use crate::ocd::mrn::lalrpop::mrn_tokens::Token;
 use crate::ocd::mrn::lalrpop::mrn_tokens::LexicalError;
 use crate::ocd::mrn::lalrpop::mrn_tokens::PatternSide;
@@ -55,11 +56,15 @@ Comma<T>: Vec<T> = {
 
 pub Program = Comma<Operation>;
 
+Separator: Separator = {
+    "d" => Separator::Dash,
+    "p" => Separator::Period,
+    "s" => Separator::Space,
+    "u" => Separator::Underscore,
+}
+
 Operand: ReplaceArg = {
-    "d" => ReplaceArg::Dash,
-    "p" => ReplaceArg::Period,
-    "s" => ReplaceArg::Space,
-    "u" => ReplaceArg::Underscore,
+    <sep:Separator> => ReplaceArg::Separator(sep),
     <text:"stringvalue"> => ReplaceArg::Text(text),
 }
 
