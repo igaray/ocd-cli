@@ -17,18 +17,14 @@ pub mod braces;
 pub mod match_pattern;
 pub mod replace_pattern;
 
-/// The name that the pattern match instruction gives `filename`.
-///
-/// The match pattern must match the whole of `filename`. When it does not,
-/// the instruction does not apply to this file and the name is returned
-/// unchanged.
+/// None means no match. An identity substitution is still a match.
 pub fn apply(
     interpreter: &mut Interpreter<'_>,
     index: usize,
     file: &mut WorkingFile,
     match_pattern: &MatchPattern,
     replace_pattern: &ReplacePattern,
-) -> Result<String> {
+) -> Result<Option<String>> {
     let filename = file.name.stem.as_str();
     let captures = match_pattern
         .captures(filename)
@@ -40,7 +36,7 @@ pub fn apply(
         captures.as_deref(),
     );
     let Some(florb_matches) = captures else {
-        return Ok(filename.to_string());
+        return Ok(None);
     };
 
     let mut new_filename = String::new();
@@ -84,7 +80,7 @@ pub fn apply(
             }
         }
     }
-    Ok(new_filename)
+    Ok(Some(new_filename))
 }
 
 #[cfg(test)]

@@ -36,7 +36,7 @@ fn test_pattern(
         &replace_pattern,
     )
     .unwrap();
-    assert_eq!(expected, result);
+    assert_eq!(expected, result.as_deref().unwrap_or(filename));
 }
 
 /// The replacement used to be built anyway, from no captures: a pattern

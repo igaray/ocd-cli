@@ -78,7 +78,14 @@ impl Interpreter<'_> {
             Instruction::PatternMatch {
                 match_pattern,
                 replace_pattern,
-            } => pattern_match::apply(self, index, file, match_pattern, replace_pattern)?,
+            } => {
+                let Some(updated) =
+                    pattern_match::apply(self, index, file, match_pattern, replace_pattern)?
+                else {
+                    return Ok(());
+                };
+                updated
+            }
             Instruction::Reorder => apply_interactive_reorder(stem, self.effects)?,
             Instruction::ExtensionModify(extension) => {
                 name.set_extension(extension);
