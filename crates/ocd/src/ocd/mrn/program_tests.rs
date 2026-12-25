@@ -1,7 +1,7 @@
 //! Tests that run whole rule programs over a list of paths and check the
 //! resulting plan. Nothing here touches the filesystem.
 
-use crate::ocd::mrn::apply_program;
+use super::interpreter::{Interpreter, SystemEffects};
 use crate::ocd::mrn::parse_program;
 use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
@@ -11,11 +11,11 @@ use std::path::PathBuf;
 /// The renames that `rules` plans for `files`, as `(from, to)` in path order.
 fn renames(rules: &str, files: &[&str]) -> Vec<(String, String)> {
     let program = parse_program(rules).unwrap();
-    let plan = apply_program(
-        &Output::new(Verbosity::Silent),
-        &program,
-        files.iter().map(PathBuf::from).collect(),
-    )
+    let plan = Interpreter {
+        output: &Output::new(Verbosity::Silent),
+        effects: &mut SystemEffects,
+    }
+    .evaluate(&program, files.iter().map(PathBuf::from).collect())
     .unwrap();
     plan.actions
         .iter()
@@ -140,11 +140,11 @@ fn pattern_match_numbers_files_by_their_position_in_the_plan() {
 /// The error of a program that must be refused for `file`.
 fn refusal(rules: &str, file: &str) -> String {
     let program = parse_program(rules).unwrap();
-    let error = apply_program(
-        &Output::new(Verbosity::Silent),
-        &program,
-        vec![PathBuf::from(file)],
-    )
+    let error = Interpreter {
+        output: &Output::new(Verbosity::Silent),
+        effects: &mut SystemEffects,
+    }
+    .evaluate(&program, vec![PathBuf::from(file)])
     .unwrap_err();
     error.to_string()
 }

@@ -10,7 +10,7 @@ use crate::ocd::mrn::diagnostics::Diagnostic;
 use crate::ocd::mrn::program::Program;
 use crate::ocd::options::Speaker;
 use crate::ocd::output::Output;
-use interpreter::apply_program;
+use interpreter::{Interpreter, SystemEffects};
 
 use anyhow::Result;
 use anyhow::anyhow;
@@ -46,7 +46,12 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         config.mode,
         config.recurse,
     )?;
-    let plan = apply_program(&output, &program, files)?.with_git(config.git);
+    let plan = Interpreter {
+        output: &output,
+        effects: &mut SystemEffects,
+    }
+    .evaluate(&program, files)?
+    .with_git(config.git);
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,

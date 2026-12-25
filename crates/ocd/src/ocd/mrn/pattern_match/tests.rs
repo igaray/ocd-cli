@@ -1,11 +1,12 @@
 //! Tests for the pattern match instruction as a whole: a name, a match
 //! pattern and a replace pattern give a new name.
 
+use crate::ocd::mrn::interpreter::{Interpreter, SystemEffects, WorkingFile};
+use crate::ocd::mrn::name::Name;
 use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::pattern_match::replace_pattern;
 use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
-use std::path::Path;
 
 fn test_pattern(
     index: usize,
@@ -18,10 +19,18 @@ fn test_pattern(
     let replace_pattern =
         replace_pattern::parse(replace_pattern_str, match_pattern.florb_count()).unwrap();
     let result = super::apply(
-        &Output::new(Verbosity::Silent),
+        &mut Interpreter {
+            output: &Output::new(Verbosity::Silent),
+            effects: &mut SystemEffects,
+        },
         index,
-        Path::new(filename),
-        filename,
+        &WorkingFile {
+            source: filename.into(),
+            name: Name {
+                stem: filename.into(),
+                extension: None,
+            },
+        },
         &match_pattern,
         &replace_pattern,
     )

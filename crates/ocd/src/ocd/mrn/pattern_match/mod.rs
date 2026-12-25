@@ -5,10 +5,10 @@
 //! compiled form. The replace side has florb numbers and generators
 //! (`replace_pattern`). Both are parsed once, while the rules are parsed.
 
+use super::interpreter::{Interpreter, WorkingFile};
 use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::program::ReplacePattern;
 use crate::ocd::mrn::program::ReplacePatternComponent;
-use crate::ocd::output::Output;
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
@@ -28,17 +28,18 @@ pub mod replace_pattern;
 /// the instruction does not apply to this file and the name is returned
 /// unchanged.
 pub fn apply(
-    output: &Output,
+    interpreter: &mut Interpreter<'_>,
     index: usize,
-    src: &Path,
-    filename: &str,
+    file: &WorkingFile,
     match_pattern: &MatchPattern,
     replace_pattern: &ReplacePattern,
 ) -> Result<String> {
+    let src = &file.source;
+    let filename = file.name.stem.as_str();
     let captures = match_pattern
         .captures(filename)
         .with_context(|| format!("failed to match {}", src.display()))?;
-    output.pattern(
+    interpreter.output.pattern(
         filename,
         match_pattern,
         replace_pattern,
@@ -63,7 +64,7 @@ pub fn apply(
                 new_filename.push_str(literal.as_str());
             }
             ReplacePatternComponent::ShaGenerator => {
-                new_filename.push_str(&sha256(src)?);
+                new_filename.push_str(&interpreter.effects.sha256(src)?);
             }
             ReplacePatternComponent::RandomNumberGenerator {
                 start,
@@ -95,7 +96,7 @@ pub fn apply(
 }
 
 /// The SHA-256 digest of the file at `path`, computed by `sha256sum`.
-fn sha256(path: &Path) -> Result<String> {
+pub(super) fn sha256(path: &Path) -> Result<String> {
     let output = Command::new("sha256sum")
         .arg(path)
         .output()
