@@ -29,7 +29,23 @@ fn pair(from: &str, to: &str) -> (String, String) {
 #[test]
 fn casing_and_word_boundaries_preserve_the_extension() {
     for (rules, original, expected) in [
-        ("s t s", "hello-world", "Hello World"),
+        ("s", "Hello.World!-X02", "Hello World X02"),
+        ("s l", "Hello_World-Test", "hello_world-test"),
+        ("s l n", "Hello_World-Test", "helloworldtest"),
+        ("s t", "helloWorld___GOOD-bye", "Helloworld___Good-Bye"),
+        ("s c", "HELLO__world", "hello__World"),
+        ("s c n", "HTTP response-code", "httpResponseCode"),
+        ("s t s", "XMLHttpRequest", "Xml Http Request"),
+        ("s l u", ".S01E02", ".s_01_e_02"),
+        ("s l d", "Rock & Roll", "rock-&-roll"),
+        ("s i p", "Café_NOIR", "cAFÉ.noir"),
+        (
+            "s s",
+            "a sEnTeNcE HaS mUlTiPlE wOrDs",
+            "A sentence has multiple words",
+        ),
+        ("s,s l u", "Hello, World! (2024)", "hello_world_2024"),
+        ("s l u,r u ' + ',s t", "HTTPFile", "Http + File"),
         ("s s s", "HELLO   WORLD", "Hello world"),
         ("s t n", "hello world", "HelloWorld"),
         ("s l d", "HelloWorld", "hello-world"),

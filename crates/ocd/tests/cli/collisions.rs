@@ -21,6 +21,23 @@ fn refused(dir: &assert_fs::TempDir, args: &[&str], problem: &str) {
 }
 
 #[test]
+fn style_collisions_leave_both_originals_untouched() {
+    let dir = tree(&[]);
+    dir.child("Track01.txt").write_str("one").unwrap();
+    dir.child("Track-01.txt").write_str("two").unwrap();
+    for mode in ["--dry-run", "--yes"] {
+        refused(
+            &dir,
+            &["mrn", mode, "--undo", "s l u"],
+            "would both become `./track_01.txt`",
+        );
+        assert_eq!(listing(&dir), ["Track-01.txt", "Track01.txt"]);
+        dir.child("Track01.txt").assert("one");
+        dir.child("Track-01.txt").assert("two");
+    }
+}
+
+#[test]
 fn two_files_that_would_get_the_same_name_are_refused() {
     let dir = tree(&[]);
     dir.child("a 1.txt").write_str("one").unwrap();

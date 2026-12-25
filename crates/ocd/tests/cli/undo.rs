@@ -19,6 +19,19 @@ fn run_undo(dir: &assert_fs::TempDir) {
 }
 
 #[test]
+fn undo_restores_the_original_word_boundaries() {
+    let dir = tree(&["XMLHttpRequest007.TXT"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "--undo", "s l u"])
+        .assert()
+        .success();
+    dir.child("xml_http_request_007.TXT")
+        .assert(predicate::path::exists());
+    run_undo(&dir);
+    assert_eq!(listing(&dir), ["XMLHttpRequest007.TXT"]);
+}
+
+#[test]
 fn undo_script_reverses_renames_last_first() {
     let dir = tree(&["One File.txt", "Two File.txt"]);
     ocd(&dir)
