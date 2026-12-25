@@ -44,6 +44,7 @@ fn format_words(
     }
     result
 }
+
 impl Style {
     pub(super) fn apply(self, stem: &str) -> String {
         match self {

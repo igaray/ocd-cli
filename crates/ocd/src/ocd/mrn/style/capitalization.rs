@@ -5,6 +5,12 @@ impl Capitalization {
     /// Keep punctuation and spacing verbatim. Only explicit separators start
     /// a new word here; case and numeric boundaries require a join argument.
     pub(super) fn characters(self, stem: &str) -> String {
+        // Whole-string casing preserves contextual mappings such as Greek final sigma.
+        match self {
+            Self::Lower => return stem.to_lowercase(),
+            Self::Upper => return stem.to_uppercase(),
+            _ => {}
+        }
         let mut result = String::with_capacity(stem.len());
         let mut first = true;
         for part in stem.split_inclusive(is_separator) {
@@ -43,6 +49,7 @@ impl Capitalization {
 #[test]
 fn characters_keep_original_boundaries() {
     use Capitalization::{Camel, Invert, Lower, Sentence, Title, Upper};
+    assert_eq!(Lower.characters("ΟΣ"), "ος");
     for (case, expected) in [
         (Lower, "übercool__good- bye"),
         (Upper, "ÜBERCOOL__GOOD- BYE"),
