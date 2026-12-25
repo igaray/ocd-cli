@@ -236,6 +236,30 @@ fn missing_arguments() {
 }
 
 #[test]
+fn style_diagnostics_distinguish_case_and_separator() {
+    check(&[
+        (
+            "s d",
+            (
+                "expected a case (`l`, `u`, `i`, `t`, `s`, `c`) or a comma, found `d`",
+                "d",
+                "expected a case (`l`, `u`, `i`, `t`, `s`, `c`) or a comma",
+                None,
+            ),
+        ),
+        (
+            "s c x",
+            (
+                "expected a separator (`n`, `s`, `p`, `u`, `d`) or a comma, found `x`",
+                "x",
+                "expected a separator (`n`, `s`, `p`, `u`, `d`) or a comma",
+                None,
+            ),
+        ),
+    ]);
+}
+
+#[test]
 fn trailing_junk() {
     check(&[
         ("er em", ("expected a comma, found `em`", "em", COMMA, None)),

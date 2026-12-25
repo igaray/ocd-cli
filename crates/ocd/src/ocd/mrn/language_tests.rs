@@ -38,6 +38,49 @@ fn replace_operands() {
 }
 
 #[test]
+fn style_arguments_are_positional() {
+    use super::style::{Capitalization, Style};
+    for (letter, capitalization) in [
+        ("l", Capitalization::Lower),
+        ("u", Capitalization::Upper),
+        ("i", Capitalization::Invert),
+        ("t", Capitalization::Title),
+        ("s", Capitalization::Sentence),
+        ("c", Capitalization::Camel),
+    ] {
+        assert_instructions(
+            &format!("s {letter}"),
+            &[Instruction::Style(Style::Characters(capitalization))],
+        );
+        for (suffix, separator) in [
+            ("n", None),
+            ("s", Some(Separator::Space)),
+            ("p", Some(Separator::Period)),
+            ("u", Some(Separator::Underscore)),
+            ("d", Some(Separator::Dash)),
+        ] {
+            assert_instructions(
+                &format!("s {letter} {suffix}"),
+                &[Instruction::Style(Style::Words {
+                    capitalization,
+                    separator,
+                })],
+            );
+        }
+    }
+}
+
+#[test]
+fn reject_compact_or_invalid_styles() {
+    for rules in [
+        "cl", "cu", "ct", "cs", "jc", "js", "jk", "sc", "ss", "sk", "sl", "s ln", "s n", "s l i",
+        "s t u s",
+    ] {
+        assert!(parse_program(rules).is_err(), "{rules}");
+    }
+}
+
+#[test]
 fn parse_empty() {
     let input = "";
     let expected: Vec<Instruction> = vec![];
