@@ -358,17 +358,22 @@ conflicts directly with its completed GitHub checkboxes.
 
 ### #32 — Refactor case commands
 
-Choose whether to keep the stable short commands or replace them with one
-parameterized case operation. Define compatibility and migration syntax first;
-then update tokens, grammar, `Instruction`, help, README, and parser tests.
+After #38, introduce `s [case [separator]]`. Bare `s` preserves sanitization.
+Case alone (l lower, u upper, i invert, t title, s sentence) preserves
+separators. An explicit separator enables word splitting and rejoining:
+n (no separator), s (space), p (period), u (underscore), d (dash).
+Support all 25 pairs. Split on whitespace, underscores, periods, dashes,
+case boundaries (including acronym runs) and independent digit runs.
+Preserve other punctuation, leading hidden-file dots and extensions.
+Settle legacy commands and the representation of bare sanitize before
+implementing; omitted separator and explicit n must remain distinct.
 
 ### #38 — Refactor replace
 
-The issue body is fully checked but the issue remains open, while current code
-still supports both `r <match> <text>` and two-letter replacement shortcuts.
-Verify whether the checked work is considered complete. Either close the issue
-or rewrite it with the exact remaining syntax change; do not infer another
-refactor from the title alone.
+Phase 7A starts with a single `r <from> <to>` production. Either operand
+can be single-quoted literal text or a separator: d (dash), p (period),
+s (space), u (underscore). Compact forms such as `rdp` become `r d p`;
+there are no aliases. Equal operands are valid no-ops.
 
 ### #36 — Use tracing
 

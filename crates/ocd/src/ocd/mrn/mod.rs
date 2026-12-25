@@ -59,7 +59,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     carry_out(&plan, &output, options)
 }
 
-/// Parses a rule string such as `"cl,rsu"` into a program.
+/// Parses a rule string such as `"cl,r s u"` into a program.
 fn parse_program(input: &str) -> Result<Program, Diagnostic> {
     let lexer = crate::ocd::mrn::lalrpop::mrn_lexer::Lexer::new(input);
     let parser = crate::ocd::mrn::lalrpop::mrn_parser::ProgramParser::new();

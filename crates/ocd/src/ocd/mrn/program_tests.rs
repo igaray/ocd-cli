@@ -50,11 +50,11 @@ fn casing_and_word_boundaries_preserve_the_extension() {
 #[test]
 fn instructions_apply_in_order_and_keep_the_extension() {
     assert_eq!(
-        renames("cl,rsu", &["dir/Hello World.TXT"]),
+        renames("cl,r s u", &["dir/Hello World.TXT"]),
         [pair("dir/Hello World.TXT", "dir/hello_world.TXT")]
     );
     assert_eq!(
-        renames("rsu,cu", &["Hello World.txt"]),
+        renames("r s u,cu", &["Hello World.txt"]),
         [pair("Hello World.txt", "HELLO_WORLD.txt")]
     );
 }
@@ -63,7 +63,7 @@ fn instructions_apply_in_order_and_keep_the_extension() {
 fn files_whose_name_does_not_change_leave_the_plan() {
     let files = ["already_fine.md", "Needs Work.md"];
     assert_eq!(
-        renames("rsu", &files),
+        renames("r s u", &files),
         [pair("Needs Work.md", "Needs_Work.md")]
     );
     assert_eq!(renames("cl", &["lower.txt"]), []);

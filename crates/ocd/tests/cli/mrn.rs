@@ -13,7 +13,7 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "sub/Inner File.txt"]);
     let expected = "rename ./Hello World.TXT to ./hello_world.TXT\n";
     ocd(&dir)
-        .args(["mrn", "--dry-run", "cl,rsu"])
+        .args(["mrn", "--dry-run", "cl,r s u"])
         .assert()
         .success()
         .stdout(expected)
@@ -28,7 +28,7 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
 fn yes_renames_files_and_leaves_directories_and_other_files() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "Sub Dir/Inner File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "cl,rsu"])
+        .args(["mrn", "--yes", "cl,r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -46,7 +46,7 @@ fn yes_renames_files_and_leaves_directories_and_other_files() {
 fn recurse_renames_files_in_subdirectories() {
     let dir = tree(&["Top File.txt", "sub/Inner File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--recurse", "rsu"])
+        .args(["mrn", "--yes", "--recurse", "r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -59,7 +59,7 @@ fn recurse_renames_files_in_subdirectories() {
 fn mode_directories_renames_only_directories() {
     let dir = tree(&["Some File.txt", "Some Dir/keep.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--mode", "directories", "rsu"])
+        .args(["mrn", "--yes", "--mode", "directories", "r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -74,7 +74,14 @@ fn mode_directories_renames_only_directories() {
 fn recurse_with_mode_directories_renames_directories_at_any_depth() {
     let dir = tree(&["Top Dir/keep.txt", "other/Low Dir/keep.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--recurse", "--mode", "directories", "rsu"])
+        .args([
+            "mrn",
+            "--yes",
+            "--recurse",
+            "--mode",
+            "directories",
+            "r s u",
+        ])
         .assert()
         .success();
     assert_eq!(
@@ -93,7 +100,7 @@ fn recurse_with_mode_directories_renames_directories_at_any_depth() {
 fn glob_limits_the_files_renamed() {
     let dir = tree(&["A One.txt", "A Two.md"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "rsu", "*.md"])
+        .args(["mrn", "--yes", "r s u", "*.md"])
         .assert()
         .success();
     assert_eq!(listing(&dir), ["A One.txt", "A_Two.md"]);
@@ -104,7 +111,7 @@ fn dir_option_selects_the_directory() {
     let dir = tree(&["Outer File.txt", "inner/Inner File.txt"]);
     let expected = "rename inner/Inner File.txt to inner/Inner_File.txt\n";
     ocd(&dir)
-        .args(["mrn", "--yes", "--dir", "inner", "rsu"])
+        .args(["mrn", "--yes", "--dir", "inner", "r s u"])
         .assert()
         .success()
         .stdout(expected);
@@ -118,7 +125,7 @@ fn dir_option_selects_the_directory() {
 fn silent_renames_without_output() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--silent", "rsu"])
+        .args(["mrn", "--yes", "--silent", "r s u"])
         .assert()
         .success()
         .stdout("")
@@ -146,7 +153,7 @@ fn invalid_rules_fail_without_touching_files() {
 fn missing_directory_is_an_error() {
     let dir = tree(&[]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--dir", "missing", "rsu"])
+        .args(["mrn", "--yes", "--dir", "missing", "r s u"])
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(
@@ -199,7 +206,7 @@ fn date_florbs_match_numeric_dates() {
 fn invalid_glob_is_an_error() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "rsu", "["])
+        .args(["mrn", "--yes", "r s u", "["])
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(

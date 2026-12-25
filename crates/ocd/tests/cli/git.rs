@@ -62,7 +62,7 @@ fn a_failing_git_mv_is_an_error_with_the_message_from_git() {
     let untracked = "Not Tracked.txt";
     std::fs::write(dir.path().join(untracked), "").unwrap();
     ocd(&dir)
-        .args(["mrn", "--yes", "--git", "rsu"])
+        .args(["mrn", "--yes", "--git", "r s u"])
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(
@@ -76,7 +76,7 @@ fn a_failing_git_mv_is_an_error_with_the_message_from_git() {
 fn git_outside_a_repository_is_an_error() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--silent", "--yes", "--git", "rsu"])
+        .args(["mrn", "--silent", "--yes", "--git", "r s u"])
         .env("GIT_CEILING_DIRECTORIES", dir.path())
         .assert()
         .code(1)

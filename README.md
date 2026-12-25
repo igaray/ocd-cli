@@ -86,20 +86,8 @@ Arguments:
            sc                   Split camel case
            sk                   Split kebab case
            ss                   Split snake case
-           r <match> <text>     Replace <match> with <text>
-                                <match> and <text> are both single-quote delimited strings
-           rdp                  Replace dashes with periods
-           rds                  Replace dashes with spaces
-           rdu                  Replace dashes with underscores
-           rpd                  Replace periods with dashes
-           rps                  Replace periods with spaces
-           rpu                  Replace periods with underscores
-           rsd                  Replace spaces with dashes
-           rsp                  Replace spaces with periods
-           rsu                  Replace spaces with underscores
-           rud                  Replace underscores with dashes
-           rup                  Replace underscores with periods
-           rus                  Replace underscores with spaces
+           r <from> <to>        Replace all occurrences of <from> with <to>
+                                Each operand: 'text', d (dash), p (period), s (space), u (underscore)
            i <pos> <text>       Insert <text> before the character at <pos>
                                 <text> is a single-quote delimited string
                                 <pos> may be a non-negative integer or the unquoted keyword end
@@ -151,7 +139,7 @@ Plans, summaries and undo announcements go to stdout. Debug traces, warnings
 and errors go to stderr. Warnings and errors remain visible at every level.
 
 ```sh
-ocd mrn --dir ./photos -vvv --dry-run 'cl,rsu' >plan.txt 2>diagnostics.txt
+ocd mrn --dir ./photos -vvv --dry-run 'cl,r s u' >plan.txt 2>diagnostics.txt
 ```
 
 ### `--yes`
@@ -195,9 +183,11 @@ Use `**/*.mp3` to match recursively with a glob.
 | `p 'match' 'replacement'` | Capture and rearrange fields (see below). |
 | `o` | Prompt for field indexes (see Interactive Reorder). |
 
-Replacement shortcuts use `r` followed by the old and new separator:
-`d` dash, `p` period, `s` space, `u` underscore. For example, `rsu` is
-`r ' ' '_'` and `rus` reverses that substitution.
+Each replacement operand can be single-quoted text or a separator:
+`d` dash, `p` period, `s` space, `u` underscore. Write the operands separately:
+`r d p` replaces dashes with periods, `r s u` is equivalent to `r ' ' '_'`,
+and `r u ''` removes underscores. Quote a letter to match it literally:
+`r 'd' s` replaces the letter d with a space.
 
 Positions start at zero and count Unicode scalar values, not bytes or
 grapheme clusters. Combining marks count separately. Positions beyond a
@@ -206,7 +196,7 @@ are errors.
 
 Example:
 ```bash
-$ ocd mrn --dry-run "cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'"
+$ ocd mrn --dry-run "cl,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
 
 Instructions change the name without its extension. The extension is the text
@@ -338,12 +328,12 @@ These rows double as CLI test fixtures.
 <!-- mrn-examples -->
 | Input | RULES | Output |
 |---|---|---|
-| `Hello World.TXT` | `cl,rsu` | `hello_world.TXT` |
+| `Hello World.TXT` | `cl,r s u` | `hello_world.TXT` |
 | `abc.txt` | `r 'b' ''` | `ac.txt` |
 | `Notes.md` | `em 'txt'` | `Notes.txt` |
 | `a.tar.gz` | `er,cu` | `A.TAR` |
 | `café.txt` | `d 0 3,i end '!'` | `é!.txt` |
-| `Track_07.mp3` | `cl,rus,p '{a} {n}' '{2} {1}',i end '-FINAL'` | `07 track-FINAL.mp3` |
+| `Track_07.mp3` | `cl,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'` | `07 track-FINAL.mp3` |
 | `20240229 Trip - 7.txt` | `p '{D} {X} - {N}' '{3} {2} {1}'` | `7 Trip 2024-02-29.txt` |
 | `pilot 7.mkv` | `p '{A} {N}' 'S01E0{2} - {1}.final'` | `S01E07 - pilot.final.mkv` |
 | `Clip.mp4` | `p '{X}' '{sng10+2,3}-{1}'` | `010-Clip.mp4` |
@@ -355,15 +345,15 @@ For a larger collection, start with a preview. These are independent examples:
 ```sh
 ocd mrn --dry-run cl '*.MP3'
 ocd mrn --dry-run --recurse js
-ocd mrn --dry-run --git rsu
+ocd mrn --dry-run --git 'r s u'
 ocd tss --dry-run --extensions .heic,mov --source path
 ```
 
 To try undo in a scratch directory containing `One File.txt`:
 
 ```sh
-ocd mrn --dry-run --undo rsu  # preview only; no undo.sh yet
-ocd mrn --yes --undo rsu      # rename and record the operation
+ocd mrn --dry-run --undo 'r s u'  # preview only; no undo.sh yet
+ocd mrn --yes --undo 'r s u'      # rename and record the operation
 sh undo.sh                    # restore One File.txt
 ```
 

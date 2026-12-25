@@ -212,6 +212,11 @@ fn lexical(input: &str, error: LexicalError) -> Diagnostic {
 /// The terminals that the parser expected, in words. All the instruction
 /// names together are "an instruction".
 fn expected_text(expected: &[String]) -> String {
+    if expected.iter().any(|name| name == "\"stringvalue\"")
+        && expected.iter().any(|name| name == "\"u\"")
+    {
+        return "text in single quotes or a separator (`d`, `p`, `s`, `u`)".to_string();
+    }
     let mut parts: Vec<&str> = Vec::new();
     let mut instruction = false;
     for name in expected {

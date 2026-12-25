@@ -61,12 +61,15 @@ fn unknown_words_are_tokens() {
     assert_eq!(lexed("CL"), [unknown("CL")]);
     assert_eq!(lexed("clcu"), [unknown("clcu")]);
     assert_eq!(lexed("ends"), [unknown("ends")]);
+    assert_eq!(lexed("rsu"), [unknown("rsu")]);
     assert_eq!(
-        lexed("cl end rsu"),
+        lexed("cl end r s u"),
         [
             Ok(Token::CaseLower),
             Ok(Token::End),
-            Ok(Token::ReplaceSpaceUnderscore)
+            Ok(Token::Replace),
+            Ok(Token::Sanitize),
+            Ok(Token::Underscore),
         ]
     );
     assert_eq!(lexed("i0"), [Ok(Token::Insert), Ok(Token::Index(0))]);

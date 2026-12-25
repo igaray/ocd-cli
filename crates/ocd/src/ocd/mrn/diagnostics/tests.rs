@@ -194,7 +194,12 @@ fn arguments_in_the_wrong_order() {
         ),
         (
             "r 1 'a'",
-            ("expected text in single quotes, found `1`", "1", TEXT, None),
+            (
+                "expected text in single quotes or a separator (`d`, `p`, `s`, `u`), found `1`",
+                "1",
+                "expected text in single quotes or a separator (`d`, `p`, `s`, `u`)",
+                None,
+            ),
         ),
         (
             "p 1 'a'",
@@ -211,7 +216,15 @@ fn missing_arguments() {
         ("i 0", (EARLY, "", text_here, None)),
         ("d", (EARLY, "", "expected a number here", None)),
         ("d 0", (EARLY, "", "expected a number or `end` here", None)),
-        ("r 'a'", (EARLY, "", text_here, None)),
+        (
+            "r 'a'",
+            (
+                EARLY,
+                "",
+                "expected text in single quotes or a separator (`d`, `p`, `s`, `u`) here",
+                None,
+            ),
+        ),
         ("p '{X}'", (EARLY, "", text_here, None)),
         ("em", (EARLY, "", text_here, None)),
         (

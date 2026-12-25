@@ -100,30 +100,8 @@ pub enum Token {
     SplitKebab,
     #[token("r")]
     Replace,
-    #[token("rdp")]
-    ReplaceDashPeriod,
-    #[token("rds")]
-    ReplaceDashSpace,
-    #[token("rdu")]
-    ReplaceDashUnderscore,
-    #[token("rpd")]
-    ReplacePeriodDash,
-    #[token("rps")]
-    ReplacePeriodSpace,
-    #[token("rpu")]
-    ReplacePeriodUnderscore,
-    #[token("rsd")]
-    ReplaceSpaceDash,
-    #[token("rsp")]
-    ReplaceSpacePeriod,
-    #[token("rsu")]
-    ReplaceSpaceUnderscore,
-    #[token("rud")]
-    ReplaceUnderscoreDash,
-    #[token("rup")]
-    ReplaceUnderscorePeriod,
-    #[token("rus")]
-    ReplaceUnderscoreSpace,
+    #[token("u")]
+    Underscore,
     #[token("i")]
     Insert,
     #[token("end")]

@@ -13,6 +13,30 @@ fn assert_instructions(rules: &str, expected: &[Instruction]) {
 }
 
 #[test]
+fn replace_operands() {
+    assert_instructions(
+        "r 'd' s,r u '',r p p",
+        &[
+            Instruction::Replace {
+                pattern: ReplaceArg::Text("d".into()),
+                replace: ReplaceArg::Space,
+            },
+            Instruction::Replace {
+                pattern: ReplaceArg::Underscore,
+                replace: ReplaceArg::Text(String::new()),
+            },
+            Instruction::Replace {
+                pattern: ReplaceArg::Period,
+                replace: ReplaceArg::Period,
+            },
+        ],
+    );
+    for rules in ["rdp", "r dp", "r d", "r s x", "r n p", "r d p s"] {
+        assert!(parse_program(rules).is_err(), "{rules}");
+    }
+}
+
+#[test]
 fn parse_empty() {
     let input = "";
     let expected: Vec<Instruction> = vec![];
@@ -21,8 +45,7 @@ fn parse_empty() {
 
 #[test]
 fn parse_simple_instructions() {
-    let input =
-        "s,cl,cu,ct,cs,jc,js,jk,sc,ss,sk,rdp,rds,rdu,rpd,rps,rpu,rsd,rsp,rsu,rud,rup,rus,er,o";
+    let input = "s,cl,cu,ct,cs,jc,js,jk,sc,ss,sk,r d p,r d s,r d u,r p d,r p s,r p u,r s d,r s p,r s u,r u d,r u p,r u s,er,o";
     let expected: Vec<Instruction> = vec![
         Instruction::Sanitize,
         Instruction::CaseLower,
