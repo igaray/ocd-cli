@@ -1,7 +1,49 @@
 //! Formatting modes of the MRN style instruction.
 use super::program::Separator;
 use super::transform::apply_sanitize;
+mod capitalization;
+mod words;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Capitalization {
+    Lower,
+    Upper,
+    Invert,
+    Title,
+    Sentence,
+    Camel,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Style {
+    Sanitize,
+    Characters(Capitalization),
+    Words {
+        capitalization: Capitalization,
+        /// None joins the words without inserting any characters.
+        separator: Option<Separator>,
+    },
+}
+
+fn format_words(
+    stem: &str,
+    capitalization: Capitalization,
+    separator: Option<Separator>,
+) -> String {
+    let mut result = String::with_capacity(stem.len());
+    if stem.starts_with('.') {
+        result.push('.');
+    }
+    let join = separator.map_or("", Separator::as_str);
+    let mut first = true;
+    for (index, word) in words::words(stem).enumerate() {
+        if index != 0 {
+            result.push_str(join);
+        }
+        capitalization.append(&mut result, word, &mut first);
+    }
+    result
+}
 impl Style {
     pub(super) fn apply(self, stem: &str) -> String {
         match self {
@@ -10,21 +52,7 @@ impl Style {
             Self::Words {
                 capitalization,
                 separator,
-            } => {
-                let mut result = String::with_capacity(stem.len());
-                if stem.starts_with('.') {
-                    result.push('.');
-                }
-                let join = separator.map_or("", Separator::as_str);
-                let mut first = true;
-                for (index, word) in words::words(stem).enumerate() {
-                    if index != 0 {
-                        result.push_str(join);
-                    }
-                    capitalization.append(&mut result, word, &mut first);
-                }
-                result
-            }
+            } => format_words(stem, capitalization, separator),
         }
     }
 }
@@ -58,27 +86,4 @@ fn word_styles() {
             );
         }
     }
-}
-mod capitalization;
-mod words;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Capitalization {
-    Lower,
-    Upper,
-    Invert,
-    Title,
-    Sentence,
-    Camel,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Style {
-    Sanitize,
-    Characters(Capitalization),
-    Words {
-        capitalization: Capitalization,
-        /// None joins the words without inserting any characters.
-        separator: Option<Separator>,
-    },
 }

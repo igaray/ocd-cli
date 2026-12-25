@@ -6,28 +6,33 @@ pub(super) fn is_separator(c: char) -> bool {
 pub(super) fn words(stem: &str) -> impl Iterator<Item = &str> {
     stem.split(is_separator).flat_map(|mut run| {
         std::iter::from_fn(move || {
-            let mut chars = run.char_indices().peekable();
-            let (_, mut previous) = chars.next()?;
-            let mut end = run.len();
-            while let Some((offset, current)) = chars.next() {
-                let acronym_end = previous.is_uppercase()
-                    && current.is_uppercase()
-                    && chars.peek().is_some_and(|(_, next)| next.is_lowercase());
-                if acronym_end
-                    || (previous.is_lowercase() && current.is_uppercase())
-                    || (previous.is_numeric() && current.is_alphabetic())
-                    || (previous.is_alphabetic() && current.is_numeric())
-                {
-                    end = offset;
-                    break;
-                }
-                previous = current;
-            }
-            let (word, rest) = run.split_at(end);
+            let (word, rest) = split_word(run)?;
             run = rest;
             Some(word)
         })
     })
+}
+
+fn split_word(run: &str) -> Option<(&str, &str)> {
+    let mut chars = run.char_indices().peekable();
+    let (_, mut previous) = chars.next()?;
+    let mut end = run.len();
+    while let Some((offset, current)) = chars.next() {
+        let acronym_end = previous.is_uppercase()
+            && current.is_uppercase()
+            && chars.peek().is_some_and(|(_, next)| next.is_lowercase());
+        if acronym_end
+            || (previous.is_lowercase() && current.is_uppercase())
+            || (previous.is_numeric() && current.is_alphabetic())
+            || (previous.is_alphabetic() && current.is_numeric())
+        {
+            end = offset;
+            break;
+        }
+        previous = current;
+    }
+
+    Some(run.split_at(end))
 }
 
 #[test]
