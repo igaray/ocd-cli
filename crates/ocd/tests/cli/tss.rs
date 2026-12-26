@@ -90,9 +90,9 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
         .assert()
         .success()
         .stdout(
-            "move ./20240229_x.png       to ./2024-02-29\n\
-             move ./3 March 2021.jpeg    to ./2021-03-03\n\
-             move ./IMG 2023-01-05 a.jpg to ./2023-01-05\n",
+            "move ./3 March 2021.jpeg    to ./2021-03-03\n\
+             move ./IMG 2023-01-05 a.jpg to ./2023-01-05\n\
+             move ./20240229_x.png       to ./2024-02-29\n",
         )
         .stderr("");
     assert_eq!(listing(&dir), IMAGES);
@@ -433,4 +433,37 @@ fn filesystem_only_ignores_path_errors_and_files_created_today() {
     if chrono::Local::now().date_naive() == today {
         result.stdout("");
     }
+}
+
+#[test]
+fn created_order_uses_the_same_sources_as_the_destination() {
+    let dir = tree(&["a-20240101.tiff", "b-20230101.tiff"]);
+    for (name, date) in [
+        ("a-20240101.tiff", b"2021:01:01 00:00:00\0"),
+        ("b-20230101.tiff", b"2022:01:01 00:00:00\0"),
+    ] {
+        std::fs::write(dir.path().join(name), tiff_with_timestamp(date)).unwrap();
+    }
+    ocd(&dir)
+        .args([
+            "tss",
+            "--sort",
+            "created",
+            "--dry-run",
+            "--source",
+            "exif,path",
+        ])
+        .assert()
+        .success()
+        .stdout("move ./a-20240101.tiff to ./2021-01-01\nmove ./b-20230101.tiff to ./2022-01-01\n");
+    ocd(&dir)
+        .args(["tss", "--sort", "created", "--dry-run"])
+        .assert()
+        .success()
+        .stdout("move ./b-20230101.tiff to ./2023-01-01\nmove ./a-20240101.tiff to ./2024-01-01\n");
+    ocd(&dir)
+        .args(["mrn", "--sort", "created", "--dry-run", "p '{X}' '{sng}'"])
+        .assert()
+        .success()
+        .stdout("rename ./b-20230101.tiff to ./1.tiff\nrename ./a-20240101.tiff to ./2.tiff\n");
 }

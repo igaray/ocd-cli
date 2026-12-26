@@ -14,6 +14,8 @@ use std::path::PathBuf;
 )]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct MassRenameArgs {
+    #[command(flatten)]
+    pub(super) ordering: crate::ocd::ordering::SortOptions,
     #[arg(action = clap::ArgAction::Count)]
     #[arg(help = crate::ocd::options::VERBOSITY_HELP)]
     #[arg(short = 'v')]

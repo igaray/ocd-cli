@@ -32,11 +32,9 @@ pub(super) struct Interpreter<'a> {
 }
 
 impl Interpreter<'_> {
-    /// Each instruction sees the previous instruction's names, in original source order.
+    /// Each instruction sees the previous instruction's names, in selected collection order.
     /// Only final names become paths; an intermediate stem may be empty.
-    pub(super) fn evaluate(&mut self, program: &Program, mut files: Vec<PathBuf>) -> Result<Plan> {
-        files.sort();
-        files.dedup();
+    pub(super) fn evaluate(&mut self, program: &Program, files: Vec<PathBuf>) -> Result<Plan> {
         let mut working = Vec::with_capacity(files.len());
         for source in files {
             working.push(WorkingFile {

@@ -10,6 +10,7 @@ license = "MIT"
 repository = "https://github.com/igaray/ocd-cli"
 
 [workspace.dependencies]
+indexmap = "2"
 dlurl = { path = "crates/dlurl" }
 
 anyhow = "1"

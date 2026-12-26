@@ -9,6 +9,7 @@ use crate::ocd::files::file_name;
 use crate::ocd::files::move_path;
 use crate::ocd::journal::Journal;
 use anyhow::Result;
+use indexmap::IndexMap;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fmt::Display;
@@ -60,21 +61,21 @@ impl Display for Action {
     }
 }
 
-/// A plan consists of a mapping from file names to actions on said filenames.
+/// Preserve insertion order for preview and execution; only preflight needs a sorted map.
 /// An action can be either a move, in which case when the plan is executed the
 /// file will be moved to said directory, or a rename.
 /// The plan also stores whether or not git is to be used to perform actions on
 /// the filesystem.
 #[derive(Debug)]
 pub struct Plan {
-    pub(crate) actions: BTreeMap<PathBuf, Action>,
+    pub(crate) actions: IndexMap<PathBuf, Action>,
     use_git: bool,
 }
 
 impl Plan {
-    pub(crate) const fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
-            actions: BTreeMap::new(),
+            actions: IndexMap::new(),
             use_git: false,
         }
     }
@@ -101,7 +102,7 @@ impl Plan {
         self.use_git
     }
 
-    /// Carries out the actions in source order and stops at the first
+    /// Carries out the actions in collection order and stops at the first
     /// failure. Every completed step is recorded in `journal`, also when a
     /// later one fails.
     pub(crate) fn execute(&self, journal: &mut Journal) -> Result<()> {

@@ -66,7 +66,7 @@ fn digest_is_lazy_and_local_to_each_source_and_evaluation() {
     };
     for (a, b) in [("aa-a.txt", "bb-b.txt"), ("cc-c.txt", "dd-d.txt")] {
         let plan = interpreter
-            .evaluate(&program, vec!["B.txt".into(), "A.txt".into()])
+            .evaluate(&program, vec!["A.txt".into(), "B.txt".into()])
             .unwrap();
         assert_eq!(plan.actions[Path::new("A.txt")].path(), Path::new(a));
         assert_eq!(plan.actions[Path::new("B.txt")].path(), Path::new(b));
@@ -118,7 +118,7 @@ fn prompts_follow_instruction_order_and_stop_on_failure() {
         .into(),
         ..Script::default()
     };
-    let error = evaluate(&mut script, "o,o", &["c d", "a b"]).unwrap_err();
+    let error = evaluate(&mut script, "o,o", &["a b", "c d"]).unwrap_err();
     assert_eq!(error.to_string(), "input closed");
 }
 

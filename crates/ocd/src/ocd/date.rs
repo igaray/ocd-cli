@@ -16,6 +16,40 @@ use regex::Regex;
 use std::path::Path;
 use std::sync::LazyLock;
 
+use crate::ocd::output::Output;
+use std::ffi::OsStr;
+
+pub const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "tif", "tiff", "webp", "png"];
+
+/// Match the entire final extension, ignoring ASCII case.
+pub fn is_image(entry: &Path, extensions: &[impl AsRef<OsStr>]) -> bool {
+    entry.extension().is_some_and(|ext| {
+        extensions
+            .iter()
+            .any(|candidate| ext.eq_ignore_ascii_case(candidate.as_ref()))
+    })
+}
+
+/// Stop at the first usable date or error. Missing metadata is not an error.
+pub fn find_date(
+    path: &Path,
+    sources: &[DateSource],
+    output: &Output,
+) -> Result<Option<(DateSource, NaiveDate)>> {
+    for source in sources {
+        let date = match source {
+            DateSource::Path => path_date(path)?,
+            DateSource::Exif => exif_date(path),
+            DateSource::Filesystem => metadata_date(path),
+        };
+        output.date_lookup(path, *source, date.map(|(_, day)| day));
+        if date.is_some() {
+            return Ok(date);
+        }
+    }
+    Ok(None)
+}
+
 #[derive(Clone, Copy)]
 enum CaptureMode {
     Match,
