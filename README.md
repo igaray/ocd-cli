@@ -97,18 +97,60 @@ Arguments:
            Paths are relative to --dir. A glob takes precedence over --recurse.
 
 Options:
-  -v...              Show a short plan by default. -v adds a summary, -vv shows details,
-                     -vvv or more also sends diagnostics to stderr.
-      --silent       Suppress plans and debug output, not prompts, warnings or errors.
-  -d, --dir <DIR>    Run inside a given directory. [default: ./]
-      --dry-run      Preview the plan without changing the filesystem.
-  -u, --undo         Create undo script.
-      --yes          Do not ask for confirmation.
-      --noui         Reject interactive reorder (o). Use --yes separately to skip confirmation.
-      --git          Rename files by calling `git mv`
-  -m, --mode <MODE>  Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
-  -r, --recurse      Recurse directories.
-  -h, --help         Print help
+      --sort <SORT>     Sort siblings before planning. Created uses TSS dates for images [default: extension] [possible values: extension, name, path, size, modified, created]
+      --reverse         Reverse sibling order, keeping parents first and missing dates last
+      --mix-dirs        Mix directories and files instead of grouping directories first
+      --lexical         Compare digits as text rather than numeric runs
+      --case-sensitive  Preserve case when comparing names and extensions
+  -v...                 Show a short plan by default. -v adds a summary, -vv shows details,
+                        -vvv or more also sends diagnostics to stderr.
+      --silent          Suppress plans and debug output, not prompts, warnings or errors.
+  -d, --dir <DIR>       Run inside a given directory. [default: ./]
+      --dry-run         Preview the plan without changing the filesystem.
+  -u, --undo            Create undo script.
+      --yes             Do not ask for confirmation.
+      --noui            Reject interactive reorder (o). Use --yes separately to skip confirmation.
+      --git             Rename files by calling `git mv`
+  -m, --mode <MODE>     Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
+  -r, --recurse         Recurse directories.
+  -h, --help            Print help
+```
+
+### Collection order (MRN and TSS)
+
+Both commands sort the selected source paths **before** planning. This changes
+which file receives each `{sng}` number, not just the order of the preview.
+Preview and execution preserve that order; undo reverses completed operations.
+
+At each level, directories come first, then extensionless files, then files
+grouped by final extension. Names within a group use case-insensitive natural
+order: `Track1.jpg`, `Track01.jpg`, `Track2.JPG`, `Track10.jpg`. Dots in directory
+names do not create extension groups. Original paths break remaining ties.
+
+Recursive collections are depth-first. Each directory precedes its children,
+and its whole subtree stays together even when only files match. This does
+not override the safety check against changing a parent and child together.
+
+| `--sort` | Sibling order |
+|---|---|
+| `extension` (default) | Final extension, then name |
+| `name`, `path` | By name at each path component; equivalent because subtrees stay together |
+| `size` | Smallest first, by entry size in bytes (not recursive totals) |
+| `modified` | Oldest modification first |
+| `created` | Oldest creation first; images use TSS dates |
+
+Use `--reverse` to reverse sibling order, `--mix-dirs` to remove the directories-first
+group, `--lexical` to compare digits as text, and `--case-sensitive` to preserve case.
+Missing timestamps stay last within a group, even with `--reverse`.
+
+For `created`, MRN uses TSS's default image extensions and date lookup (path,
+EXIF, then filesystem, skipping today's filesystem date). Inferred dates
+have day precision. Other entries use filesystem creation timestamps.
+TSS respects its own `--extensions` and `--source` and still skips undated files.
+
+```sh
+ocd mrn --sort modified --reverse --dry-run "p '{X}' '{sng,3}-{1}'"
+ocd tss --sort created --source exif,path --dry-run
 ```
 
 ### Verbosity
@@ -331,7 +373,7 @@ except the groups in braces:
   The first request per source produces 64 lowercase hexadecimal digits.
   Later requests for that source reuse the digest until evaluation ends.
 - Sequential Number Generator: the value is `S + index × T`. Each `p` instruction
-  counts its matches from zero in sorted source-path order. Skips no longer
+  counts its matches from zero in the selected collection order. Skips no longer
   leave gaps. Identity replacements count, and all generators in the same
   replacement share the match index. Arithmetic overflow stops planning. `S` is the first
   number (default 1), `T` is the step (default 1), and `P` pads the number with

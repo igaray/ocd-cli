@@ -14,19 +14,19 @@ the review. The bottom line is the same program you'd pass to the CLI,
 without the shell's outer quotes.
 
 ```text
-mrn  ./  files  *                         3 in scope · 2 changes · 0 conflicts
+mrn  ./  files  *  Name ↑                 3 in scope · 2 changes · 0 conflicts
   # │ Original                        │   Final
 > 1 │ Hello World.TXT                 │ ~ hello_world.TXT
   2 │ My Notes.md                     │ ~ my_notes.md
   3 │ archive.zip                     │ = archive.zip
     │                                 │
 Ready   Enter rename 2 · ↑↓ inspect · ^F scope · F1 help · Esc quit
-mrn › cl,rsu▏
+mrn › s l,r s u▏
 ```
 
-Type `cl`: see `hello world.TXT`. Type `,`: the previous result stays in
-place but the heading changes to `Previous · cl` and the status reads
-`Expected another rule · cannot apply`. Finish `rsu`: see `hello_world.TXT`
+Type `s l`: see `hello world.TXT`. Type `,r`: the previous result stays in
+place but the heading changes to `Previous · s l` and the status reads
+`Expected another rule · cannot apply`. Finish with ` s u`: see `hello_world.TXT`
 without pressing Enter. Press **Enter** to rename both files immediately.
 There is no confirmation dialog or follow-up CLI prompt.
 
@@ -34,10 +34,10 @@ Count key presses **after launch**, not characters rendered. Targets:
 
 | Task | Keys | Count |
 | --- | --- | ---: |
-| Preview lowercase | `cl` | 2 |
-| Apply lowercase | `cl` Enter | 3 |
-| Apply lowercase and spaces to underscores | `cl,rsu` Enter | 7 |
-| Change the last `rsu` to `rsd` | Backspace `d` | 2 |
+| Preview lowercase | `s l` | 3 |
+| Apply lowercase | `s l` Enter | 4 |
+| Apply lowercase and spaces to underscores | `s l,r s u` Enter | 10 |
+| Change the last `r s u` to `r s d` | Backspace `d` | 2 |
 | See the first conflict from anywhere in the list | F4 | 1 |
 | Abandon an edit from the main screen | Esc | 1 |
 
@@ -64,14 +64,14 @@ behavior. No automatic fallback when input or output is redirected.
 | Invocation | Behavior |
 | --- | --- |
 | `ocd mrn`, `ocd mrn -d photos -r` | Open with an empty editor and the requested discovery options. |
-| `ocd mrn 'cl,rsu' '*.TXT'` | Open with program and glob prefilled; cursor at end. Invalid programs are editable. |
+| `ocd mrn 's l,r s u' '*.TXT'` | Open with program and glob prefilled; cursor at end. Invalid programs are editable. |
 | `ocd mrn --glob '*.TXT'` | Proposed named alternative for a glob without a program. Reject two glob sources. |
-| `ocd mrn --dry-run 'cl'` | Preview-only UI; Enter finishes with a dry-run report, never a write. |
-| `ocd mrn --noui 'cl,rsu' '*.TXT'` | Existing batch behavior, including the usual confirmation unless `--yes` is passed. |
-| `ocd mrn --noui --dry-run 'cl'` | Batch dry run without opening the UI. |
+| `ocd mrn --dry-run 's l'` | Preview-only UI; Enter finishes with a dry-run report, never a write. |
+| `ocd mrn --noui 's l,r s u' '*.TXT'` | Existing batch behavior, including the usual confirmation unless `--yes` is passed. |
+| `ocd mrn --noui --dry-run 's l'` | Batch dry run without opening the UI. |
 
 Without a usable terminal, fail before execution and suggest `ocd mrn --noui
-'cl'`. Batch mode requires a program. In the UI, `--yes` never auto-applies
+'s l'`. Batch mode requires a program. In the UI, `--yes` never auto-applies
 and `--silent` affects the report, not the interactive display. Keep `--git`,
 `--undo` and dry-run state visible. Restore the terminal before emitting the
 normal report.
@@ -83,7 +83,7 @@ normal report.
   inputs, even unchanged ones. Excluded rows show `–`; renumber on scope or
   inclusion changes, never on scrolling or program edits. This is the input
   position, not a generated value with a custom start, step or padding.
-- Keep every discovered row in source order, including unchanged names. The
+- Keep every discovered row in selected collection order, including unchanged names. The
   right panel never sorts or scrolls independently. Anchor the inspected row
   by source path, not row number. Show relative paths when parents matter.
 - `~` changed, `=` unchanged, `!` problem, `…` pending, `–` excluded. Use
@@ -168,8 +168,8 @@ F3 opens a trace for the inspected source, not a third permanent pane:
 
 ```text
     Hello World.TXT
-1   cl      hello world.TXT
-2   rsu     hello_world.TXT
+1   s l      hello world.TXT
+2   r s u     hello_world.TXT
 ```
 
 Use the same batch context, not a one-file rerun that could change counters.
@@ -192,7 +192,7 @@ another key might extend it. Don't invent a valid prefix for invalid text.
 | Valid with no changes | Originals, `Nothing to rename` | No action |
 | Ready | Current final names, total changes and scope | Execute immediately, or finish dry run |
 
-For example, `A.txt` and `a.txt` on a case-sensitive filesystem with `cl`
+For example, `A.txt` and `a.txt` on a case-sensitive filesystem with `s l`
 produce one change but an occupied destination. Show `a.txt` on the right,
 mark the source and occupant, and block the whole batch. Never silently skip
 conflicts. A collision is not a syntax error.
@@ -245,7 +245,7 @@ previewing, cancelling or doing nothing. No independent TUI rename logic.
 
 - Replay the key counts above. Compare every ready preview with batch MRN on
   the same inputs and fixed generator values, including the README examples.
-- Try `cl` → `cl,` → Enter → `rsu`, rapid delete/retype, slow hashes finishing
+- Try `s l` → `s l,r` → Enter → ` s u`, rapid delete/retype, slow hashes finishing
   out of order, scope changes during a scan, and pasted newlines.
   No stale revision can authorize a write.
 - Test off-screen conflicts, excluded occupants, renumbering, duplicate
@@ -254,7 +254,7 @@ previewing, cancelling or doing nothing. No independent TUI rename logic.
 - Exercise 80×24, narrow terminals, wide and combining characters, long paths,
   resize, redirected streams and terminal restoration on error.
 - Proposed performance targets, not measurements: on a documented reference
-  machine, p95 edit-to-visible-result under 50 ms for `cl,rsu` on 1,000 cached
+  machine, p95 edit-to-visible-result under 50 ms for `s l,r s u` on 1,000 cached
   names; on 100,000 names or cold hashes, echo edits and mark pending within
   50 ms. Measure time to complete safety checks separately.
 - Verify the index across scrolling, exclusions and scope changes. Test

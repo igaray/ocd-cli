@@ -8,7 +8,7 @@ use crate::ocd::output::Output;
 
 use std::path::PathBuf;
 
-/// The renames that `rules` plans for `files`, as `(from, to)` in path order.
+/// The renames that `rules` plans for `files`, as `(from, to)` in collection order.
 fn renames(rules: &str, files: &[&str]) -> Vec<(String, String)> {
     let program = parse_program(rules).unwrap();
     let plan = Interpreter {

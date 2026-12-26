@@ -387,6 +387,14 @@ only for the current evaluation. Count matches per pattern, including identity
 replacements. Reject reorder with MRN --noui before file discovery. Defer
 the interaction redesign to the TUI.
 
+### Phase 7B.1 — Collection ordering (done)
+
+Share sibling ordering before planning. Traverse each subtree parent first,
+including under reverse order. Default to directories first, extension then
+natural name. Creation sorting reuses TSS date inference for images. Preserve
+insertion order through presentation and execution; undo reverses journal order.
+The future UI must reevaluate from original paths when settings change.
+
 ### Phase 7C — #47: share machinery, keep the commands separate
 
 Keep MRN and TSS as separate user operations. Share the representation of

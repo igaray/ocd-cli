@@ -102,7 +102,7 @@ impl Plan {
         self.use_git
     }
 
-    /// Carries out the actions in source order and stops at the first
+    /// Carries out the actions in collection order and stops at the first
     /// failure. Every completed step is recorded in `journal`, also when a
     /// later one fails.
     pub(crate) fn execute(&self, journal: &mut Journal) -> Result<()> {
