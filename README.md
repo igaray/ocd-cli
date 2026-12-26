@@ -104,6 +104,7 @@ Options:
       --dry-run      Preview the plan without changing the filesystem.
   -u, --undo         Create undo script.
       --yes          Do not ask for confirmation.
+      --noui         Reject interactive reorder (o). Use --yes separately to skip confirmation.
       --git          Rename files by calling `git mv`
   -m, --mode <MODE>  Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
   -r, --recurse      Recurse directories.
@@ -138,6 +139,8 @@ ocd mrn --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics.txt
 
 `--silent` does not authorize changes. Use `--yes` to skip confirmation.
 Interactive reorder still requires input, even with `--yes` or `--silent`.
+Use `--noui` to reject any program containing `o` before selecting files,
+even for a dry run. `--noui` alone does not skip confirmation.
 
 ### `--undo`
 Creates a shell script `undo.sh` with commands which may be run to undo the last
@@ -324,12 +327,13 @@ except the groups in braces:
 - Florb number: `{1}`, `{2}`, ...: the text that the florb with that number
   captured in the current stem. Index zero is invalid. A number that the match pattern does not
   have is an error.
-- SHA Generator: `{sha}`: the SHA generator will invoke `sha256sum` (which must
-  be installed and accessible) on the original file and include the full
-  64-character hash value in the resulting string.
-- Sequential Number Generator: the value is `S + index × T`, where
-  index starts at zero in sorted source-path order. Nonmatching files still
-  occupy an index, so gaps are possible. Arithmetic overflow stops planning. `S` is the first
+- SHA Generator: `{sha}` streams the original file through SHA-256 in process.
+  The first request per source produces 64 lowercase hexadecimal digits.
+  Later requests for that source reuse the digest until evaluation ends.
+- Sequential Number Generator: the value is `S + index × T`. Each `p` instruction
+  counts its matches from zero in sorted source-path order. Skips no longer
+  leave gaps. Identity replacements count, and all generators in the same
+  replacement share the match index. Arithmetic overflow stops planning. `S` is the first
   number (default 1), `T` is the step (default 1), and `P` pads the number with
   leading zeros to `P` digits.
   - `{sng}`
@@ -351,13 +355,14 @@ except the groups in braces:
   - `{rngS-E,P}`
 
 For example, `{sng10+2,3}` gives 010, 012, 014 for the first three
-positions. Padding is a minimum width, not a truncation limit.
+matches. Padding is a minimum width, not a truncation limit.
 `{rng5-5,3}` always gives 005. `{rng0}` is invalid (1 through 0);
 `{rng0-0}` is valid. Random values need not be unique and can change
-between a dry run and execution. Destination collisions abort the plan.
+between separate invocations. Confirmation executes the previewed plan without
+rerunning generators. Destination collisions abort the plan.
 
-`{sha}` reads the original file, even during a dry run. A missing
-`sha256sum`, unsuccessful exit or too-short digest aborts planning.
+`{sha}` reads the original file even during a dry run. Open or read errors
+abort planning. No external hashing command is required.
 
 `P` is at most 255. Generator names may be in upper or lower case. Write `{{` and `}}` for a
 literal `{` and `}`. Any other text in braces is an error, and so is an empty

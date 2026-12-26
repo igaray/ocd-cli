@@ -53,7 +53,10 @@ pub(super) fn apply_delete(filename: &str, from: usize, to: &Position) -> String
     new
 }
 
-pub(super) fn apply_interactive_reorder(filename: &str) -> Result<String> {
+pub(super) fn apply_interactive_reorder(
+    filename: &str,
+    effects: &mut dyn super::interpreter::Effects,
+) -> Result<String> {
     // split filename into fields
     let fields: Vec<_> = filename.split(' ').collect();
 
@@ -68,7 +71,7 @@ pub(super) fn apply_interactive_reorder(filename: &str) -> Result<String> {
         };
         idx_line.push_str(format!("{1:<0$}", w, idx.saturating_add(1)).as_str());
     }
-    let input = crate::ocd::prompt::reorder_input(filename, &idx_line)?;
+    let input = effects.reorder_input(filename, &idx_line)?;
     reorder_fields(&fields, &input)
 }
 

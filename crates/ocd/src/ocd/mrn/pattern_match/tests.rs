@@ -1,11 +1,12 @@
 //! Tests for the pattern match instruction as a whole: a name, a match
 //! pattern and a replace pattern give a new name.
 
+use crate::ocd::mrn::interpreter::{Interpreter, SystemEffects, WorkingFile};
+use crate::ocd::mrn::name::Name;
 use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::pattern_match::replace_pattern;
 use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
-use std::path::Path;
 
 fn test_pattern(
     index: usize,
@@ -18,15 +19,24 @@ fn test_pattern(
     let replace_pattern =
         replace_pattern::parse(replace_pattern_str, match_pattern.florb_count()).unwrap();
     let result = super::apply(
-        &Output::new(Verbosity::Silent),
+        &mut Interpreter {
+            output: &Output::new(Verbosity::Silent),
+            effects: &mut SystemEffects::default(),
+        },
         index,
-        Path::new(filename),
-        filename,
+        &mut WorkingFile {
+            digest: None,
+            source: filename.into(),
+            name: Name {
+                stem: filename.into(),
+                extension: None,
+            },
+        },
         &match_pattern,
         &replace_pattern,
     )
     .unwrap();
-    assert_eq!(expected, result);
+    assert_eq!(expected, result.as_deref().unwrap_or(filename));
 }
 
 /// The replacement used to be built anyway, from no captures: a pattern
@@ -114,19 +124,6 @@ fn date_florb_is_zero_padded() {
     );
 }
 
-#[test]
-fn sha_digest_is_the_first_64_characters() {
-    let digest = "a".repeat(64);
-    let stdout = format!("{digest}  some file.txt\n");
-    assert_eq!(super::sha_digest(stdout.as_bytes()).unwrap(), digest);
-}
-
-#[test]
-fn sha_digest_rejects_short_output() {
-    assert!(super::sha_digest(b"abc").is_err());
-    assert!(super::sha_digest(b"").is_err());
-}
-
 /// A zero in the replacement used to be dropped: this gave `S1E07`.
 #[test]
 fn literal_digits_and_punctuation_reach_the_new_name() {
@@ -136,7 +133,7 @@ fn literal_digits_and_punctuation_reach_the_new_name() {
 }
 
 #[test]
-fn sequential_numbers_follow_the_file_index() {
+fn sequential_numbers_follow_the_match_index() {
     test_pattern(0, "a", "{A}", "{sng}", "1");
     test_pattern(4, "a", "{A}", "{1}-{sng10+5,4}", "a-0030");
 }

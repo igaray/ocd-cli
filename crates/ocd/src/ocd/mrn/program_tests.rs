@@ -1,18 +1,22 @@
 //! Tests that run whole rule programs over a list of paths and check the
 //! resulting plan. Nothing here touches the filesystem.
 
-use crate::ocd::mrn::apply_program;
+use super::interpreter::{Interpreter, SystemEffects};
 use crate::ocd::mrn::parse_program;
 use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
-use crate::ocd::plan::Plan;
+
 use std::path::PathBuf;
 
 /// The renames that `rules` plans for `files`, as `(from, to)` in path order.
 fn renames(rules: &str, files: &[&str]) -> Vec<(String, String)> {
     let program = parse_program(rules).unwrap();
-    let mut plan = Plan::new().with_files(files.iter().map(PathBuf::from).collect());
-    apply_program(&Output::new(Verbosity::Silent), &program, &mut plan).unwrap();
+    let plan = Interpreter {
+        output: &Output::new(Verbosity::Silent),
+        effects: &mut SystemEffects::default(),
+    }
+    .evaluate(&program, files.iter().map(PathBuf::from).collect())
+    .unwrap();
     plan.actions
         .iter()
         .map(|(src, action)| {
@@ -24,6 +28,17 @@ fn renames(rules: &str, files: &[&str]) -> Vec<(String, String)> {
 
 fn pair(from: &str, to: &str) -> (String, String) {
     (from.to_string(), to.to_string())
+}
+
+#[test]
+fn numbering_follows_source_order_even_after_names_change() {
+    assert_eq!(
+        renames(
+            "r 'a' 'z',p '{X}' '{sng}-{1}'",
+            &["b.txt", "a.txt", "a.txt"]
+        ),
+        [pair("a.txt", "1-z.txt"), pair("b.txt", "2-b.txt")]
+    );
 }
 
 #[test]
@@ -125,8 +140,12 @@ fn pattern_match_numbers_files_by_their_position_in_the_plan() {
 /// The error of a program that must be refused for `file`.
 fn refusal(rules: &str, file: &str) -> String {
     let program = parse_program(rules).unwrap();
-    let mut plan = Plan::new().with_files(vec![PathBuf::from(file)]);
-    let error = apply_program(&Output::new(Verbosity::Silent), &program, &mut plan).unwrap_err();
+    let error = Interpreter {
+        output: &Output::new(Verbosity::Silent),
+        effects: &mut SystemEffects::default(),
+    }
+    .evaluate(&program, vec![PathBuf::from(file)])
+    .unwrap_err();
     error.to_string()
 }
 
@@ -264,5 +283,24 @@ fn positions_past_the_end_of_a_name_are_its_end() {
     assert_eq!(
         renames("d 3 end", &["ab.mp3", "song.mp3"]),
         [pair("song.mp3", "son.mp3")]
+    );
+}
+
+#[test]
+fn sequences_count_identity_matches_but_not_skips() {
+    assert_eq!(
+        renames("p '{N}' '{sng}'", &["1.txt", "1skip.txt", "5.txt"]),
+        [pair("5.txt", "2.txt")]
+    );
+}
+
+#[test]
+fn generators_share_a_match_index_and_each_pattern_restarts() {
+    assert_eq!(
+        renames(
+            "p '{N}' '{sng}-{sng10+5}',p '{X}' '{sng}-{1}'",
+            &["1", "2a", "3"]
+        ),
+        [pair("1", "1-1-10"), pair("2a", "2-2a"), pair("3", "3-2-15")]
     );
 }

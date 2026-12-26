@@ -65,6 +65,7 @@ impl Display for Action {
 /// file will be moved to said directory, or a rename.
 /// The plan also stores whether or not git is to be used to perform actions on
 /// the filesystem.
+#[derive(Debug)]
 pub struct Plan {
     pub(crate) actions: BTreeMap<PathBuf, Action>,
     use_git: bool,
@@ -81,24 +82,6 @@ impl Plan {
     pub(crate) const fn with_git(mut self, use_git: bool) -> Self {
         self.use_git = use_git;
         self
-    }
-
-    pub(crate) fn with_files(mut self, files: Vec<PathBuf>) -> Self {
-        for file in files {
-            self.insert(file.clone(), Action::Rename { path: file });
-        }
-        self
-    }
-
-    /// Removes all actions in plan which would result in the file being renamed
-    /// into itself or moved into the current directory.
-    pub(crate) fn clean(&mut self) {
-        // Retains only the elements specified by the predicate.
-        // In other words, remove all pairs for which the predicate returns false.
-        self.actions.retain(|src, action| match action {
-            Action::Move { .. } => true,
-            Action::Rename { path } => src != path,
-        });
     }
 
     pub(crate) fn insert(&mut self, src: PathBuf, action: Action) {
@@ -139,29 +122,6 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn rename(plan: &mut Plan, src: &str, dst: &str) {
-        let path = PathBuf::from(dst);
-        plan.insert(PathBuf::from(src), Action::Rename { path });
-    }
-
-    fn move_to(plan: &mut Plan, src: &str, dir: &str) {
-        let action = Action::Move {
-            date_source: Some(DateSource::Path),
-            path: PathBuf::from(dir),
-        };
-        plan.insert(PathBuf::from(src), action);
-    }
-
-    #[test]
-    fn clean_drops_renames_that_change_nothing_and_keeps_moves() {
-        let mut plan = Plan::new().with_files(vec!["./same.txt".into(), "./old.txt".into()]);
-        rename(&mut plan, "./old.txt", "./new.txt");
-        move_to(&mut plan, "./b.jpg", "./2021-03-03");
-        plan.clean();
-        let sources: Vec<_> = plan.actions.keys().collect();
-        assert_eq!(sources, [Path::new("./b.jpg"), Path::new("./old.txt")]);
-    }
 
     #[test]
     fn execute_renames_files_and_moves_them_into_new_directories() {
