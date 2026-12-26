@@ -87,16 +87,16 @@ mod tests {
     }
 
     #[test]
-    fn short_rendering_pads_sources_in_source_order() {
+    fn short_rendering_pads_sources_in_insertion_order() {
         let mut plan = Plan::new();
         move_to(&mut plan, "./long name.jpg", "./2024-02-29");
         move_to(&mut plan, "./b.jpg", "./2021-03-03");
         rename(&mut plan, "./a.txt", "./c.txt");
         assert_eq!(
             render_short(&plan),
-            "rename ./a.txt         to ./c.txt\n\
+            "move ./long name.jpg to ./2024-02-29\n\
              move ./b.jpg         to ./2021-03-03\n\
-             move ./long name.jpg to ./2024-02-29\n"
+             rename ./a.txt         to ./c.txt\n"
         );
     }
 
@@ -105,7 +105,7 @@ mod tests {
         let mut plan = Plan::new();
         rename(&mut plan, "é", "x");
         rename(&mut plan, "ab", "y");
-        assert_eq!(render_short(&plan), "rename ab to y\nrename é  to x\n");
+        assert_eq!(render_short(&plan), "rename é  to x\nrename ab to y\n");
     }
 
     #[test]
