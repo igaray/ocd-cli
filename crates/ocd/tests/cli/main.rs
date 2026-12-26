@@ -15,6 +15,7 @@ mod collisions;
 mod common;
 mod git;
 mod mrn;
+mod ordering;
 mod output;
 mod pkb;
 mod readme;

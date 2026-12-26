@@ -164,3 +164,17 @@ fn after_a_failure_the_undo_script_covers_only_what_was_done() {
         ["a/", "a/One_File.txt", "b/", "b/Two File.txt", "undo.sh"]
     );
 }
+
+#[test]
+fn undo_reverses_selected_order_not_lexical_order() {
+    let dir = tree(&["track10.txt", "track2.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "--undo", "p '{X}' '{sng}'"])
+        .assert()
+        .success()
+        .stdout("rename ./track2.txt  to ./1.txt\nrename ./track10.txt to ./2.txt\n");
+    dir.child("undo.sh")
+        .assert("mv './2.txt' './track10.txt'\nmv './1.txt' './track2.txt'\n");
+    run_undo(&dir);
+    assert_eq!(listing(&dir), ["track10.txt", "track2.txt"]);
+}

@@ -165,3 +165,124 @@ impl SortOptions {
         Ok(ordered)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn subtree_order_survives_reversal_filtering_and_duplicate_inputs() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = |names: &[&str]| {
+            names
+                .iter()
+                .map(|name| root.path().join(name))
+                .collect::<Vec<_>>()
+        };
+        for name in ["dir2", "dir10", "dir2/child"] {
+            std::fs::create_dir(root.path().join(name)).unwrap();
+        }
+        for name in ["a", "dir2/z", "dir2/child/x", "dir10/b"] {
+            std::fs::write(root.path().join(name), "").unwrap();
+        }
+        let files = paths(&[
+            "a",
+            "dir2/z",
+            "dir10/b",
+            "dir2",
+            "dir2/child/x",
+            "dir2/child",
+            "dir2/z",
+        ]);
+        for (reverse, mix_dirs, expected) in [
+            (
+                false,
+                false,
+                [
+                    "dir2",
+                    "dir2/child",
+                    "dir2/child/x",
+                    "dir2/z",
+                    "dir10/b",
+                    "a",
+                ],
+            ),
+            (
+                true,
+                false,
+                [
+                    "dir10/b",
+                    "dir2",
+                    "dir2/child",
+                    "dir2/child/x",
+                    "dir2/z",
+                    "a",
+                ],
+            ),
+            (
+                false,
+                true,
+                [
+                    "a",
+                    "dir2",
+                    "dir2/child",
+                    "dir2/child/x",
+                    "dir2/z",
+                    "dir10/b",
+                ],
+            ),
+            (
+                true,
+                true,
+                [
+                    "dir10/b",
+                    "dir2",
+                    "dir2/z",
+                    "dir2/child",
+                    "dir2/child/x",
+                    "a",
+                ],
+            ),
+        ] {
+            let sort = SortOptions {
+                sort: SortBy::Path,
+                reverse,
+                mix_dirs,
+                ..SortOptions::default()
+            };
+            assert_eq!(
+                sort.ordered(&files, &["jpg"], |_| anyhow::bail!(
+                    "unexpected date lookup"
+                ))
+                .unwrap(),
+                paths(&expected)
+            );
+        }
+    }
+
+    #[test]
+    fn missing_dates_always_sort_last_and_duplicates_only_request_one_lookup() {
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a.jpg");
+        let b = root.path().join("b.JPG");
+        for file in [&a, &b] {
+            std::fs::write(file, "").unwrap();
+        }
+        for reverse in [true, false] {
+            let sort = SortOptions {
+                sort: SortBy::Created,
+                reverse,
+                ..SortOptions::default()
+            };
+            let mut calls = Vec::new();
+            let result = sort
+                .ordered(&[a.clone(), b.clone(), a.clone()], &["jpg"], |path| {
+                    calls.push(path.to_owned());
+                    Ok((path == b).then_some(NaiveDate::MIN))
+                })
+                .unwrap();
+            assert_eq!(result, [b.clone(), a.clone()]);
+            assert_eq!(calls, [a.clone(), b.clone()]);
+        }
+    }
+}
