@@ -124,13 +124,16 @@ fn create_plan(config: &TimeStampSortArgs, output: &Output) -> Result<Plan> {
     // Creation order needs the same date as the destination. Don't read EXIF
     // twice, or fall back to the default sources over a user's --source.
     let mut dates = std::collections::HashMap::new();
-    let files = config
-        .ordering
-        .ordered(&files, &config.extensions, |path| {
+    let files = config.ordering.ordered(
+        &files,
+        crate::ocd::options::Mode::Files,
+        &config.extensions,
+        |path| {
             let date = find_date(path, &sources, output)?;
             dates.insert(path.to_owned(), date);
             Ok(date.map(|(_, day)| day))
-        })?;
+        },
+    )?;
     Ok(
         plan_moves(output, &config.dir, files, &config.extensions, |path| {
             dates

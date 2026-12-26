@@ -54,14 +54,16 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         config.mode,
         config.recurse,
     )?;
-    let files = config.ordering.ordered(&files, &IMAGE_EXTENSIONS, |path| {
-        Ok(find_date(
-            path,
-            &[DateSource::Path, DateSource::Exif, DateSource::Filesystem],
-            &output,
-        )?
-        .map(|(_, day)| day))
-    })?;
+    let files = config
+        .ordering
+        .ordered(&files, config.mode, &IMAGE_EXTENSIONS, |path| {
+            Ok(find_date(
+                path,
+                &[DateSource::Path, DateSource::Exif, DateSource::Filesystem],
+                &output,
+            )?
+            .map(|(_, day)| day))
+        })?;
     let plan = Interpreter {
         output: &output,
         effects: &mut SystemEffects::default(),

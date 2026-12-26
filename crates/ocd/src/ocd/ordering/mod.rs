@@ -2,6 +2,7 @@
 //! so a glob or files-only walk still keeps each subtree together.
 mod natural;
 
+use super::options::Mode;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime};
 use clap::{Args, ValueEnum};
@@ -92,25 +93,45 @@ impl SortOptions {
     fn entry(
         &self,
         path: PathBuf,
+        kind: Mode,
         image_date: &mut impl FnMut(&Path) -> Result<Option<NaiveDate>>,
         extensions: &[impl AsRef<OsStr>],
     ) -> Result<Entry> {
-        let metadata = path
-            .symlink_metadata()
-            .with_context(|| format!("failed to inspect {}", path.display()))?;
-        let directory = metadata.is_dir();
+        // Discovery already established the type except in mixed mode. In
+        // particular, normal files-only name sorts need no extra stat calls.
+        let inspect = || {
+            path.symlink_metadata()
+                .with_context(|| format!("failed to inspect {}", path.display()))
+        };
+        let metadata =
+            if matches!(kind, Mode::All) || matches!(self.sort, SortBy::Size | SortBy::Modified) {
+                Some(inspect()?)
+            } else {
+                None
+            };
+        let directory = match kind {
+            Mode::All => metadata.as_ref().is_some_and(std::fs::Metadata::is_dir),
+            Mode::Directories => true,
+            Mode::Files => false,
+        };
         let time = match self.sort {
             SortBy::Modified => metadata
-                .modified()
-                .ok()
+                .as_ref()
+                .and_then(|m| m.modified().ok())
                 .map(|t| DateTime::<chrono::Utc>::from(t).naive_utc()),
             SortBy::Created if !directory && super::date::is_image(&path, extensions) => {
                 image_date(&path)?.map(|d| d.and_time(chrono::NaiveTime::MIN))
             }
-            SortBy::Created => metadata
-                .created()
-                .ok()
-                .map(|t| DateTime::<Local>::from(t).naive_local()),
+            SortBy::Created => {
+                let metadata = match metadata.as_ref() {
+                    Some(m) => m,
+                    None => &inspect()?,
+                };
+                metadata
+                    .created()
+                    .ok()
+                    .map(|t| DateTime::<Local>::from(t).naive_local())
+            }
             _ => None,
         };
         let extension = if directory {
@@ -123,7 +144,7 @@ impl SortOptions {
             extension,
             path,
             directory,
-            size: metadata.len(),
+            size: metadata.map_or(0, |m| m.len()),
             time,
         })
     }
@@ -132,10 +153,11 @@ impl SortOptions {
     pub fn ordered(
         &self,
         files: &[PathBuf],
+        mode: Mode,
         extensions: &[impl AsRef<OsStr>],
         mut image_date: impl FnMut(&Path) -> Result<Option<NaiveDate>>,
     ) -> Result<Vec<PathBuf>> {
-        let selected: HashSet<_> = files.iter().collect();
+        let selected: HashSet<_> = files.iter().map(PathBuf::as_path).collect();
         let mut seen = HashSet::new();
         let mut children: HashMap<PathBuf, Vec<Entry>> = HashMap::new();
         let mut pending = Vec::new();
@@ -147,10 +169,15 @@ impl SortOptions {
                 pending.push(path.to_owned());
                 continue;
             };
+            let kind = if selected.contains(path) {
+                mode
+            } else {
+                Mode::Directories
+            };
             children
                 .entry(parent.to_owned())
                 .or_default()
-                .push(self.entry(path.to_owned(), &mut image_date, extensions)?);
+                .push(self.entry(path.to_owned(), kind, &mut image_date, extensions)?);
         }
         let mut ordered = Vec::with_capacity(selected.len());
         while let Some(path) = pending.pop() {
@@ -158,7 +185,7 @@ impl SortOptions {
                 siblings.sort_unstable_by(|a, b| self.compare(a, b));
                 pending.extend(siblings.into_iter().rev().map(|entry| entry.path));
             }
-            if selected.contains(&path) {
+            if selected.contains(path.as_path()) {
                 ordered.push(path);
             }
         }
@@ -251,7 +278,7 @@ mod tests {
                 ..SortOptions::default()
             };
             assert_eq!(
-                sort.ordered(&files, &["jpg"], |_| anyhow::bail!(
+                sort.ordered(&files, Mode::All, &["jpg"], |_| anyhow::bail!(
                     "unexpected date lookup"
                 ))
                 .unwrap(),
@@ -276,10 +303,15 @@ mod tests {
             };
             let mut calls = Vec::new();
             let result = sort
-                .ordered(&[a.clone(), b.clone(), a.clone()], &["jpg"], |path| {
-                    calls.push(path.to_owned());
-                    Ok((path == b).then_some(NaiveDate::MIN))
-                })
+                .ordered(
+                    &[a.clone(), b.clone(), a.clone()],
+                    Mode::Files,
+                    &["jpg"],
+                    |path| {
+                        calls.push(path.to_owned());
+                        Ok((path == b).then_some(NaiveDate::MIN))
+                    },
+                )
                 .unwrap();
             assert_eq!(result, [b.clone(), a.clone()]);
             assert_eq!(calls, [a.clone(), b.clone()]);
