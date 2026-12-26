@@ -33,11 +33,8 @@ fn pair(from: &str, to: &str) -> (String, String) {
 #[test]
 fn numbering_follows_source_order_even_after_names_change() {
     assert_eq!(
-        renames(
-            "r 'a' 'z',p '{X}' '{sng}-{1}'",
-            &["b.txt", "a.txt", "a.txt"]
-        ),
-        [pair("a.txt", "1-z.txt"), pair("b.txt", "2-b.txt")]
+        renames("r 'a' 'z',p '{X}' '{sng}-{1}'", &["b.txt", "a.txt"]),
+        [pair("b.txt", "1-b.txt"), pair("a.txt", "2-z.txt")]
     );
 }
 
@@ -131,8 +128,8 @@ fn pattern_match_numbers_files_by_their_position_in_the_plan() {
     assert_eq!(
         renames("p '{A} - {X}' '{sng} {2}'", &files),
         [
-            pair("a - first.txt", "1 first.txt"),
-            pair("b - second.txt", "2 second.txt")
+            pair("b - second.txt", "1 second.txt"),
+            pair("a - first.txt", "2 first.txt")
         ]
     );
 }

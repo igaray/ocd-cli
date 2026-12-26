@@ -19,10 +19,10 @@ use std::sync::LazyLock;
 use crate::ocd::output::Output;
 use std::ffi::OsStr;
 
-pub(crate) const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "tif", "tiff", "webp", "png"];
+pub const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "tif", "tiff", "webp", "png"];
 
 /// Match the entire final extension, ignoring ASCII case.
-pub(crate) fn is_image(entry: &Path, extensions: &[impl AsRef<OsStr>]) -> bool {
+pub fn is_image(entry: &Path, extensions: &[impl AsRef<OsStr>]) -> bool {
     entry.extension().is_some_and(|ext| {
         extensions
             .iter()
@@ -31,7 +31,7 @@ pub(crate) fn is_image(entry: &Path, extensions: &[impl AsRef<OsStr>]) -> bool {
 }
 
 /// Stop at the first usable date or error. Missing metadata is not an error.
-pub(crate) fn find_date(
+pub fn find_date(
     path: &Path,
     sources: &[DateSource],
     output: &Output,
