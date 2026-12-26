@@ -3,9 +3,7 @@
 //! This command sorts image files into folders named after a date extracted from the image.
 
 use crate::ocd::date::DateSource;
-use crate::ocd::date::exif_date;
-use crate::ocd::date::metadata_date;
-use crate::ocd::date::path_date;
+use crate::ocd::date::{IMAGE_EXTENSIONS, find_date, is_image};
 use crate::ocd::execution::Execution;
 use crate::ocd::execution::carry_out;
 use crate::ocd::options::Speaker;
@@ -169,8 +167,6 @@ fn date_directory(dir: &Path, date: NaiveDate) -> PathBuf {
     dir.join(date.to_string())
 }
 
-const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "tif", "tiff", "webp", "png"];
-
 /// Accept one final extension, with or without its leading dot.
 fn parse_extension(value: &str) -> Result<String, String> {
     let ext = value.strip_prefix('.').unwrap_or(value);
@@ -178,15 +174,6 @@ fn parse_extension(value: &str) -> Result<String, String> {
         return Err("expected a single extension such as jpg or .jpg".to_string());
     }
     Ok(ext.to_string())
-}
-
-/// Match the entire final extension, ignoring ASCII case.
-fn is_image(entry: &Path, extensions: &[impl AsRef<OsStr>]) -> bool {
-    entry.extension().is_some_and(|ext| {
-        extensions
-            .iter()
-            .any(|candidate| ext.eq_ignore_ascii_case(candidate.as_ref()))
-    })
 }
 
 /// Keep the first occurrence of each source, preserving the user's priority.
@@ -198,26 +185,6 @@ fn unique_sources(requested: &[DateSource]) -> Vec<DateSource> {
         }
     }
     sources
-}
-
-/// Stop at the first usable date or error. Missing metadata is not an error.
-fn find_date(
-    path: &Path,
-    sources: &[DateSource],
-    output: &Output,
-) -> Result<Option<(DateSource, NaiveDate)>> {
-    for source in sources {
-        let date = match source {
-            DateSource::Path => path_date(path)?,
-            DateSource::Exif => exif_date(path),
-            DateSource::Filesystem => metadata_date(path),
-        };
-        output.date_lookup(path, *source, date.map(|(_, day)| day));
-        if date.is_some() {
-            return Ok(date);
-        }
-    }
-    Ok(None)
 }
 
 #[cfg(test)]
