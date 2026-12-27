@@ -411,6 +411,9 @@ Keep both commands. Each sub-phase gets its own PR and review.
 3. **7C.3 — Interpreter.** Track working directories. Standalone TSS builds
    `Instruction::DateSort` directly. Use working text for path dates, original
    sources for physical metadata, and the selected root for date folders.
+   Cache successful and unavailable physical dates per run across ordering
+   and evaluation. Preserve non-UTF-8 basenames for date-only operations
+   and keep TSS diagnostics independent of MRN instruction tracing.
 4. **7C.4 — Language.** Expose only `tss [source [source [source]]]` with
    distinct positional p/e/f operands in priority order (default p e f).
    Restrict to files. Missing dates skip this instruction, not the file.
