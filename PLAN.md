@@ -408,7 +408,7 @@ Keep both commands. Each sub-phase gets its own PR and review.
    Default depth one; --recurse is unlimited, --max-depth is positive and
    exclusive with --recurse and positional globs. Apply extension filters
    to original file names before ordering and date lookup.
-3. **7C.3 — Interpreter.** Track working directories. Standalone TSS builds
+3. **7C.3 — Interpreter (done).** Track working directories. Standalone TSS builds
    `Instruction::DateSort` directly. Use working text for path dates, original
    sources for physical metadata, and the selected root for date folders.
    Cache successful and unavailable physical dates per run across ordering
