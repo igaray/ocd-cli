@@ -79,6 +79,8 @@ d <index> <pos>      Delete from <index> up to, not including, <pos>
 em <extension>       Change the extension, or add it if the file has none.
                      <extension> is a single-quote delimited string
 er                   Remove the extension.
+tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
+                     p path, e EXIF, f filesystem. Default: p e f.
 o                    Interactive reorder, see documentation on use.
 p <match> <replace>  Pattern match, see documentation on use."#)]
     pub(super) input: String,

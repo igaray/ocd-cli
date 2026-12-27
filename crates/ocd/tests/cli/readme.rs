@@ -19,14 +19,28 @@ fn documented_renames_match_the_preview_and_the_filesystem() {
             panic!("invalid README row: {row}");
         };
         let dir = tree(&[input]);
+        let (preview, paths) = match expected.split_once('/') {
+            None => (
+                format!("rename ./{input} to ./{expected}"),
+                vec![expected.to_string()],
+            ),
+            Some((folder, basename)) => {
+                let preview = if basename == *input {
+                    format!("move ./{input} to ./{folder}")
+                } else {
+                    format!("move and rename ./{input} to ./{expected}")
+                };
+                (preview, vec![format!("{folder}/"), expected.to_string()])
+            }
+        };
         ocd(&dir)
             .args(["mrn", "--dry-run", rules])
             .assert()
             .success()
-            .stdout(format!("rename ./{input} to ./{expected}\n"))
+            .stdout(format!("{preview}\n"))
             .stderr("");
         assert_eq!(listing(&dir), [*input], "{row}");
         ocd(&dir).args(["mrn", "--yes", rules]).assert().success();
-        assert_eq!(listing(&dir), [*expected], "{row}");
+        assert_eq!(listing(&dir), paths, "{row}");
     }
 }

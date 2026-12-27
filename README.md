@@ -91,6 +91,8 @@ Arguments:
            em <extension>       Change the extension, or add it if the file has none.
                                 <extension> is a single-quote delimited string
            er                   Remove the extension.
+           tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
+                                p path, e EXIF, f filesystem. Default: p e f.
            o                    Interactive reorder, see documentation on use.
            p <match> <replace>  Pattern match, see documentation on use.
   [GLOB]   Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
@@ -225,7 +227,7 @@ ocd mrn --dry-run --extensions jpeg "em 'jpg'" 'trip/**/*'
 ocd tss --dry-run --max-depth 3 --source path
 ```
 
-| Rule | Effect on the current stem |
+| Rule | Effect on the working file |
 |---|---|
 | `s` | Keep runs of ASCII letters and digits, joined by single spaces. Non-ASCII letters are separators, not transliterated. |
 | `s <case>` | Change capitalization without replacing separators. |
@@ -236,6 +238,7 @@ ocd tss --dry-run --max-depth 3 --source path
 | `em 'txt'`, `er` | Set or remove the extension instead of editing the stem. |
 | `p 'match' 'replacement'` | Capture and rearrange fields (see below). |
 | `o` | Prompt for field indexes (see Interactive Reorder). |
+| `tss e p` | Set a date folder using EXIF, then path as fallback (files only). |
 
 ### Style and replacement grammar
 
@@ -323,9 +326,10 @@ instruction and put back after the last one, so only `em` and `er` change it.
 A period that an instruction puts into the name is part of the name:
 `r ' ' '.'` renames `a b.txt` to `a.b.txt`.
 
-The new name must be a plain file name: a rule cannot move a file to another
-directory or leave it without a name. This is checked once, on the name that
-the whole program gives. Names must be UTF-8. Before execution, even in a
+The final name must be a plain filename with a nonempty stem. Text rules
+cannot inject directories, even when combined with `tss`. Only the final
+name is validated. Text transformations require UTF-8 names; date-only
+programs can retain the original filename without decoding it. Before execution, even in a
 dry run, MRN rejects duplicate or occupied destinations, rename chains,
 swaps and selecting both a directory and a descendant for renaming.
 Use `--git` to move tracked paths with `git mv`.
@@ -432,6 +436,49 @@ replace pattern.
 Example: `p '{A} {N}' 'S01E0{2} - {1}.final'` renames `pilot 7.mkv` to
 `S01E07 - pilot.final.mkv`.
 
+### Date folders: `tss`
+
+```text
+date_sort := "tss" [source [source [source]]]
+source    := "p" | "e" | "f"
+```
+
+Try sources from left to right. **The first usable date wins.** Bare `tss`
+means `tss p e f`. Explicit operands replace the defaults; use each at most once.
+
+| Source | Reads |
+|---|---|
+| `p` | Current filename, then nearest parent outward, one component at a time |
+| `e` | EXIF DateTimeOriginal on the original file |
+| `f` | Original filesystem creation date, excluding today in local time |
+
+For example, `tss e p` prefers EXIF and never uses filesystem timestamps.
+A missing date skips just this instruction. An invalid calendar date recognized
+by `p` stops planning rather than falling back.
+
+**Position matters.** For `20240229 Holiday.jpg` in an undated directory:
+
+| Rules | Final path |
+|---|---|
+| `tss p,d 0 9` | `2024-02-29/Holiday.jpg` |
+| `d 0 9,tss p` | `Holiday.jpg` |
+
+Each successful `tss` sets the folder to `YYYY-MM-DD` directly under `--dir`.
+Later rules can change the name or assign another date without nesting
+folders. A move and rename produces one final change. No instruction
+reorders the collection or restarts numbering per folder. `--sort created`
+uses original inputs before the program runs, independent of `tss` operands.
+
+Unlike standalone `ocd tss`, MRN applies `tss` to **all selected files**,
+including non-images and hidden files. Use `--extensions` or a glob to narrow
+the selection. Directory and mixed modes are rejected. Standalone `ocd tss`
+keeps its image defaults, hidden-file exclusions and `--source` option.
+
+```sh
+ocd mrn --dry-run --extensions jpg,jpeg "tss e p,p '{D} {X}' '{2}',s l u,em 'jpg'"
+ocd mrn --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
+```
+
 ### Interactive Reorder
 
 The `o` instruction splits the stem at each space and displays one-based
@@ -464,6 +511,8 @@ These rows double as CLI test fixtures.
 | `helloWorld__BLUE-fox.txt` | `s t` | `Helloworld__Blue-Fox.txt` |
 | `Rock & Roll.mp3` | `s l d` | `rock-&-roll.mp3` |
 | `Part-01.txt` | `r d p` | `Part.01.txt` |
+| `20240229 Summer Trip.JPG` | `tss e p,p '{D} {X}' '{2}',s l u,em 'jpg'` | `2024-02-29/summer_trip.jpg` |
+| `20240315 Notes.txt` | `tss p` | `2024-03-15/20240315 Notes.txt` |
 <!-- /mrn-examples -->
 
 For a larger collection, start with a preview. These are independent examples:
