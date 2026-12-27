@@ -22,7 +22,13 @@ pub fn is_hidden(entry: &Path) -> bool {
 pub fn create_directory(directory: &Path) -> Result<bool> {
     match std::fs::create_dir(directory) {
         Ok(()) => Ok(true),
-        Err(reason) if reason.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        // Recheck the directory at execution time, after confirmation.
+        Err(reason)
+            if reason.kind() == io::ErrorKind::AlreadyExists
+                && directory.symlink_metadata().is_ok_and(|meta| meta.is_dir()) =>
+        {
+            Ok(false)
+        }
         Err(reason) => Err(reason)
             .with_context(|| format!("failed to create directory {}", directory.display())),
     }

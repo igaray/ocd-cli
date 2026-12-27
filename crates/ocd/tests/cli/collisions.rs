@@ -145,3 +145,39 @@ fn a_rule_that_would_move_a_file_out_of_its_directory_is_refused() {
     }
     assert_eq!(listing(&dir), ["sub/", "sub/a b.txt"]);
 }
+
+#[test]
+fn a_file_in_place_of_a_date_directory_blocks_even_earlier_moves() {
+    let dir = tree(&["20240101.jpg", "20240229.jpg"]);
+    dir.child("2024-02-29").write_str("occupied").unwrap();
+    for flag in ["--dry-run", "--yes"] {
+        refused(
+            &dir,
+            &["tss", flag, "--undo"],
+            "`./2024-02-29` exists but is not a directory",
+        );
+        assert_eq!(
+            listing(&dir),
+            ["2024-02-29", "20240101.jpg", "20240229.jpg"]
+        );
+        dir.child("2024-02-29").assert("occupied");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_cannot_redirect_a_date_directory() {
+    let dir = tree(&["20240229.jpg"]);
+    let outside = tree(&[]);
+    std::os::unix::fs::symlink(outside.path(), dir.path().join("2024-02-29")).unwrap();
+    for flag in ["--dry-run", "--yes"] {
+        refused(
+            &dir,
+            &["tss", flag, "--undo"],
+            "required directory `./2024-02-29` is a symbolic link",
+        );
+        dir.child("20240229.jpg").assert(predicate::path::exists());
+        dir.child("undo.sh").assert(predicate::path::missing());
+        assert_eq!(listing(&outside), Vec::<String>::new());
+    }
+}

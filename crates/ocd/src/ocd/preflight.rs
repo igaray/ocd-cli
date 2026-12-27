@@ -8,7 +8,8 @@
 use crate::ocd::plan::Plan;
 use anyhow::Result;
 use anyhow::bail;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::ErrorKind;
 use std::path::Path;
 type Destinations<'a> = BTreeMap<&'a Path, &'a Path>;
 
@@ -19,7 +20,14 @@ const REPORT_LIMIT: usize = 10;
 pub fn check(plan: &Plan) -> Result<()> {
     let moves = plan.final_destinations().collect();
     let mut problems = conflicts(&moves);
-    problems.extend(occupied(&moves));
+    let directories: BTreeSet<_> = plan
+        .changes
+        .iter()
+        .filter_map(|(src, change)| change.required_directory(src))
+        .collect();
+    let blocked = blocked_directories(&directories, &mut problems);
+    // Never inspect destinations through a rejected directory symlink.
+    problems.extend(occupied(&moves, &blocked));
     if problems.is_empty() {
         return Ok(());
     }
@@ -48,6 +56,25 @@ fn conflicts(moves: &Destinations<'_>) -> Vec<String> {
                 quoted(first),
                 quoted(src),
                 quoted(dst)
+            ));
+        }
+    }
+
+    // An output cannot also serve as a directory, and moving a directory
+    // away would invalidate any destination below it.
+    let parents: BTreeSet<_> = moves
+        .iter()
+        .filter(|(src, dst)| src.parent() != dst.parent())
+        .filter_map(|(_, dst)| dst.parent())
+        .collect();
+    for parent in parents {
+        if let Some(path) = parent
+            .ancestors()
+            .find(|path| claimed.contains_key(path) || moves.contains_key(path))
+        {
+            problems.push(format!(
+                "{} is needed as a directory but is also a planned source or destination",
+                quoted(path)
             ));
         }
     }
@@ -82,11 +109,35 @@ fn conflicts(moves: &Destinations<'_>) -> Vec<String> {
     problems
 }
 
+/// Only a changed parent (the date folder) is created by execution. Check
+/// each once, without following symbolic links out of the selected root.
+fn blocked_directories<'a>(
+    directories: &BTreeSet<&'a Path>,
+    problems: &mut Vec<String>,
+) -> BTreeSet<&'a Path> {
+    let mut blocked = BTreeSet::new();
+    for &dir in directories {
+        let problem = match dir.symlink_metadata() {
+            Ok(meta) if meta.is_dir() => continue,
+            Ok(meta) if meta.is_symlink() => {
+                format!("required directory {} is a symbolic link", quoted(dir))
+            }
+            Ok(_) => format!("{} exists but is not a directory", quoted(dir)),
+            Err(error) if error.kind() == ErrorKind::NotFound => continue,
+            Err(error) => format!("cannot inspect required directory {}: {error}", quoted(dir)),
+        };
+        problems.push(problem);
+        blocked.insert(dir);
+    }
+    blocked
+}
+
 /// The destinations that already exist on disk and belong to another file.
 /// A destination the plan also renames is reported by [`conflicts`] instead.
-fn occupied(moves: &Destinations<'_>) -> Vec<String> {
+fn occupied(moves: &Destinations<'_>, blocked: &BTreeSet<&Path>) -> Vec<String> {
     moves
         .iter()
+        .filter(|(_, dst)| !dst.parent().is_some_and(|dir| blocked.contains(dir)))
         .filter(|(src, dst)| !moves.contains_key(*dst) && is_other_file(src, dst))
         .map(|(src, dst)| {
             format!(
@@ -140,6 +191,18 @@ mod tests {
     }
 
     #[test]
+    fn a_required_directory_cannot_be_an_output_or_a_moving_source() {
+        for other in [("x", "day"), ("day", "new")] {
+            let plan = moves(&[("a", "day/renamed"), other]);
+            assert!(
+                conflicts(&plan)
+                    .iter()
+                    .any(|problem| problem.contains("`day` is needed as a directory"))
+            );
+        }
+    }
+
+    #[test]
     fn a_chain_is_a_conflict() {
         let plan = moves(&[("a", "b"), ("b", "c")]);
         assert_eq!(
@@ -184,13 +247,13 @@ mod tests {
         }
         let (src, dst) = (at("a"), at("free"));
         let free = Destinations::from([(src.as_path(), dst.as_path())]);
-        assert_eq!(occupied(&free), Vec::<String>::new());
+        assert_eq!(occupied(&free, &BTreeSet::new()), Vec::<String>::new());
         let (src, dst) = (at("a"), at("a"));
         let stays = Destinations::from([(src.as_path(), dst.as_path())]);
-        assert_eq!(occupied(&stays), Vec::<String>::new());
+        assert_eq!(occupied(&stays, &BTreeSet::new()), Vec::<String>::new());
         let (src, dst) = (at("a"), at("taken"));
         let taken = Destinations::from([(src.as_path(), dst.as_path())]);
-        assert_eq!(occupied(&taken).len(), 1);
+        assert_eq!(occupied(&taken, &BTreeSet::new()).len(), 1);
     }
 
     #[cfg(unix)]
@@ -202,7 +265,7 @@ mod tests {
         std::os::unix::fs::symlink(at("nowhere"), at("link")).unwrap();
         let (src, dst) = (at("a"), at("link"));
         let plan = Destinations::from([(src.as_path(), dst.as_path())]);
-        assert_eq!(occupied(&plan).len(), 1);
+        assert_eq!(occupied(&plan, &BTreeSet::new()).len(), 1);
     }
 
     #[test]
