@@ -524,3 +524,37 @@ fn colors_are_only_added_on_request() {
     assert!(colored.starts_with("\u{1b}["), "{colored:?}");
     assert!(colored.contains("expected an instruction, found `zz`"));
 }
+
+#[test]
+fn date_sources_are_distinct_within_each_instruction() {
+    for (rules, letter) in [
+        ("tss f f", "f"),
+        ("tss p e p", "p"),
+        ("i 0 'é',tss e p f e", "e"),
+    ] {
+        let diagnostic = parse_program(rules).unwrap_err();
+        assert_eq!(
+            diagnostic.message,
+            format!("duplicate date source `{letter}`")
+        );
+        assert_eq!(diagnostic.span, rules.rfind(letter).unwrap()..rules.len());
+        assert_eq!(diagnostic.label, "already specified for this `tss`");
+        assert!(diagnostic.help.is_some());
+    }
+}
+
+#[test]
+fn date_sort_does_not_accept_aliases_or_long_or_quoted_sources() {
+    for alias in ["t", "dt", "dm", "tssp"] {
+        assert!(parse_program(alias).is_err(), "{alias}");
+    }
+    for operand in ["exif", "ep", "'p'", "x", "1"] {
+        let rules = format!("tss {operand}");
+        let diagnostic = parse_program(&rules).unwrap_err();
+        assert_eq!(
+            diagnostic.message,
+            format!("expected a date source (`p`, `e`, `f`) or a comma, found `{operand}`")
+        );
+        assert_eq!(rules.get(diagnostic.span), Some(operand));
+    }
+}
