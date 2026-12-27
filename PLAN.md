@@ -31,7 +31,7 @@ no TODO section; the backlog is in `TODO.md`. Phase 5 addresses the MRN document
 | [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2, done in PR #60 |
 | [#38](https://github.com/igaray/ocd-cli/issues/38) | Refactor replace | Phase 7A, PR #64 |
 | [#43](https://github.com/igaray/ocd-cli/issues/43) | Setup CI coverage | Phase 5, done in PR #63 |
-| [#47](https://github.com/igaray/ocd-cli/issues/47) | Collapse tss into mrn | Phase 7 decision |
+| [#47](https://github.com/igaray/ocd-cli/issues/47) | Share DateSort and expose MRN tss; keep both commands | Done (7C) |
 | [#48](https://github.com/igaray/ocd-cli/issues/48) | Add ratatui | Phase 6 |
 | [#49](https://github.com/igaray/ocd-cli/issues/49) | Make parsing tests parser agnostic | Phase 5, done in PR #63 |
 | [#50](https://github.com/igaray/ocd-cli/issues/50) | Extensively document MRN and add examples | Phase 5, done in PR #63 |
@@ -414,7 +414,7 @@ Keep both commands. Each sub-phase gets its own PR and review.
    Cache successful and unavailable physical dates per run across ordering
    and evaluation. Preserve non-UTF-8 basenames for date-only operations
    and keep TSS diagnostics independent of MRN instruction tracing.
-4. **7C.4 — Language.** Expose only `tss [source [source [source]]]` with
+4. **7C.4 — Language (done).** Expose only `tss [source [source [source]]]` with
    distinct positional p/e/f operands in priority order (default p e f).
    Restrict to files. Missing dates skip this instruction, not the file.
    Repeated instructions assign from the same root without reordering or

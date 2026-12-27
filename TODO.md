@@ -32,10 +32,10 @@ TODO:
     - no capture on "index.md"
     - rename of "index.md" to "./"
   - [ ] BUG better error message when strings are double quoted instead of single-quoted. in general, review when 'invalid token' is printed and see if more context can be provided
-  - [ ] Consolidate MRN/TSS implementation (#47); retain both commands
+  - [x] Consolidate MRN/TSS implementation (#47); retain both commands
     - [x] Unify complete final destinations, preflight and execution (7C.1).
     - [x] Standalone TSS evaluates `Instruction::DateSort` directly (7C.3).
-    - [ ] Expose `tss` with positional date sources in MRN (7C.4).
+    - [x] Expose `tss` with positional date sources in MRN (7C.4).
     - [x] Share selection, depth limits and extension filters; retain glob and hidden policies (7C.2).
     - Preserve directory tracking, preflight, execution and undo.
   - [x] Isolate MRN interpretation and test hashing, randomness and reorder input (7B)
