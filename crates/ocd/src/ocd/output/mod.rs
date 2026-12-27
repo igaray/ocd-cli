@@ -17,7 +17,7 @@ impl Output {
     }
 
     pub(crate) fn plan(&self, plan: &Plan) {
-        let count = plan.actions.len();
+        let count = plan.changes.len();
         if count == 0 {
             if self.verbosity >= Verbosity::Medium {
                 println!("No changes planned.");

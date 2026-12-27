@@ -17,11 +17,11 @@ fn renames(rules: &str, files: &[&str]) -> Vec<(String, String)> {
     }
     .evaluate(&program, files.iter().map(PathBuf::from).collect())
     .unwrap();
-    plan.actions
+    plan.changes
         .iter()
         .map(|(src, action)| {
             let from = src.display().to_string();
-            (from, action.path().display().to_string())
+            (from, action.destination.display().to_string())
         })
         .collect()
 }

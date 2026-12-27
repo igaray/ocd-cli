@@ -9,7 +9,6 @@ use crate::ocd::execution::carry_out;
 use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
-use crate::ocd::plan::Action;
 use crate::ocd::plan::Plan;
 use anyhow::Context;
 use anyhow::Result;
@@ -168,13 +167,8 @@ fn plan_moves(
             output.skipped(&file, "already sorted");
             continue;
         }
-        plan.insert(
-            file,
-            Action::Move {
-                date_source: Some(source),
-                path: destination,
-            },
-        );
+        let destination = destination.join(crate::ocd::files::file_name(&file)?);
+        plan.insert(file, destination, Some(source));
     }
     Ok(plan)
 }
@@ -227,11 +221,14 @@ mod tests {
             Ok(Some((DateSource::Exif, DATE)))
         })
         .unwrap();
-        plan.actions
+        plan.changes
             .iter()
             .map(|(src, action)| {
                 let file = src.display().to_string();
-                (file, action.path().display().to_string())
+                (
+                    file,
+                    action.destination.parent().unwrap().display().to_string(),
+                )
             })
             .collect()
     }
@@ -291,7 +288,7 @@ mod tests {
             Ok(None)
         })
         .unwrap();
-        assert!(plan.actions.is_empty());
+        assert!(plan.changes.is_empty());
     }
 
     #[test]
@@ -302,8 +299,8 @@ mod tests {
         })
         .unwrap();
         assert!(matches!(
-            plan.actions.get(Path::new("./a.jpg")),
-            Some(Action::Move {
+            plan.changes.get(Path::new("./a.jpg")),
+            Some(crate::ocd::plan::PlannedChange {
                 date_source: Some(DateSource::Filesystem),
                 ..
             })

@@ -1,81 +1,60 @@
-//! A [`Plan`] maps each source path to the [`Action`] to perform on it. Commands
+//! A [`Plan`] maps each source path to the [`PlannedChange`] to perform on it. Commands
 //! build a plan, present it and execute it; the [`Journal`] of an execution
 //! gives the undo script.
 //! Only [`Plan::execute`] touches the filesystem.
 
 use crate::ocd::date::DateSource;
 use crate::ocd::files::create_directory;
-use crate::ocd::files::file_name;
 use crate::ocd::files::move_path;
 use crate::ocd::journal::Journal;
 use anyhow::Result;
 use indexmap::IndexMap;
-use std::collections::BTreeMap;
-use std::fmt;
-use std::fmt::Display;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// An action on a file can be either move the file to a new directory,
-/// or rename the file.
-/// The date source included in the Move variant is a bit of a hack.
-/// It is intended to help track where the date was obtained from, and should
-/// probably either be a field in a struct that wraps this enum, or be present
-/// in both variants. Since at this time, the date source is only tracked for
-/// the `Move` variant which is only used in the Time Stamp Sorted utility, it
-/// is inluded there.
+/// Always a complete path, including the final filename.
 #[derive(Debug)]
-pub enum Action {
-    Move {
-        date_source: Option<DateSource>,
-        path: PathBuf,
-    },
-    Rename {
-        path: PathBuf,
-    },
+pub struct PlannedChange {
+    pub destination: PathBuf,
+    pub date_source: Option<DateSource>,
 }
 
-impl Action {
-    /// Where the action sends its file: the new name, or the directory.
-    pub(crate) fn path(&self) -> &Path {
-        match self {
-            Self::Move { path, .. } | Self::Rename { path } => path,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChangeKind {
+    Rename,
+    Move,
+    MoveAndRename,
+}
+
+impl PlannedChange {
+    pub fn kind(&self, source: &Path) -> ChangeKind {
+        if source.parent() == self.destination.parent() {
+            ChangeKind::Rename
+        } else if source.file_name() == self.destination.file_name() {
+            ChangeKind::Move
+        } else {
+            ChangeKind::MoveAndRename
         }
     }
-}
 
-impl Action {
-    /// The complete path of `src` after the action: the new name, or the
-    /// directory joined with the file name of `src`.
-    pub(crate) fn destination(&self, src: &Path) -> Result<PathBuf> {
-        Ok(match self {
-            Self::Move { path, .. } => path.join(file_name(src)?),
-            Self::Rename { path } => path.clone(),
-        })
+    pub fn required_directory(&self, source: &Path) -> Option<&Path> {
+        self.destination
+            .parent()
+            .filter(|dir| Some(*dir) != source.parent())
     }
 }
 
-impl Display for Action {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{self:?}")
-    }
-}
-
-/// Preserve insertion order for preview and execution; only preflight needs a sorted map.
-/// An action can be either a move, in which case when the plan is executed the
-/// file will be moved to said directory, or a rename.
-/// The plan also stores whether or not git is to be used to perform actions on
-/// the filesystem.
+/// Preserve insertion order for preview and execution.
 #[derive(Debug)]
 pub struct Plan {
-    pub(crate) actions: IndexMap<PathBuf, Action>,
+    pub(crate) changes: IndexMap<PathBuf, PlannedChange>,
     use_git: bool,
 }
 
 impl Plan {
     pub(crate) fn new() -> Self {
         Self {
-            actions: IndexMap::new(),
+            changes: IndexMap::new(),
             use_git: false,
         }
     }
@@ -85,16 +64,28 @@ impl Plan {
         self
     }
 
-    pub(crate) fn insert(&mut self, src: PathBuf, action: Action) {
-        self.actions.insert(src, action);
+    pub(crate) fn insert(
+        &mut self,
+        src: PathBuf,
+        destination: PathBuf,
+        date_source: Option<DateSource>,
+    ) {
+        if src != destination {
+            self.changes.insert(
+                src,
+                PlannedChange {
+                    destination,
+                    date_source,
+                },
+            );
+        }
     }
 
-    /// Every source with the complete path it ends up at.
-    pub(crate) fn final_destinations(&self) -> Result<BTreeMap<PathBuf, PathBuf>> {
-        self.actions
+    /// Borrow the same complete paths for preflight and undo validation.
+    pub(crate) fn final_destinations(&self) -> impl Iterator<Item = (&Path, &Path)> {
+        self.changes
             .iter()
-            .map(|(src, action)| Ok((src.clone(), action.destination(src)?)))
-            .collect()
+            .map(|(src, change)| (src.as_path(), change.destination.as_path()))
     }
 
     /// Whether the plan moves files with `git mv`.
@@ -106,15 +97,14 @@ impl Plan {
     /// failure. Every completed step is recorded in `journal`, also when a
     /// later one fails.
     pub(crate) fn execute(&self, journal: &mut Journal) -> Result<()> {
-        for (src, action) in &self.actions {
-            if let Action::Move { path, .. } = action
+        for (src, change) in &self.changes {
+            if let Some(path) = change.required_directory(src)
                 && create_directory(path)?
             {
                 journal.created_directory(path);
             }
-            let dst = action.destination(src)?;
-            move_path(self.use_git, src, &dst)?;
-            journal.moved(src, &dst);
+            move_path(self.use_git, src, &change.destination)?;
+            journal.moved(src, &change.destination);
         }
         Ok(())
     }
@@ -125,6 +115,63 @@ mod tests {
     use super::*;
 
     #[test]
+    fn combined_changes_record_only_completed_moves_and_one_new_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let at = |name: &str| root.path().join(name);
+        std::fs::write(at("A.jpg"), "first").unwrap();
+        std::fs::write(at("B.jpg"), "second").unwrap();
+        let mut plan = Plan::new();
+        plan.insert(at("A.jpg"), at("day/a.jpg"), Some(DateSource::Path));
+        plan.insert(at("B.jpg"), at("day/b.jpg"), Some(DateSource::Exif));
+        plan.insert(at("missing.jpg"), at("day/m.jpg"), None);
+        crate::ocd::preflight::check(&plan).unwrap();
+        assert!(!at("day").exists());
+
+        let mut journal = Journal::default();
+        let error = plan.execute(&mut journal).unwrap_err();
+        assert!(error.to_string().contains("missing.jpg"));
+        assert_eq!(std::fs::read_to_string(at("day/a.jpg")).unwrap(), "first");
+        assert_eq!(std::fs::read_to_string(at("day/b.jpg")).unwrap(), "second");
+        let quote = |name: &str| crate::ocd::journal::shell_quoted(&at(name)).unwrap();
+        for (git, command) in [(false, "mv"), (true, "git mv")] {
+            assert_eq!(
+                journal.undo_script(git).unwrap(),
+                format!(
+                    "{command} {} {}\n{command} {} {}\nrmdir {}\n",
+                    quote("day/b.jpg"),
+                    quote("B.jpg"),
+                    quote("day/a.jpg"),
+                    quote("A.jpg"),
+                    quote("day")
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn combined_changes_check_full_targets_and_keep_existing_directories() {
+        let root = tempfile::tempdir().unwrap();
+        let at = |name: &str| root.path().join(name);
+        std::fs::create_dir(at("day")).unwrap();
+        std::fs::write(at("A"), "first").unwrap();
+        std::fs::write(at("day/a"), "occupied").unwrap();
+        let mut plan = Plan::new();
+        plan.insert(at("A"), at("day/a"), None);
+        assert!(
+            crate::ocd::preflight::check(&plan)
+                .unwrap_err()
+                .to_string()
+                .contains("would overwrite")
+        );
+        std::fs::remove_file(at("day/a")).unwrap();
+        crate::ocd::preflight::check(&plan).unwrap();
+        let mut journal = Journal::default();
+        plan.execute(&mut journal).unwrap();
+        assert!(!journal.undo_script(false).unwrap().contains("rmdir"));
+        assert_eq!(std::fs::read_to_string(at("day/a")).unwrap(), "first");
+    }
+
+    #[test]
     fn execute_renames_files_and_moves_them_into_new_directories() {
         let root = tempfile::tempdir().unwrap();
         let at = |name: &str| root.path().join(name);
@@ -132,12 +179,8 @@ mod tests {
         std::fs::write(at("b.jpg"), "b").unwrap();
 
         let mut plan = Plan::new();
-        plan.insert(at("a.txt"), Action::Rename { path: at("c.txt") });
-        let action = Action::Move {
-            date_source: None,
-            path: at("2021-03-03"),
-        };
-        plan.insert(at("b.jpg"), action);
+        plan.insert(at("a.txt"), at("c.txt"), None);
+        plan.insert(at("b.jpg"), at("2021-03-03/b.jpg"), None);
         let mut journal = Journal::default();
         plan.execute(&mut journal).unwrap();
 
@@ -168,8 +211,8 @@ mod tests {
         std::fs::write(at("z.txt"), "z").unwrap();
 
         let mut plan = Plan::new();
-        plan.insert(at("missing.txt"), Action::Rename { path: at("m.txt") });
-        plan.insert(at("z.txt"), Action::Rename { path: at("y.txt") });
+        plan.insert(at("missing.txt"), at("m.txt"), None);
+        plan.insert(at("z.txt"), at("y.txt"), None);
         let mut journal = Journal::default();
         let error = plan.execute(&mut journal).unwrap_err().to_string();
         assert!(journal.is_empty(), "nothing was done before the failure");

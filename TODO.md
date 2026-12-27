@@ -32,8 +32,9 @@ TODO:
     - no capture on "index.md"
     - rename of "index.md" to "./"
   - [ ] BUG better error message when strings are double quoted instead of single-quoted. in general, review when 'invalid token' is printed and see if more context can be provided
-  - [ ] Share MRN/TSS planning machinery (#47); retain both commands
-    - Unify final destinations in the plan representation, not the rule grammar.
+  - [ ] Consolidate MRN/TSS implementation (#47); retain both commands
+    - [x] Unify complete final destinations, preflight and execution (7C.1).
+    - Use Instruction::DateSort behind standalone TSS and the MRN tss instruction (7C.3–4).
     - Assess shared traversal, depth limits and glob filtering while retaining command defaults.
     - Preserve directory tracking, preflight, execution and undo.
   - [x] Isolate MRN interpretation and test hashing, randomness and reorder input (7B)

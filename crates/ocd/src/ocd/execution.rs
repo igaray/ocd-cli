@@ -37,7 +37,7 @@ pub struct Execution {
 pub fn carry_out(plan: &Plan, output: &Output, options: Execution) -> Result<()> {
     preflight::check(plan)?;
     output.plan(plan);
-    if plan.actions.is_empty() || options.dry_run {
+    if plan.changes.is_empty() || options.dry_run {
         return Ok(());
     }
     if options.undo {
@@ -72,9 +72,9 @@ fn undo_is_possible(plan: &Plan) -> Result<()> {
     if Path::new(UNDO_SCRIPT).symlink_metadata().is_ok() {
         bail!("{UNDO_SCRIPT} already exists; move it away or run without --undo");
     }
-    for (src, dst) in plan.final_destinations()? {
-        shell_quoted(&src).context("cannot write an undo script")?;
-        shell_quoted(&dst).context("cannot write an undo script")?;
+    for (src, dst) in plan.final_destinations() {
+        shell_quoted(src).context("cannot write an undo script")?;
+        shell_quoted(dst).context("cannot write an undo script")?;
     }
     Ok(())
 }

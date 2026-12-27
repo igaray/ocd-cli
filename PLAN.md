@@ -27,7 +27,7 @@ no TODO section; the backlog is in `TODO.md`. Phase 5 addresses the MRN document
 | [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4, done in PR #62 |
 | [#32](https://github.com/igaray/ocd-cli/issues/32) | Refactor case commands | Phase 7A, PR #64 |
 | [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2, done in PR #60 |
-| [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7 decision |
+| [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7C |
 | [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2, done in PR #60 |
 | [#38](https://github.com/igaray/ocd-cli/issues/38) | Refactor replace | Phase 7A, PR #64 |
 | [#43](https://github.com/igaray/ocd-cli/issues/43) | Setup CI coverage | Phase 5, done in PR #63 |
@@ -395,12 +395,24 @@ natural name. Creation sorting reuses TSS date inference for images. Preserve
 insertion order through presentation and execution; undo reverses journal order.
 The future UI must reevaluate from original paths when settings change.
 
-### Phase 7C — #47: share machinery, keep the commands separate
+### Phase 7C — #47: one implementation, two frontends
 
-Keep MRN and TSS as separate user operations. Share the representation of
-final destinations, preflight, journal and execution. Assess shared selection
-and traversal without changing command-specific defaults. Do not add a TSS
-rule or remove the standalone command.
+Keep both commands. Each sub-phase gets its own PR and review.
+
+1. **7C.1 — Final destinations (done).** Store an ordered map of original paths to
+   complete final paths and optional date provenance. Derive rename, move or
+   both. Omit identities. Check directory conflicts before preview, execute one
+   move per change and journal only completed effects.
+2. **7C.2 — Selection.** Share traversal, extensions and depth controls.
+   Preserve glob precedence and command-specific hidden and image policies.
+3. **7C.3 — Interpreter.** Track working directories. Standalone TSS builds
+   `Instruction::DateSort` directly. Use working text for path dates, original
+   sources for physical metadata, and the selected root for date folders.
+4. **7C.4 — Language.** Expose only `tss [source [source [source]]]` with
+   distinct positional p/e/f operands in priority order (default p e f).
+   Restrict to files. Missing dates skip this instruction, not the file.
+   Repeated instructions assign from the same root without reordering or
+   resetting sequence counters. No directory instruction family.
 
 ### Maintenance items without open issues
 
