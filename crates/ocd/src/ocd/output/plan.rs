@@ -103,6 +103,28 @@ mod tests {
     }
 
     #[test]
+    fn combined_changes_show_the_complete_target_and_omit_identities() {
+        let mut plan = Plan::new();
+        plan.insert("./same".into(), "./same".into(), Some(DateSource::Path));
+        plan.insert(
+            "./A.jpg".into(),
+            "./day/a.jpg".into(),
+            Some(DateSource::Exif),
+        );
+        assert_eq!(
+            render_short(&plan),
+            "move and rename ./A.jpg to ./day/a.jpg\n"
+        );
+        let rule = "-".repeat(80);
+        assert_eq!(
+            render_long(&plan),
+            format!(
+                "{rule}\nPlan:\n  move and rename\n    * date source: Exif\n    - ./A.jpg\n    > ./day/a.jpg\n"
+            )
+        );
+    }
+
+    #[test]
     fn column_widths_count_characters_not_bytes() {
         let mut plan = Plan::new();
         rename(&mut plan, "é", "x");

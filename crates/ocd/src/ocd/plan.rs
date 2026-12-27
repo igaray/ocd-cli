@@ -115,6 +115,63 @@ mod tests {
     use super::*;
 
     #[test]
+    fn combined_changes_record_only_completed_moves_and_one_new_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let at = |name: &str| root.path().join(name);
+        std::fs::write(at("A.jpg"), "first").unwrap();
+        std::fs::write(at("B.jpg"), "second").unwrap();
+        let mut plan = Plan::new();
+        plan.insert(at("A.jpg"), at("day/a.jpg"), Some(DateSource::Path));
+        plan.insert(at("B.jpg"), at("day/b.jpg"), Some(DateSource::Exif));
+        plan.insert(at("missing.jpg"), at("day/m.jpg"), None);
+        crate::ocd::preflight::check(&plan).unwrap();
+        assert!(!at("day").exists());
+
+        let mut journal = Journal::default();
+        let error = plan.execute(&mut journal).unwrap_err();
+        assert!(error.to_string().contains("missing.jpg"));
+        assert_eq!(std::fs::read_to_string(at("day/a.jpg")).unwrap(), "first");
+        assert_eq!(std::fs::read_to_string(at("day/b.jpg")).unwrap(), "second");
+        let quote = |name: &str| crate::ocd::journal::shell_quoted(&at(name)).unwrap();
+        for (git, command) in [(false, "mv"), (true, "git mv")] {
+            assert_eq!(
+                journal.undo_script(git).unwrap(),
+                format!(
+                    "{command} {} {}\n{command} {} {}\nrmdir {}\n",
+                    quote("day/b.jpg"),
+                    quote("B.jpg"),
+                    quote("day/a.jpg"),
+                    quote("A.jpg"),
+                    quote("day")
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn combined_changes_check_full_targets_and_keep_existing_directories() {
+        let root = tempfile::tempdir().unwrap();
+        let at = |name: &str| root.path().join(name);
+        std::fs::create_dir(at("day")).unwrap();
+        std::fs::write(at("A"), "first").unwrap();
+        std::fs::write(at("day/a"), "occupied").unwrap();
+        let mut plan = Plan::new();
+        plan.insert(at("A"), at("day/a"), None);
+        assert!(
+            crate::ocd::preflight::check(&plan)
+                .unwrap_err()
+                .to_string()
+                .contains("would overwrite")
+        );
+        std::fs::remove_file(at("day/a")).unwrap();
+        crate::ocd::preflight::check(&plan).unwrap();
+        let mut journal = Journal::default();
+        plan.execute(&mut journal).unwrap();
+        assert!(!journal.undo_script(false).unwrap().contains("rmdir"));
+        assert_eq!(std::fs::read_to_string(at("day/a")).unwrap(), "first");
+    }
+
+    #[test]
     fn execute_renames_files_and_moves_them_into_new_directories() {
         let root = tempfile::tempdir().unwrap();
         let at = |name: &str| root.path().join(name);
