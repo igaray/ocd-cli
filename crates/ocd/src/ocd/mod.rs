@@ -16,4 +16,5 @@ pub mod pkb;
 mod plan;
 mod preflight;
 mod prompt;
+mod selection;
 pub mod tss;

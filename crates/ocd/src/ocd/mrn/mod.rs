@@ -23,7 +23,6 @@ mod interpreter;
 mod lalrpop;
 #[cfg(test)]
 mod language_tests;
-mod listing;
 mod name;
 mod pattern_match;
 mod program;
@@ -48,12 +47,14 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     let output = Output::new(config.verbosity());
     output.program(&program);
 
-    let files = listing::entries(
-        &config.dir,
-        config.glob.as_deref(),
-        config.mode,
-        config.recurse,
-    )?;
+    let files = crate::ocd::selection::Selection {
+        mode: config.mode,
+        glob: config.glob.as_deref(),
+        extensions: &[],
+        skip_hidden: false,
+        follow_file_links: false,
+    }
+    .entries(&config.dir, config.recurse)?;
     let files = config
         .ordering
         .ordered(&files, config.mode, &IMAGE_EXTENSIONS, |path| {
