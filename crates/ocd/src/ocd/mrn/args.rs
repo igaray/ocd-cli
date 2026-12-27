@@ -1,8 +1,6 @@
 //! Command-line arguments of `ocd mrn`.
 
 use crate::ocd::options::Mode;
-use crate::ocd::options::Speaker;
-use crate::ocd::options::Verbosity;
 use clap::Args;
 
 /// Arguments to the Mass Re-Name
@@ -15,14 +13,8 @@ use clap::Args;
 pub struct MassRenameArgs {
     #[command(flatten)]
     pub(super) ordering: crate::ocd::ordering::SortOptions,
-    #[arg(action = clap::ArgAction::Count)]
-    #[arg(help = crate::ocd::options::VERBOSITY_HELP)]
-    #[arg(short = 'v')]
-    pub(super) verbosity: u8,
-
-    #[arg(help = crate::ocd::options::SILENT_HELP)]
-    #[arg(long)]
-    pub(super) silent: bool,
+    #[command(flatten)]
+    pub(super) output: crate::ocd::options::OutputArgs,
 
     #[command(flatten)]
     pub(super) traversal: crate::ocd::selection::Traversal,
@@ -91,10 +83,4 @@ Paths are relative to --dir. A glob takes precedence over --recurse and conflict
     )]
     #[arg(conflicts_with = "max_depth")]
     pub(super) glob: Option<String>,
-}
-
-impl Speaker for MassRenameArgs {
-    fn verbosity(&self) -> Verbosity {
-        crate::ocd::options::Verbosity::new(self.silent, self.verbosity)
-    }
 }

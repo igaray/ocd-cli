@@ -8,7 +8,6 @@ use crate::ocd::execution::Execution;
 use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::interpreter::{Dates, Interpreter, SystemEffects};
 use crate::ocd::mrn::program::{Instruction, Program};
-use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
 use crate::ocd::plan::Plan;
@@ -26,14 +25,8 @@ use clap::Args;
 pub struct TimeStampSortArgs {
     #[command(flatten)]
     ordering: crate::ocd::ordering::SortOptions,
-    #[arg(action = clap::ArgAction::Count)]
-    #[arg(help = crate::ocd::options::VERBOSITY_HELP)]
-    #[arg(short = 'v')]
-    verbosity: u8,
-
-    #[arg(help = crate::ocd::options::SILENT_HELP)]
-    #[arg(long)]
-    silent: bool,
+    #[command(flatten)]
+    output: crate::ocd::options::OutputArgs,
 
     #[command(flatten)]
     traversal: crate::ocd::selection::Traversal,
@@ -71,14 +64,8 @@ pub struct TimeStampSortArgs {
     extensions: Vec<String>,
 }
 
-impl Speaker for TimeStampSortArgs {
-    fn verbosity(&self) -> Verbosity {
-        crate::ocd::options::Verbosity::new(self.silent, self.verbosity)
-    }
-}
-
 pub fn run(config: &TimeStampSortArgs) -> Result<()> {
-    let output = Output::new(config.verbosity());
+    let output = Output::new(config.output.verbosity());
     let plan = create_plan(config, &output)?;
     let options = Execution {
         dry_run: config.dry_run,

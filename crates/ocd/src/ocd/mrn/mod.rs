@@ -9,7 +9,6 @@ use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::mrn::diagnostics::Diagnostic;
 use crate::ocd::mrn::program::Program;
-use crate::ocd::options::Speaker;
 use crate::ocd::output::Output;
 use interpreter::{Interpreter, SystemEffects};
 
@@ -56,7 +55,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
             anyhow::bail!("--extensions requires --mode files");
         }
     }
-    let output = Output::new(config.verbosity());
+    let output = Output::new(config.output.verbosity());
     output.program(&program);
 
     let files = crate::ocd::selection::Selection {
