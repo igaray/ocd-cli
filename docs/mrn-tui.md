@@ -1,10 +1,8 @@
 # MRN: Edit the Program, See the Final Names
 
-**Proposal for [#48](https://github.com/igaray/ocd-cli/issues/48), not implemented.**
-Revisit after the shared discovery, program representation and executable plan
-work settles. This specifies user-visible behavior, not Rust types or module
-boundaries. Ratatui is the presentation layer. Standalone TSS and changes to the MRN language
-are out of scope.
+**Background proposal, not a release checklist.** See the [first-release
+design](mrn-tui-v1.md) for the current scope. The sketches below include
+future features and alternatives.
 
 ## The Shortest Useful Session
 
