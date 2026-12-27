@@ -16,29 +16,7 @@ use regex::Regex;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use crate::ocd::output::Output;
-
 pub const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "tif", "tiff", "webp", "png"];
-
-/// Stop at the first usable date or error. Missing metadata is not an error.
-pub fn find_date(
-    path: &Path,
-    sources: &[DateSource],
-    output: &Output,
-) -> Result<Option<(DateSource, NaiveDate)>> {
-    for source in sources {
-        let date = match source {
-            DateSource::Path => path_date(path)?,
-            DateSource::Exif => exif_date(path),
-            DateSource::Filesystem => metadata_date(path),
-        };
-        output.date_lookup(path, *source, date.map(|(_, day)| day));
-        if date.is_some() {
-            return Ok(date);
-        }
-    }
-    Ok(None)
-}
 
 #[derive(Clone, Copy)]
 enum CaptureMode {
@@ -144,7 +122,19 @@ fn english_month_to_number(month: &str) -> Option<u32> {
 
 /// Searches the absolute path from the filename outwards, one component
 /// at a time. A non-UTF-8 path supplies no date.
+#[cfg(test)]
 pub fn path_date(path: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
+    working_path_date(path, None, None)
+}
+
+/// A rewritten basename is one text field, never a filesystem path. Once a
+/// date folder has been assigned it is the nearest dated parent, even though
+/// that directory need not exist yet.
+pub fn working_path_date(
+    path: &Path,
+    name: Option<&str>,
+    folder: Option<NaiveDate>,
+) -> Result<Option<(DateSource, NaiveDate)>> {
     // absolute() preserves .. on Unix. Don't infer a date from a directory
     // we backed out of, or resolve the image itself if it is a symlink.
     let absolute = match (path.parent(), path.file_name()) {
@@ -161,7 +151,15 @@ pub fn path_date(path: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
     let Some(text) = absolute.to_str() else {
         return Ok(None);
     };
-    for component in text.rsplit(std::path::MAIN_SEPARATOR) {
+    let mut components = text.rsplit(std::path::MAIN_SEPARATOR);
+    let original = components.next().unwrap_or_default();
+    let filename = name.unwrap_or(original);
+    let date = regex_date(filename)
+        .with_context(|| format!("failed to infer date from {}", path.display()))?;
+    if let Some(day) = date.or(folder) {
+        return Ok(Some((DateSource::Path, day)));
+    }
+    for component in components {
         if let Some(date) = regex_date(component)
             .with_context(|| format!("failed to infer date from {}", path.display()))?
         {
@@ -173,14 +171,14 @@ pub fn path_date(path: &Path) -> Result<Option<(DateSource, NaiveDate)>> {
 
 /// Reads the primary EXIF `DateTimeOriginal` tag. Missing or unreadable
 /// metadata leaves the next date source available.
-pub fn exif_date(path: &Path) -> Option<(DateSource, NaiveDate)> {
+pub fn exif_date(path: &Path) -> Option<NaiveDate> {
     let file = std::fs::File::open(path).ok()?;
     let mut bufreader = std::io::BufReader::new(&file);
     let exif = exif::Reader::new()
         .read_from_container(&mut bufreader)
         .ok()?;
     let field = exif.get_field(Tag::DateTimeOriginal, In::PRIMARY)?;
-    Some((DateSource::Exif, parse_exif_date(&field.value)?))
+    parse_exif_date(&field.value)
 }
 
 /// Prefer the EXIF timestamp format, but accept nonstandard camera dates.
@@ -203,11 +201,11 @@ fn parse_exif_date(value: &Value) -> Option<NaiveDate> {
 /// The date a file was created, from the filesystem metadata, in the machine's
 /// local time. `None` when the file was created today: such a file was most
 /// likely just copied, so its original creation date is lost.
-pub fn metadata_date(path: &Path) -> Option<(DateSource, NaiveDate)> {
+pub fn metadata_date(path: &Path) -> Option<NaiveDate> {
     let created = std::fs::metadata(path).ok()?.created().ok()?;
     let created = chrono::DateTime::<chrono::Local>::from(created).naive_local();
     let now = chrono::Local::now().naive_local();
-    Some((DateSource::Filesystem, earlier_day(created, now)?))
+    earlier_day(created, now)
 }
 
 /// The date of `created`, unless it falls on the same calendar day as `now`.
@@ -257,6 +255,23 @@ mod test {
                 "{path}"
             );
         }
+    }
+
+    #[test]
+    fn working_text_replaces_original_name_without_resolving_paths() {
+        let source = Path::new("/2020-01-01/20210203.jpg");
+        let lookup = |name, folder| {
+            working_path_date(source, Some(name), folder)
+                .unwrap()
+                .unwrap()
+                .1
+        };
+        assert_eq!(lookup("../new.jpg", None), date(2020, 1, 1));
+        assert_eq!(lookup("new.jpg", Some(date(2023, 2, 2))), date(2023, 2, 2));
+        assert_eq!(
+            lookup("20240229.jpg", Some(date(2023, 2, 2))),
+            date(2024, 2, 29)
+        );
     }
 
     #[test]

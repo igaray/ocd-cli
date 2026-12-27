@@ -25,7 +25,12 @@ pub fn apply(
     match_pattern: &MatchPattern,
     replace_pattern: &ReplacePattern,
 ) -> Result<Option<String>> {
-    let filename = file.name.stem.as_str();
+    let filename = file
+        .name
+        .as_ref()
+        .ok_or_else(|| anyhow!("missing working name"))?
+        .stem
+        .as_str();
     let captures = match_pattern
         .captures(filename)
         .with_context(|| format!("failed to match {}", file.source.display()))?;

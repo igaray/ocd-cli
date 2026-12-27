@@ -467,3 +467,47 @@ fn created_order_uses_the_same_sources_as_the_destination() {
         .success()
         .stdout("rename ./b-20230101.tiff to ./1.tiff\nrename ./a-20240101.tiff to ./2.tiff\n");
 }
+
+// APFS rejects the fixture itself. Exercise the real filesystem on Linux.
+#[cfg(target_os = "linux")]
+#[test]
+fn date_only_execution_preserves_non_utf8_basenames() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let dir = tree(&[]);
+    let name = OsStr::from_bytes(b"photo-\xff.tiff");
+    let source = dir.path().join(name);
+    let tiff = tiff_with_timestamp(b"2021:03:15 12:00:00\0");
+    std::fs::write(&source, &tiff).unwrap();
+    ocd(&dir)
+        .args(["tss", "--yes", "--sort", "created", "--source", "path,exif"])
+        .assert()
+        .success();
+    assert!(!source.exists());
+    assert_eq!(
+        std::fs::read(dir.path().join("2021-03-15").join(name)).unwrap(),
+        tiff
+    );
+}
+
+#[test]
+fn creation_order_reports_each_lookup_once_without_mrn_traces() {
+    let dir = tree(&["20240229.jpg"]);
+    let result = ocd(&dir)
+        .args([
+            "tss",
+            "--dry-run",
+            "-vvv",
+            "--sort",
+            "created",
+            "--source",
+            "exif,path",
+        ])
+        .assert()
+        .success();
+    let trace = std::str::from_utf8(&result.get_output().stderr).unwrap();
+    assert_eq!(trace.matches("Exif: no usable date").count(), 1);
+    assert_eq!(trace.matches("selected Path: 2024-02-29").count(), 1);
+    assert!(!trace.contains("Applying"));
+}

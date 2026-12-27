@@ -27,10 +27,11 @@ fn test_pattern(
         &mut WorkingFile {
             digest: None,
             source: filename.into(),
-            name: Name {
+            folder: None,
+            name: Some(Name {
                 stem: filename.into(),
                 extension: None,
-            },
+            }),
         },
         &match_pattern,
         &replace_pattern,

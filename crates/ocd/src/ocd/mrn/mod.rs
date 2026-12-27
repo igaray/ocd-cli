@@ -3,7 +3,7 @@
 //! This command implements a small interpreter with a number of shortcuts to
 //! common filename manipulation actions.
 
-use crate::ocd::date::{DateSource, IMAGE_EXTENSIONS, find_date};
+use crate::ocd::date::{DateSource, IMAGE_EXTENSIONS};
 use crate::ocd::execution::Execution;
 use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::args::MassRenameArgs;
@@ -19,13 +19,13 @@ use std::io::IsTerminal;
 
 pub mod args;
 mod diagnostics;
-mod interpreter;
+pub(super) mod interpreter;
 mod lalrpop;
 #[cfg(test)]
 mod language_tests;
 mod name;
 mod pattern_match;
-mod program;
+pub(super) mod program;
 #[cfg(test)]
 mod program_tests;
 mod style;
@@ -58,22 +58,27 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         follow_file_links: false,
     }
     .entries(&config.traversal)?;
+    let mut interpreter = Interpreter {
+        output: &output,
+        effects: &mut SystemEffects::default(),
+    };
+    let mut dates = interpreter::Dates::default();
     let files = config
         .ordering
         .ordered(&files, config.mode, &IMAGE_EXTENSIONS, |path| {
-            Ok(find_date(
-                path,
-                &[DateSource::Path, DateSource::Exif, DateSource::Filesystem],
-                &output,
-            )?
-            .map(|(_, day)| day))
+            Ok(dates
+                .find(
+                    &mut interpreter,
+                    path,
+                    &[DateSource::Path, DateSource::Exif, DateSource::Filesystem],
+                    None,
+                    None,
+                )?
+                .map(|(_, day)| day))
         })?;
-    let plan = Interpreter {
-        output: &output,
-        effects: &mut SystemEffects::default(),
-    }
-    .evaluate(&program, files)?
-    .with_git(config.git);
+    let plan = interpreter
+        .evaluate_at(&config.traversal.dir, &program, files, dates)?
+        .with_git(config.git);
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,
