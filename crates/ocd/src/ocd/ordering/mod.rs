@@ -119,7 +119,9 @@ impl SortOptions {
                 .as_ref()
                 .and_then(|m| m.modified().ok())
                 .map(|t| DateTime::<chrono::Utc>::from(t).naive_utc()),
-            SortBy::Created if !directory && super::date::is_image(&path, extensions) => {
+            SortBy::Created
+                if !directory && super::selection::matches_extension(&path, extensions) =>
+            {
                 image_date(&path)?.map(|d| d.and_time(chrono::NaiveTime::MIN))
             }
             SortBy::Created => {

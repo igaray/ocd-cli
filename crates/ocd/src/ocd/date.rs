@@ -17,18 +17,8 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use crate::ocd::output::Output;
-use std::ffi::OsStr;
 
 pub const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "tif", "tiff", "webp", "png"];
-
-/// Match the entire final extension, ignoring ASCII case.
-pub fn is_image(entry: &Path, extensions: &[impl AsRef<OsStr>]) -> bool {
-    entry.extension().is_some_and(|ext| {
-        extensions
-            .iter()
-            .any(|candidate| ext.eq_ignore_ascii_case(candidate.as_ref()))
-    })
-}
 
 /// Stop at the first usable date or error. Missing metadata is not an error.
 pub fn find_date(
