@@ -43,6 +43,7 @@ strum_macros = "0.26.4"
 tempfile = "3.20.0"
 tokio = { version = "1.48.0", features = ["macros", "rt-multi-thread", "fs", "io-util", "process", "time"] }
 tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 url = "2"
 uuid = { version = "1", features = ["v7"] }
 walkdir = "3"

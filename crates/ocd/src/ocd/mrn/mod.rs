@@ -11,6 +11,7 @@ use crate::ocd::mrn::diagnostics::Diagnostic;
 use crate::ocd::mrn::program::Program;
 use crate::ocd::options::Speaker;
 use crate::ocd::output::Output;
+use crate::with_span;
 use interpreter::{Interpreter, SystemEffects};
 
 use anyhow::Result;
@@ -48,34 +49,43 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     let output = Output::new(config.verbosity());
     output.program(&program);
 
-    let files = listing::entries(
-        &config.dir,
-        config.glob.as_deref(),
-        config.mode,
-        config.recurse,
+    let files = with_span!(
+        "list",
+        listing::entries(
+            &config.dir,
+            config.glob.as_deref(),
+            config.mode,
+            config.recurse,
+        )
     )?;
-    let files = config
-        .ordering
-        .ordered(&files, config.mode, &IMAGE_EXTENSIONS, |path| {
-            Ok(find_date(
-                path,
-                &[DateSource::Path, DateSource::Exif, DateSource::Filesystem],
-                &output,
-            )?
-            .map(|(_, day)| day))
-        })?;
-    let plan = Interpreter {
-        output: &output,
-        effects: &mut SystemEffects::default(),
-    }
-    .evaluate(&program, files)?
-    .with_git(config.git);
+    let files = with_span!(
+        "order",
+        config
+            .ordering
+            .ordered(&files, config.mode, &IMAGE_EXTENSIONS, |path| {
+                Ok(find_date(
+                    path,
+                    &[DateSource::Path, DateSource::Exif, DateSource::Filesystem],
+                    &output,
+                )?
+                .map(|(_, day)| day))
+            })
+    )?;
+    let evaluated = with_span!(
+        "evaluate",
+        Interpreter {
+            output: &output,
+            effects: &mut SystemEffects::default(),
+        }
+        .evaluate(&program, files)
+    )?;
+    let plan = evaluated.with_git(config.git);
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,
         yes: config.yes,
     };
-    carry_out(&plan, &output, options)
+    with_span!("execute", carry_out(&plan, &output, options))
 }
 
 /// Parses a rule string such as `"s l,r s u"` into a program.

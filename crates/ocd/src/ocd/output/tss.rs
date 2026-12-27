@@ -7,23 +7,24 @@ use std::path::Path;
 impl Output {
     pub(crate) fn date_sources(&self, sources: &[DateSource]) {
         if self.verbosity == Verbosity::Debug {
-            eprintln!("Date sources: {sources:?}");
+            tracing::debug!("Date sources: {sources:?}");
         }
     }
 
     pub(crate) fn date_lookup(&self, file: &Path, source: DateSource, date: Option<NaiveDate>) {
         if self.verbosity == Verbosity::Debug {
             let path = file.display();
-            match date {
-                Some(day) => eprintln!("{path}: selected {source:?}: {day}"),
-                None => eprintln!("{path}: {source:?}: no usable date"),
+            if let Some(day) = date {
+                tracing::debug!("{path}: selected {source:?}: {day}");
+            } else {
+                tracing::debug!("{path}: {source:?}: no usable date");
             }
         }
     }
 
     pub(crate) fn skipped(&self, file: &Path, reason: &str) {
         if self.verbosity == Verbosity::Debug {
-            eprintln!("{}: skipped: {reason}", file.display());
+            tracing::debug!("{}: skipped: {reason}", file.display());
         }
     }
 }

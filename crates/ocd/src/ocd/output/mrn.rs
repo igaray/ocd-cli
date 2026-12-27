@@ -6,7 +6,7 @@ use std::path::Path;
 impl Output {
     pub(crate) fn program(&self, program: &impl Debug) {
         if self.verbosity == Verbosity::Debug {
-            eprintln!("{program:#?}");
+            tracing::debug!("{program:#?}");
         }
     }
 
@@ -19,11 +19,11 @@ impl Output {
         instruction: &impl Display,
     ) {
         if self.verbosity == Verbosity::Debug {
-            eprintln!("Applying");
-            eprintln!("    index:       {index}");
-            eprintln!("    src:         {}", src.display());
-            eprintln!("    name:        {}", name());
-            eprintln!("    instruction: {instruction}");
+            tracing::debug!(
+                "Applying\n    index:       {index}\n    src:         {}\n    name:        {}\n    instruction: {instruction}",
+                src.display(),
+                name()
+            );
         }
     }
 
@@ -38,12 +38,11 @@ impl Output {
             return;
         }
         if let Some(matches) = captures {
-            eprintln!("    filename:        {filename:?}");
-            eprintln!("    match_pattern:   {match_pattern:?}");
-            eprintln!("    replace_pattern: {replace_pattern:?}");
-            eprintln!("    florb matches:   {matches:?}");
+            tracing::debug!(
+                "    filename:        {filename:?}\n    match_pattern:   {match_pattern:?}\n    replace_pattern: {replace_pattern:?}\n    florb matches:   {matches:?}"
+            );
         } else {
-            eprintln!("    Pattern {match_pattern:?} does not match {filename:?}: name kept");
+            tracing::debug!("    Pattern {match_pattern:?} does not match {filename:?}: name kept");
         }
     }
 }

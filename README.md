@@ -172,6 +172,9 @@ Empty plans skip confirmation and execution. Medium and above print
 
 Plans, summaries and undo announcements go to stdout. Debug traces, warnings
 and errors go to stderr. Warnings and errors remain visible at every level.
+Debug traces are emitted through [`tracing`](https://docs.rs/tracing); set
+`RUST_LOG` to narrow them further (for example `RUST_LOG=ocd_cli=info`
+suppresses the debug traces while keeping warnings).
 
 ```sh
 ocd mrn --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics.txt

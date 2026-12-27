@@ -6,6 +6,7 @@
 
 use crate::ocd::cli::Cli;
 use crate::ocd::cli::OcdCommand;
+use crate::ocd::options::Speaker;
 use crate::ocd::pkb::PkbCommand;
 use anyhow::Result;
 use anyhow::bail;
@@ -15,6 +16,14 @@ use std::process::ExitCode;
 mod ocd;
 
 fn run(cli: Cli) -> Result<()> {
+    // Structured diagnostics (issue #36): install the tracing subscriber
+    // only when the user asked for debug-level output.
+    let verbosity = match &cli.command {
+        OcdCommand::MassRename(args) => args.verbosity(),
+        OcdCommand::TimeStampSort(args) => args.verbosity(),
+        _ => crate::ocd::options::Verbosity::Low,
+    };
+    crate::ocd::tracing::init(verbosity);
     match cli.command {
         OcdCommand::MassRename(args) => crate::ocd::mrn::run(&args),
         OcdCommand::TimeStampSort(args) => crate::ocd::tss::run(&args),

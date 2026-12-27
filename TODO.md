@@ -2,7 +2,7 @@ TODO:
 - big: pattern match, maintenance, tui, id3, elephant, logging
 - MAINTENANCE
   - [ ] use https://github.com/baoyachi/shadow-rs to remove build time hacks for version string
-  - [ ] use tracing for logging
+  - [x] use tracing for logging (issue #36 resolved: diagnostics routed through tracing with a message-only subscriber; phase spans added for the future TUI)
     - https://github.com/igaray/ocd-cli/issues/36
   - DOCUMENT
     - [x] add tested MRN examples to README

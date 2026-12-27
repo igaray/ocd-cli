@@ -36,6 +36,7 @@ lalrpop-util.workspace = true
 logos.workspace = true
 regex.workspace = true
 tracing.workspace = true
+tracing-subscriber.workspace = true
 walkdir.workspace = true
 ariadne.workspace = true
 rand.workspace = true

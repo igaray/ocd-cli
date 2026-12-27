@@ -369,14 +369,22 @@ can be single-quoted literal text or a separator: d (dash), p (period),
 s (space), u (underscore). Compact forms such as `rdp` become `r d p`;
 there are no aliases. Equal operands are valid no-ops.
 
-### #36 — Use tracing
+### #36 — Use tracing (done)
 
-`tracing` is already a dependency but unused. Decide between:
+`tracing` was already a dependency but unused. It is now wired up:
 
-- use it for structured diagnostics and for a future TUI subscriber; or
-- remove it and close #36 until a concrete structured-logging consumer exists.
-
-Do not keep an unused dependency indefinitely.
+- `crates/ocd/src/ocd/tracing.rs` installs a global subscriber only at
+  `Verbosity::Debug`, writing event messages to stderr through a
+  message-only `FormatEvent` (no level, target, span context, ANSI or
+  time), so the diagnostic output stays byte-identical to the previous
+  ad-hoc `eprintln!` calls.
+- The MRN and TSS debug diagnostics (`program`, `instruction`, `pattern`,
+  `date_sources`, `date_lookup`, `skipped`) now emit `tracing::debug!`
+  events instead of `eprintln!`.
+- Phase spans (`list`, `order`, `evaluate`, `execute`, `plan`) wrap the
+  main pipeline steps via the `with_span!` macro, ready for a future TUI
+  subscriber to hook into without touching call sites.
+- `RUST_LOG` still narrows the output through `EnvFilter`.
 
 ### Phase 7B — Interpreter and testability (done)
 

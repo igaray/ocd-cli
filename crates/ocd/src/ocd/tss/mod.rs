@@ -10,6 +10,7 @@ use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
 use crate::ocd::plan::Plan;
+use crate::with_span;
 use anyhow::Context;
 use anyhow::Result;
 use chrono::NaiveDate;
@@ -92,13 +93,13 @@ impl Speaker for TimeStampSortArgs {
 
 pub fn run(config: &TimeStampSortArgs) -> Result<()> {
     let output = Output::new(config.verbosity());
-    let plan = create_plan(config, &output)?;
+    let plan = with_span!("plan", create_plan(config, &output))?;
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,
         yes: config.yes,
     };
-    carry_out(&plan, &output, options)
+    with_span!("execute", carry_out(&plan, &output, options))
 }
 
 /// Walks the directory and plans a move for every regular file that
