@@ -15,25 +15,30 @@ Batch confirmation and the batch prohibition on `o` stay unchanged.
 ## Edit and review
 
 ```text
-./photos  files  *.jpg  extension ↑                     2 files · 1 change
-  #  Original                        Final
-> 1  20240229 Summer Trip.jpg      ~ 2024-02-29/summer_trip.jpg
-  2  notes.jpg                     = notes.jpg
+> 1  20240229 Summer Trip.jpg      2024-02-29/summer_trip.jpg
+  2  notes.jpg                     notes.jpg
 
-Ready   Enter apply 1 · ↑↓ inspect · Ctrl-R refresh · Esc cancel
-mrn › tss p,p '{D} {X}' '{2}',s l u▏
+./photos · files · *.jpg · extension ↑ · 2 files1 change · Ready
+› tss p,p '{D} {X}' '{2}',s l u▏                                 
 ```
-
-- Focus starts and stays in the single-line program. Printable keys insert
-  text. Reject multiline paste; paste and key repeats can never apply.
-- Show every source in collection order, including unchanged rows. Use
-  relative paths, not just basenames. Up/Down inspect rows without
-  moving the caret; F2 shows the full pair and any error. Esc closes a
-  detail view first, otherwise cancels. Restore the terminal on every exit.
-- Ctrl-F edits the glob, root, mode and recursion. Enter accepts scope only;
-  Esc discards it. Ctrl-R rescans. Neither typing nor scrolling adds files.
+- two file listing panels side by side
+- one status bar with information
+- one input area
+- Show every source in collection order, including unchanged rows. 
+- Use relative paths, not just basenames. 
+- Focus starts and stays in the single-line program. 
+- Printable keys insert text.
+- Enter accepts scope only; Esc discards it. 
+- Up/Down inspect rows without moving the caret; 
+- F2 shows the full pair and any error.
+- Esc closes a detail view first, otherwise cancels. 
+- Restore the terminal on every exit.
+- Ctrl-F edits the glob, root, mode and recursion. 
+- Ctrl-R rescans. 
+- Neither typing nor scrolling adds files.
 - Show the action Enter would take, including dry-run, Git and undo flags.
-  If the terminal cannot show the action and current state, disable apply.
+- If the terminal cannot show the action and current state, disable apply.
+- Reject multiline paste; paste and key repeats can never apply.
 
 ## When Enter is safe
 
@@ -50,8 +55,6 @@ those off screen. No writes during preview.
 | `o` needs input | Edit one file's numbered field order; accepting an answer only resumes preview |
 | Ready with changes | Apply the displayed plan once, or finish a dry run |
 
-Keep `o` usable: batch mode cannot serve as its fallback. Reuse an answer only
-for the same source, instruction and input fields. Never prompt while typing.
 
 Only a fresh Enter in the main editor authorizes a ready plan. No second
 confirmation; `--yes` never auto-applies. Recheck source freshness and shared
@@ -60,7 +63,7 @@ review. Use the normal executor and journal; report partial failures after
 restoring the terminal. `--silent` affects the report, not the screen.
 
 ## Future
-
+- do not implement `o`: batch mode serves as its fallback.
 - Interactive sort panel, per-file exclusions and selection persistence.
 - Per-instruction trace, date provenance, highlighted differences and help.
 - Templates, completion, history and reusable reorder answers across files.
