@@ -1,7 +1,6 @@
 //! Build script: generates the LALRPOP parsers and sets `VERSION_STR`, the
 //! crate version followed by the current git commit hash.
 
-use clap::crate_version;
 use std::process::Command;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -19,8 +18,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|hash| hash.trim().to_string())
         .filter(|hash| !hash.is_empty());
     let version_string = git_hash.map_or_else(
-        || crate_version!().to_string(),
-        |hash| format!("{}-{}", crate_version!(), hash),
+        || env!("CARGO_PKG_VERSION").to_string(),
+        |hash| format!("{}-{}", env!("CARGO_PKG_VERSION"), hash),
     );
     println!("cargo:rustc-env=VERSION_STR={version_string}");
     Ok(())
