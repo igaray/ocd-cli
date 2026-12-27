@@ -316,3 +316,41 @@ fn date_sort_never_decodes_an_opaque_basename() {
         Path::new("photos/2021-03-15").join(filename)
     );
 }
+
+#[test]
+fn parsed_date_sort_composes_with_reorder_and_generators_on_the_original_source() {
+    let mut script = Script {
+        hashes: [("20240229 Blue Sky.JPG", Ok("hash".into()))].into(),
+        answers: [("Blue Sky", Ok("2 1".into()))].into(),
+        numbers: [(1..=9, 7)].into(),
+        ..Script::default()
+    };
+    let plan = evaluate(
+        &mut script,
+        "tss p,d 0 9,o,s l u,er,p '{X}' '{1}-{rng9}-{sha}'",
+        &["20240229 Blue Sky.JPG"],
+    )
+    .unwrap();
+    let change = &plan.changes[Path::new("20240229 Blue Sky.JPG")];
+    assert_eq!(
+        change.destination,
+        Path::new("./2024-02-29/sky_blue-7-hash")
+    );
+}
+
+#[test]
+fn date_sort_does_not_turn_intermediate_text_into_a_path() {
+    let mut script = Script::default();
+    let plan = evaluate(
+        &mut script,
+        "i 0 '../20240229/',tss p,d 0 12",
+        &["photo.jpg"],
+    )
+    .unwrap();
+    assert_eq!(
+        plan.changes[Path::new("photo.jpg")].destination,
+        Path::new("./2024-02-29/photo.jpg")
+    );
+    let error = evaluate(&mut script, "i 0 '../20240229/',tss p", &["photo.jpg"]).unwrap_err();
+    assert!(error.to_string().contains("not a plain file name"));
+}
