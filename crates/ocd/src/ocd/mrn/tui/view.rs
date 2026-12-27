@@ -59,12 +59,11 @@ impl App {
         let change = self
             .preview
             .as_ref()
+            .filter(|p| p.error.is_none())
             .and_then(|p| p.plan.as_ref())
+            .or(self.last_good.as_ref())
             .and_then(|p| p.changes.get(path));
         let original = self.name(path);
-        if self.preview.is_none() {
-            return (original, "…".into(), false);
-        }
         let target = change.map_or_else(|| original.clone(), |c| self.name(&c.destination));
         (original, target, change.is_some())
     }
@@ -80,7 +79,8 @@ impl App {
                 });
             if let Some(path) = self.files().get(self.selected) {
                 let (a, b, _) = self.pair(path);
-                text = format!("Original: {a}\nFinal: {b}\n\n{text}");
+                let label = self.last_good.as_ref().map_or("Final", |_| "Last valid");
+                text = format!("Original: {a}\n{label}: {b}\n\n{text}");
             }
             f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), area);
             return;
@@ -129,12 +129,17 @@ impl App {
                 Color::Yellow,
             );
         }
+        let retained = if self.last_good.is_some() {
+            " · last valid preview"
+        } else {
+            ""
+        };
         let Some(p) = &self.preview else {
-            return ("Checking…".into(), Color::Yellow);
+            return (format!("Checking…{retained}"), Color::Yellow);
         };
         if let Some(e) = &p.error {
             return (
-                format!("Blocked · F2 · {}", safe(&e.replace('\n', " "))),
+                format!("Blocked{retained} · F2 · {}", safe(&e.replace('\n', " "))),
                 Color::LightRed,
             );
         }
@@ -170,7 +175,7 @@ impl App {
         let c = &self.config;
         let label = if self.visible || color != Color::Cyan {
             format!(
-                "{status} · {} files · {} · {:?} · {} · {} · ^F scope · ^R refresh · Esc quit",
+                "{status:32} · {} files · {} · {:?} · {} · {} · ^F scope · ^R refresh · Esc quit",
                 self.files().len(),
                 safe(&c.traversal.dir.display().to_string()),
                 c.mode,
@@ -180,7 +185,7 @@ impl App {
         } else {
             "Resize to review".into()
         };
-        f.render_widget(Paragraph::new(label).black().bg(color), bar);
+        f.render_widget(Paragraph::new(label).fg(color).bg(Color::Black), bar);
         let editor = self
             .scope
             .as_ref()

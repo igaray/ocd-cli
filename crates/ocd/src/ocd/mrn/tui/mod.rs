@@ -94,6 +94,8 @@ struct App {
     scan: u64,
     selected: usize,
     sources: Option<std::sync::Arc<preview::Snapshot>>,
+    // Display only. Enter can only use the current revision's checked preview.
+    last_good: Option<Plan>,
     preview: Option<Preview>,
     message: Option<String>,
     detail: bool,
@@ -111,6 +113,7 @@ impl App {
             scan: 0,
             selected: 0,
             sources: None,
+            last_good: None,
             preview: None,
             message: None,
             detail: false,
@@ -121,10 +124,13 @@ impl App {
     }
 
     fn refresh(&mut self, rescan: bool) {
-        self.preview = None;
+        if let Some(previous) = self.preview.take().filter(|p| p.error.is_none()) {
+            self.last_good = previous.plan;
+        }
         self.message = None;
         self.revision = self.revision.wrapping_add(1);
         if rescan {
+            self.last_good = None;
             self.sources = None;
             self.selected = 0;
             self.scan = self.revision;
@@ -139,18 +145,20 @@ impl App {
     }
 
     fn receive(&mut self) -> Result<bool> {
-        loop {
+        let result = loop {
             match self.worker.results.try_recv() {
-                Ok((revision, result)) if revision == self.revision => {
-                    self.sources.clone_from(&result.snapshot);
-                    self.preview = Some(result);
-                    return Ok(true);
-                }
+                Ok((revision, result)) if revision == self.revision => break result,
                 Err(TryRecvError::Disconnected) => bail!("preview worker stopped"),
                 Ok(_) => {}
                 Err(TryRecvError::Empty) => return Ok(false),
             }
+        };
+        if result.error.is_none() {
+            self.last_good = None;
         }
+        self.sources.clone_from(&result.snapshot);
+        self.preview = Some(result);
+        Ok(true)
     }
 
     fn input(&mut self, event: Event) -> Result<Action> {

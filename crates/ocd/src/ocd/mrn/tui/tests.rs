@@ -66,3 +66,41 @@ fn unchanged_random_draw_survives_edit_and_multiline_paste_is_blocked() {
     app.edit(Event::Paste("s l\n".into()));
     assert!(matches!(app.enter().unwrap(), Action::Stay));
 }
+
+#[test]
+fn pending_and_invalid_edits_keep_last_valid_names_without_authorizing_them() {
+    let (_dir, mut app) = app("s u");
+    ready(&mut app);
+    let pair = app.pair(app.files().first().unwrap());
+    assert_eq!(pair.1, "EXAMPLE.txt");
+    let assert_retained = |app: &mut App| {
+        assert_eq!(app.pair(app.files().first().unwrap()), pair);
+        assert!(matches!(app.enter().unwrap(), Action::Stay));
+    };
+    for edit in [",r", " d"] {
+        app.edit(Event::Paste(edit.into()));
+        assert_retained(&mut app);
+        ready(&mut app);
+        assert_retained(&mut app);
+        app.detail = false;
+    }
+    app.edit(Event::Paste(" s,s l".into()));
+    ready(&mut app);
+    assert_eq!(app.pair(app.files().first().unwrap()).1, "example.txt");
+    assert!(matches!(app.enter().unwrap(), Action::Apply));
+}
+
+#[test]
+fn invalid_or_unsafe_results_never_replace_a_valid_preview_across_edits() {
+    let (dir, mut app) = app("s l");
+    ready(&mut app);
+    fs::write(dir.path().join("taken.txt"), "occupied").unwrap();
+    app.edit(Event::Paste(",p '{X}' 'taken'".into()));
+    ready(&mut app);
+    assert_eq!(app.pair(app.files().first().unwrap()).1, "example.txt");
+    assert!(app.preview.as_ref().unwrap().error.is_some());
+    app.refresh(true);
+    ready(&mut app);
+    assert!(app.last_good.is_none());
+    assert!(!app.pair(app.files().first().unwrap()).2);
+}
