@@ -428,3 +428,85 @@ fn noui_rejects_reorder_before_discovery_but_not_literal_o() {
         .success();
     assert_eq!(listing(&dir), ["ao.txt"]);
 }
+
+#[test]
+fn date_sort_glob_reruns_are_empty_and_renames_stay_in_place() {
+    let dir = tree(&["2024-02-29/20240229.JPG"]);
+    for root in [".", "./"] {
+        ocd(&dir)
+            .args(["mrn", "--dir", root, "--yes", "--undo", "tss p", "**/*.JPG"])
+            .assert()
+            .success()
+            .stdout("");
+        assert_eq!(listing(&dir), ["2024-02-29/", "2024-02-29/20240229.JPG"]);
+    }
+    ocd(&dir)
+        .args(["mrn", "--dry-run", "tss p,em 'jpg'", "**/*.JPG"])
+        .assert()
+        .success()
+        .stdout("rename 2024-02-29/20240229.JPG to 2024-02-29/20240229.jpg\n");
+}
+
+#[test]
+fn date_sort_rejects_directory_modes_before_discovery() {
+    let dir = tree(&[]);
+    for mode in ["directories", "all"] {
+        ocd(&dir)
+            .args([
+                "mrn",
+                "--dir",
+                "missing",
+                "--mode",
+                mode,
+                "--dry-run",
+                "s l,tss e",
+            ])
+            .assert()
+            .code(1)
+            .stdout("")
+            .stderr("Error: date sorting (`tss`) requires --mode files\n");
+    }
+}
+
+#[test]
+fn date_sort_keeps_undated_files_in_the_program_and_numbers_across_folders() {
+    let dir = tree(&["20240229.txt", "20240301.txt", "MISSING.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "s l,tss p,p '{X}' '{sng}-{1}'"])
+        .assert()
+        .success();
+    assert_eq!(
+        listing(&dir),
+        [
+            "2024-02-29/",
+            "2024-02-29/1-20240229.txt",
+            "2024-03-01/",
+            "2024-03-01/2-20240301.txt",
+            "3-missing.txt"
+        ]
+    );
+}
+
+#[test]
+fn date_sort_uses_the_stem_at_its_position_without_reordering() {
+    let dir = tree(&["20240229 Holiday.jpg"]);
+    ocd(&dir)
+        .args(["mrn", "--dry-run", "d 0 9,tss p"])
+        .assert()
+        .success()
+        .stdout("rename ./20240229 Holiday.jpg to ./Holiday.jpg\n");
+    ocd(&dir)
+        .args(["mrn", "--dry-run", "tss p,d 0 9,tss p,s l"])
+        .assert()
+        .success()
+        .stdout("move and rename ./20240229 Holiday.jpg to ./2024-02-29/holiday.jpg\n");
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--dry-run",
+            "tss p,d 0 9,i 0 '20240315 ',tss p,d 0 9",
+        ])
+        .assert()
+        .success()
+        .stdout("move and rename ./20240229 Holiday.jpg to ./2024-03-15/Holiday.jpg\n");
+}

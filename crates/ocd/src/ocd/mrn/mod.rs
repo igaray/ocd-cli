@@ -79,8 +79,16 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
                 .find(&mut interpreter, path, &DEFAULT_SOURCES, None, None)?
                 .map(|(_, day)| day))
         })?;
+    // glob drops a leading "./" from relative results. Use the same spelling
+    // for destinations so an already sorted file stays a no-op.
+    let root = config.traversal.dir.as_path();
+    let root = if config.glob.is_some() {
+        root.strip_prefix(".").unwrap_or(root)
+    } else {
+        root
+    };
     let plan = interpreter
-        .evaluate_at(&config.traversal.dir, &program, files, dates)?
+        .evaluate_at(root, &program, files, dates)?
         .with_git(config.git);
     let options = Execution {
         dry_run: config.dry_run,
