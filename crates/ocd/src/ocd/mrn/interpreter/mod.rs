@@ -146,20 +146,26 @@ impl Interpreter<'_> {
             self.output
                 .instruction(index, &file.source, || name.file_name(), instruction);
         }
-        let updated = match instruction {
-            Instruction::DateSort(sources) => return self.date_sort(root, file, sources, dates),
-            Instruction::Style(style) => style.apply(&file.text()?.stem),
-            Instruction::Replace { pattern, replace } => {
-                apply_replace(&file.text()?.stem, pattern, replace)
+        let updated = match (instruction, file.name.as_mut()) {
+            (Instruction::DateSort(sources), _) => {
+                return self.date_sort(root, file, sources, dates);
             }
-            Instruction::Insert { position, text } => {
-                apply_insert(&file.text()?.stem, text, position)
+            (_, None) => anyhow::bail!("text instruction requires a decoded name"),
+            (Instruction::Style(style), Some(name)) => style.apply(&name.stem),
+            (Instruction::Replace { pattern, replace }, Some(name)) => {
+                apply_replace(&name.stem, pattern, replace)
             }
-            Instruction::Delete { from, to } => apply_delete(&file.text()?.stem, *from, to),
-            Instruction::PatternMatch {
-                match_pattern,
-                replace_pattern,
-            } => {
+            (Instruction::Insert { position, text }, Some(name)) => {
+                apply_insert(&name.stem, text, position)
+            }
+            (Instruction::Delete { from, to }, Some(name)) => apply_delete(&name.stem, *from, to),
+            (
+                Instruction::PatternMatch {
+                    match_pattern,
+                    replace_pattern,
+                },
+                Some(_),
+            ) => {
                 let Some(updated) =
                     pattern_match::apply(self, *matched, file, match_pattern, replace_pattern)?
                 else {
@@ -170,13 +176,15 @@ impl Interpreter<'_> {
                     .ok_or_else(|| anyhow::anyhow!("too many pattern matches"))?;
                 updated
             }
-            Instruction::Reorder => apply_interactive_reorder(&file.text()?.stem, self.effects)?,
-            Instruction::ExtensionModify(extension) => {
-                file.text()?.set_extension(extension);
+            (Instruction::Reorder, Some(name)) => {
+                apply_interactive_reorder(&name.stem, self.effects)?
+            }
+            (Instruction::ExtensionModify(extension), Some(name)) => {
+                name.set_extension(extension);
                 return Ok(());
             }
-            Instruction::ExtensionRemove => {
-                file.text()?.extension = None;
+            (Instruction::ExtensionRemove, Some(name)) => {
+                name.extension = None;
                 return Ok(());
             }
         };
