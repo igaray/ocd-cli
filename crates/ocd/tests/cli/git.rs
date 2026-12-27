@@ -84,3 +84,16 @@ fn git_outside_a_repository_is_an_error() {
         .stderr(predicate::str::contains("`git mv` failed ("));
     assert_eq!(listing(&dir), ["One File.txt"]);
 }
+
+#[test]
+fn date_sort_stages_one_combined_move() {
+    let dir = repository(&["20240229_Trip.JPG"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "--git", "tss p,d 0 9,s l,em 'jpg'"])
+        .assert()
+        .success();
+    assert_eq!(
+        git(&dir, &["status", "--porcelain"]),
+        "R  20240229_Trip.JPG -> 2024-02-29/trip.jpg\n"
+    );
+}
