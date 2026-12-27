@@ -1,6 +1,6 @@
 # MRN TUI — first release
 
-Design draft for [#48](https://github.com/igaray/ocd-cli/issues/48), not implemented.
+First implementation for [#48](https://github.com/igaray/ocd-cli/issues/48), under manual testing.
 **One editor, one synchronized list, one reviewed plan.** Ratatui presents
 the existing MRN engine. No new language or standalone TSS interface.
 
@@ -10,7 +10,7 @@ the existing MRN engine. No new language or standalone TSS interface.
 Selection and ordering come from the existing CLI options. Without an
 interactive terminal, fail with a `--noui` example rather than changing modes.
 This is a breaking change: scripts must use `ocd mrn --noui 's l'`.
-Batch confirmation and the batch prohibition on `o` stay unchanged.
+`--noui` still rejects `o`; use `--batch` for interactive reorder.
 
 ## Edit and review
 
@@ -18,7 +18,7 @@ Batch confirmation and the batch prohibition on `o` stay unchanged.
 > 1  20240229 Summer Trip.jpg      2024-02-29/summer_trip.jpg
   2  notes.jpg                     notes.jpg
 
-./photos · files · *.jpg · extension ↑ · 2 files1 change · Ready
+./photos · files · *.jpg · extension ↑ · 2 files · 1 change · Ready
 › tss p,p '{D} {X}' '{2}',s l u▏                                 
 ```
 - two file listing panels side by side
@@ -52,7 +52,7 @@ those off screen. No writes during preview.
 |---|---|
 | Empty, unchanged, scanning or evaluating | Do nothing; never queue apply |
 | Invalid, failed or unsafe | Show the first problem; never skip a file |
-| `o` needs input | Edit one file's numbered field order; accepting an answer only resumes preview |
+| `o` in program | Block apply and suggest `--batch` |
 | Ready with changes | Apply the displayed plan once, or finish a dry run |
 
 
@@ -63,7 +63,7 @@ review. Use the normal executor and journal; report partial failures after
 restoring the terminal. `--silent` affects the report, not the screen.
 
 ## Future
-- do not implement `o`: batch mode serves as its fallback.
+- Integrated reorder (`o`); use `--batch` for now.
 - Interactive sort panel, per-file exclusions and selection persistence.
 - Per-instruction trace, date provenance, highlighted differences and help.
 - Templates, completion, history and reusable reorder answers across files.

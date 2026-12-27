@@ -288,9 +288,8 @@ Implement independently and only with an accepted UX scope.
   add a dependency only if variable-width/terminal behavior requires it.
 - **#29 Progress bar:** add only for execution, where work can be slow; avoid a
   bar for dry-run planning unless measurements justify it.
-- **#48 Ratatui mode:** interactive file filters/glob, MRN program editing,
-  per-instruction preview, and plan preview. Keep the rename engine UI-agnostic
-  before introducing the TUI.
+- **#48 Ratatui mode:** first editor and live preview under manual testing (see `docs/mrn-tui-v1.md`). Future work includes
+  per-instruction preview. Keep the rename engine UI-agnostic.
 - Local reorder ideas: optional `current / total`, index ranges, and prettier
   field-index rendering (the `TODO.md` suggestion mentions Ariadne, which is a
   dependency since Phase 2). These can land without Ratatui if they remain

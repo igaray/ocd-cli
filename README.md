@@ -66,14 +66,27 @@ Options:
 ```
 
 ## MRN: Mass ReNamer
+
+**MRN now opens a terminal editor by default.** Start with
+`ocd mrn --dry-run -d ./photos 's l u'` or omit the program to type it live.
+Enter applies the ready plan immediately (or finishes a dry run). Esc cancels.
+Even with `--yes`, the editor waits for Enter.
+
+- Up/Down inspect rows; F2 shows full paths and errors.
+- Ctrl-F edits scope. Tab cycles glob, root, mode and recursion. Enter accepts
+  the scope only; Esc discards it. Ctrl-R rescans.
+- **Scripts and redirected streams:** add `--noui` for the original batch
+  workflow. Use `--batch` instead for interactive reorder (`o`).
+  Both require a program. Only `--yes` skips batch confirmation.
+
 ```text
 $ ocd mrn --help
 Mass Re-Name
 
-Usage: ocd mrn [OPTIONS] <INPUT> [GLOB]
+Usage: ocd mrn [OPTIONS] [INPUT] [GLOB]
 
 Arguments:
-  <INPUT>  The rewrite rules to apply to filenames.
+  [INPUT]  The rewrite rules to apply to filenames.
            The value is a comma-separated list of the following rules:
            s [case [separator]] Sanitize without arguments; case alone preserves separators
                                 Case: l lower, u upper, i invert, t title, s sentence, c camel
@@ -93,7 +106,7 @@ Arguments:
            er                   Remove the extension.
            tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
                                 p path, e EXIF, f filesystem. Default: p e f.
-           o                    Interactive reorder, see documentation on use.
+           o                    Interactive reorder (requires --batch).
            p <match> <replace>  Pattern match, see documentation on use.
   [GLOB]   Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
            Paths are relative to --dir. A glob takes precedence over --recurse and conflicts with --max-depth.
@@ -113,7 +126,8 @@ Options:
       --dry-run                  Preview the plan without changing the filesystem.
   -u, --undo                     Create undo script.
       --yes                      Do not ask for confirmation.
-      --noui                     Reject interactive reorder (o). Use --yes separately to skip confirmation.
+      --noui                     Run without the TUI or reorder prompts. Use --yes to skip confirmation.
+      --batch                    Run without the TUI, allowing interactive reorder (o)
       --git                      Rename files by calling `git mv`
   -m, --mode <MODE>              Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
       --extensions <EXTENSIONS>  Select files by original final extension (files mode only). Repeat or separate with commas. One leading dot is optional; ASCII case is ignored
@@ -153,7 +167,7 @@ have day precision. Other entries use filesystem creation timestamps.
 TSS respects its own `--extensions` and `--source` and still skips undated files.
 
 ```sh
-ocd mrn --sort modified --reverse --dry-run "p '{X}' '{sng,3}-{1}'"
+ocd mrn --noui --sort modified --reverse --dry-run "p '{X}' '{sng,3}-{1}'"
 ocd tss --sort created --source exif,path --dry-run
 ```
 
@@ -178,7 +192,7 @@ Plans, summaries and undo announcements go to stdout. Debug traces, warnings
 and errors go to stderr. Warnings and errors remain visible at every level.
 
 ```sh
-ocd mrn --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics.txt
+ocd mrn --noui --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics.txt
 ```
 
 ### `--yes`
@@ -222,8 +236,8 @@ matches the complete final extension, ignoring ASCII case, and intersects
 with a supplied glob. Changing the extension later does not change selection.
 
 ```sh
-ocd mrn --dry-run --max-depth 2 --extensions .jpeg,jpg --extensions png 's l u'
-ocd mrn --dry-run --extensions jpeg "em 'jpg'" 'trip/**/*'
+ocd mrn --noui --dry-run --max-depth 2 --extensions .jpeg,jpg --extensions png 's l u'
+ocd mrn --noui --dry-run --extensions jpeg "em 'jpg'" 'trip/**/*'
 ocd tss --dry-run --max-depth 3 --source path
 ```
 
@@ -317,7 +331,7 @@ are errors.
 
 Example:
 ```bash
-$ ocd mrn --dry-run "s l,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'"
+$ ocd mrn --noui --dry-run "s l,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
 
 Instructions change the name without its extension. The extension is the text
@@ -338,7 +352,7 @@ An invalid rule is reported before any file is read, with the place in the
 rules that is wrong:
 
 ```
-$ ocd mrn "er,i 0 text"
+$ ocd mrn --noui "er,i 0 text"
 Error: invalid rules: expected text in single quotes, found `text`
    ╭─[ rules:1:8 ]
    │
@@ -475,8 +489,8 @@ the selection. Directory and mixed modes are rejected. Standalone `ocd tss`
 keeps its image defaults, hidden-file exclusions and `--source` option.
 
 ```sh
-ocd mrn --dry-run --extensions jpg,jpeg "tss e p,p '{D} {X}' '{2}',s l u,em 'jpg'"
-ocd mrn --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
+ocd mrn --noui --dry-run --extensions jpg,jpeg "tss e p,p '{D} {X}' '{2}',s l u,em 'jpg'"
+ocd mrn --noui --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
 ```
 
 ### Interactive Reorder
@@ -489,7 +503,7 @@ index aborts planning. Even a dry run requires input.
 ### Examples
 
 Each row starts in a fresh directory with just the indicated file. Run
-`ocd mrn --dry-run "RULES"`, substituting the middle column, to preview it.
+`ocd mrn --noui --dry-run "RULES"`, substituting the middle column, to preview it.
 These rows double as CLI test fixtures.
 
 <!-- mrn-examples -->
@@ -518,17 +532,17 @@ These rows double as CLI test fixtures.
 For a larger collection, start with a preview. These are independent examples:
 
 ```sh
-ocd mrn --dry-run 's l' '*.MP3'
-ocd mrn --dry-run --recurse 's l u'
-ocd mrn --dry-run --git 'r s u'
+ocd mrn --noui --dry-run 's l' '*.MP3'
+ocd mrn --noui --dry-run --recurse 's l u'
+ocd mrn --noui --dry-run --git 'r s u'
 ocd tss --dry-run --extensions .heic,mov --source path
 ```
 
 To try undo in a scratch directory containing `One File.txt`:
 
 ```sh
-ocd mrn --dry-run --undo 'r s u'  # preview only; no undo.sh yet
-ocd mrn --yes --undo 'r s u'      # rename and record the operation
+ocd mrn --noui --dry-run --undo 'r s u'  # preview only; no undo.sh yet
+ocd mrn --noui --yes --undo 'r s u'      # rename and record the operation
 sh undo.sh                    # restore One File.txt
 ```
 
@@ -539,7 +553,7 @@ aside before requesting another undo script.
 ```bash
 $ ls
 'field1 field2 field3.txt'
-$ ocd mrn --dry-run 'o'
+$ ocd mrn --batch --dry-run 'o'
     field1 field2 field3
     1      2      3
 >: 3 2 1
