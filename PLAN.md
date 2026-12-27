@@ -412,7 +412,7 @@ Keep both commands. Each sub-phase gets its own PR and review.
    Repeated instructions assign from the same root without reordering or
    resetting sequence counters. No directory instruction family.
 
-## Phase 7D — Infrastructure and maintenance
+## Phase 7D — Infrastructure and maintenance (done)
 
 - Fail the build on parser generation errors. Keep the package version plus
   Git HEAD when available, falling back to the package version outside Git.
