@@ -39,6 +39,7 @@ pub enum Instruction {
     ExtensionModify(String),
     ExtensionRemove,
     Reorder,
+    DateSort(Vec<crate::ocd::date::DateSource>),
 }
 
 #[derive(Debug, PartialEq, Eq)]

@@ -7,16 +7,14 @@ use crate::ocd::date::IMAGE_EXTENSIONS;
 use crate::ocd::execution::Execution;
 use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::interpreter::{Dates, Interpreter, SystemEffects};
+use crate::ocd::mrn::program::{Instruction, Program};
 use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
 use crate::ocd::plan::Plan;
 use crate::ocd::selection::{Selection, parse_extension};
 use anyhow::Result;
-use chrono::NaiveDate;
 use clap::Args;
-use std::path::Path;
-use std::path::PathBuf;
 
 /// Organize dated files, skipping dot-prefixed files and subdirectories.
 #[derive(Clone, Debug, Args)]
@@ -102,59 +100,31 @@ fn create_plan(config: &TimeStampSortArgs, output: &Output) -> Result<Plan> {
     .entries(&config.traversal)?;
     let sources = unique_sources(&config.source);
     output.date_sources(&sources);
-    // Creation order needs the same date as the destination. Don't read EXIF
-    // twice, or fall back to the default sources over a user's --source.
-    let mut dates = std::collections::HashMap::new();
-    let mut cache = Dates::default();
-    let mut interpreter = Interpreter {
-        output,
-        effects: &mut SystemEffects::default(),
+    let mut dates = Dates::default();
+    let mut effects = SystemEffects::default();
+    // Report lookups in the instruction, not twice when sorting by creation.
+    let mut ordering = Interpreter {
+        output: &Output::new(Verbosity::Silent),
+        effects: &mut effects,
     };
-    let mut lookup =
-        |path: &std::path::Path| cache.find(&mut interpreter, path, &sources, None, None);
     let files = config.ordering.ordered(
         &files,
         crate::ocd::options::Mode::Files,
         &config.extensions,
         |path| {
-            let date = lookup(path)?;
-            dates.insert(path.to_owned(), date);
-            Ok(date.map(|(_, day)| day))
+            Ok(dates
+                .find(&mut ordering, path, &sources, None, None)?
+                .map(|(_, day)| day))
         },
     )?;
-    Ok(plan_moves(output, &config.traversal.dir, files, |path| {
-        dates.remove(path).map_or_else(|| lookup(path), Ok)
-    })?
-    .with_git(config.git))
-}
-
-/// Plan already selected files. Only discovery handles extensions and hidden paths.
-fn plan_moves(
-    output: &Output,
-    dir: &Path,
-    files: impl IntoIterator<Item = PathBuf>,
-    mut date_of: impl FnMut(&Path) -> Result<Option<(DateSource, NaiveDate)>>,
-) -> Result<Plan> {
-    let mut plan = Plan::new();
-    for file in files {
-        let Some((source, date)) = date_of(&file)? else {
-            output.skipped(&file, "no date");
-            continue;
-        };
-        let destination = date_directory(dir, date);
-        if file.parent() == Some(destination.as_path()) {
-            output.skipped(&file, "already sorted");
-            continue;
-        }
-        let destination = destination.join(crate::ocd::files::file_name(&file)?);
-        plan.insert(file, destination, Some(source));
-    }
-    Ok(plan)
-}
-
-/// The directory below `dir` that holds the files of `date`.
-fn date_directory(dir: &Path, date: NaiveDate) -> PathBuf {
-    dir.join(date.to_string())
+    let program = Program::new(vec![Instruction::DateSort(sources)]);
+    let mut interpreter = Interpreter {
+        output,
+        effects: &mut effects,
+    };
+    Ok(interpreter
+        .evaluate_at(&config.traversal.dir, &program, files, dates)?
+        .with_git(config.git))
 }
 
 /// Keep the first occurrence of each source, preserving the user's priority.
@@ -172,9 +142,6 @@ fn unique_sources(requested: &[DateSource]) -> Vec<DateSource> {
 mod tests {
     use super::*;
 
-    const SILENT: Output = Output::new(Verbosity::Silent);
-    const DATE: NaiveDate = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
-
     #[test]
     fn duplicates_keep_the_first_position() {
         use DateSource::{Exif, Filesystem, Path};
@@ -182,77 +149,5 @@ mod tests {
             unique_sources(&[Exif, Path, Exif, Filesystem, Path]),
             [Exif, Path, Filesystem]
         );
-    }
-
-    /// The planned moves as `(file, directory)`, with every file dated `DATE`.
-    fn moves(dir: &str, files: &[&str]) -> Vec<(String, String)> {
-        let files = files.iter().map(PathBuf::from);
-        let plan = plan_moves(&SILENT, Path::new(dir), files, |_| {
-            Ok(Some((DateSource::Exif, DATE)))
-        })
-        .unwrap();
-        plan.changes
-            .iter()
-            .map(|(src, action)| {
-                let file = src.display().to_string();
-                (
-                    file,
-                    action.destination.parent().unwrap().display().to_string(),
-                )
-            })
-            .collect()
-    }
-
-    fn pair(file: &str, directory: &str) -> (String, String) {
-        (file.to_string(), directory.to_string())
-    }
-
-    #[test]
-    fn date_directory_is_named_after_the_date() {
-        assert_eq!(
-            date_directory(Path::new("./photos"), DATE),
-            Path::new("./photos/2024-02-29")
-        );
-    }
-
-    #[test]
-    fn images_move_to_the_date_directory_below_the_given_directory() {
-        assert_eq!(
-            moves("./in", &["./in/a.jpg", "./in/sub/b.png"]),
-            [
-                pair("./in/a.jpg", "./in/2024-02-29"),
-                pair("./in/sub/b.png", "./in/2024-02-29")
-            ]
-        );
-    }
-
-    #[test]
-    fn files_without_a_date_are_not_planned() {
-        let files = vec![PathBuf::from("./a.jpg")];
-        let plan = plan_moves(&SILENT, Path::new("."), files, |_| Ok(None)).unwrap();
-        assert!(plan.changes.is_empty());
-    }
-
-    #[test]
-    fn the_date_source_is_recorded_on_the_move() {
-        let files = vec![PathBuf::from("./a.jpg")];
-        let plan = plan_moves(&SILENT, Path::new("."), files, |_| {
-            Ok(Some((DateSource::Filesystem, DATE)))
-        })
-        .unwrap();
-        assert!(matches!(
-            plan.changes.get(Path::new("./a.jpg")),
-            Some(crate::ocd::plan::PlannedChange {
-                date_source: Some(DateSource::Filesystem),
-                ..
-            })
-        ));
-    }
-
-    #[test]
-    fn a_failing_date_lookup_stops_planning() {
-        let files = vec![PathBuf::from("./a.jpg")];
-        let failed = plan_moves(&SILENT, Path::new("."), files, |_| anyhow::bail!("no date"));
-        assert!(failed.is_err());
     }
 }

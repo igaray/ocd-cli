@@ -25,7 +25,7 @@ mod lalrpop;
 mod language_tests;
 mod name;
 mod pattern_match;
-mod program;
+pub(super) mod program;
 #[cfg(test)]
 mod program_tests;
 mod style;
@@ -76,7 +76,9 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
                 )?
                 .map(|(_, day)| day))
         })?;
-    let plan = interpreter.evaluate(&program, files)?.with_git(config.git);
+    let plan = interpreter
+        .evaluate_at(&config.traversal.dir, &program, files, dates)?
+        .with_git(config.git);
     let options = Execution {
         dry_run: config.dry_run,
         undo: config.undo,
