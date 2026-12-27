@@ -4,7 +4,6 @@
 
 use crate::ocd::date::DateSource;
 use crate::ocd::date::IMAGE_EXTENSIONS;
-use crate::ocd::execution::Execution;
 use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::interpreter::{Dates, Interpreter, SystemEffects};
 use crate::ocd::mrn::program::{Instruction, Program};
@@ -17,10 +16,6 @@ use clap::Args;
 
 /// Organize dated files, skipping dot-prefixed files and subdirectories.
 #[derive(Clone, Debug, Args)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each bool is an independent command-line flag"
-)]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct TimeStampSortArgs {
     #[command(flatten)]
@@ -31,22 +26,8 @@ pub struct TimeStampSortArgs {
     #[command(flatten)]
     traversal: crate::ocd::selection::Traversal,
 
-    #[arg(help = "Preview the plan without changing the filesystem.")]
-    #[arg(long = "dry-run")]
-    dry_run: bool,
-
-    #[arg(help = "Create undo script.")]
-    #[arg(long)]
-    #[arg(short = 'u')]
-    undo: bool,
-
-    #[arg(help = "Do not ask for confirmation.")]
-    #[arg(long)]
-    yes: bool,
-
-    #[arg(help = "Rename files by calling `git mv`.")]
-    #[arg(long)]
-    git: bool,
+    #[command(flatten)]
+    execution: crate::ocd::options::ExecutionArgs,
 
     /// Try only these date sources, in order. Repeat or separate with commas.
     /// Duplicates are ignored. Filesystem creation dates from today are skipped.
@@ -67,11 +48,7 @@ pub struct TimeStampSortArgs {
 pub fn run(config: &TimeStampSortArgs) -> Result<()> {
     let output = Output::new(config.output.verbosity());
     let plan = create_plan(config, &output)?;
-    let options = Execution {
-        dry_run: config.dry_run,
-        undo: config.undo,
-        yes: config.yes,
-    };
+    let options = config.execution.options();
     carry_out(&plan, &output, options)
 }
 
@@ -111,7 +88,7 @@ fn create_plan(config: &TimeStampSortArgs, output: &Output) -> Result<Plan> {
     };
     Ok(interpreter
         .evaluate_at(&config.traversal.dir, &program, files, dates)?
-        .with_git(config.git))
+        .with_git(config.execution.git))
 }
 
 /// Keep the first occurrence of each source, preserving the user's priority.

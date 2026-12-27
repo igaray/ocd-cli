@@ -5,10 +5,6 @@ use clap::Args;
 
 /// Arguments to the Mass Re-Name
 #[derive(Clone, Debug, Args)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each bool is an independent command-line flag"
-)]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct MassRenameArgs {
     #[command(flatten)]
@@ -19,28 +15,14 @@ pub struct MassRenameArgs {
     #[command(flatten)]
     pub(super) traversal: crate::ocd::selection::Traversal,
 
-    #[arg(help = "Preview the plan without changing the filesystem.")]
-    #[arg(long = "dry-run")]
-    pub(super) dry_run: bool,
-
-    #[arg(help = "Create undo script.")]
-    #[arg(long)]
-    #[arg(short = 'u')]
-    pub(super) undo: bool,
-
-    #[arg(help = "Do not ask for confirmation.")]
-    #[arg(long)]
-    pub(super) yes: bool,
+    #[command(flatten)]
+    pub(super) execution: crate::ocd::options::ExecutionArgs,
 
     #[arg(
         long,
         help = "Reject interactive reorder (o). Use --yes separately to skip confirmation."
     )]
     pub(super) noui: bool,
-
-    #[arg(help = "Rename files by calling `git mv`")]
-    #[arg(long)]
-    pub(super) git: bool,
 
     #[arg(default_value = "files")]
     #[arg(help = "Specify whether the rules are applied to directories, files or all.")]

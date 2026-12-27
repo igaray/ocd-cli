@@ -4,7 +4,6 @@
 //! common filename manipulation actions.
 
 use crate::ocd::date::{DEFAULT_SOURCES, IMAGE_EXTENSIONS};
-use crate::ocd::execution::Execution;
 use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::mrn::diagnostics::Diagnostic;
@@ -88,12 +87,8 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     };
     let plan = interpreter
         .evaluate_at(root, &program, files, dates)?
-        .with_git(config.git);
-    let options = Execution {
-        dry_run: config.dry_run,
-        undo: config.undo,
-        yes: config.yes,
-    };
+        .with_git(config.execution.git);
+    let options = config.execution.options();
     carry_out(&plan, &output, options)
 }
 

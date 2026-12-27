@@ -58,3 +58,33 @@ impl OutputArgs {
         Verbosity::new(self.silent, self.verbosity)
     }
 }
+
+/// CLI controls for planning Git moves and carrying out a reviewed plan.
+#[derive(Clone, Debug, clap::Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent command-line flags"
+)]
+pub(super) struct ExecutionArgs {
+    #[arg(long, help = "Preview the plan without changing the filesystem.")]
+    dry_run: bool,
+
+    #[arg(short = 'u', long, help = "Create undo script.")]
+    undo: bool,
+
+    #[arg(long, help = "Do not ask for confirmation.")]
+    yes: bool,
+
+    #[arg(long, help = "Rename files by calling `git mv`.")]
+    pub(super) git: bool,
+}
+
+impl ExecutionArgs {
+    pub(super) const fn options(&self) -> super::execution::Execution {
+        super::execution::Execution {
+            dry_run: self.dry_run,
+            undo: self.undo,
+            yes: self.yes,
+        }
+    }
+}
