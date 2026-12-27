@@ -181,3 +181,23 @@ fn a_link_cannot_redirect_a_date_directory() {
         assert_eq!(listing(&outside), Vec::<String>::new());
     }
 }
+
+#[test]
+fn date_sort_rejects_collisions_after_combining_moves_and_renames() {
+    let dir = tree(&[]);
+    let a = "one/20240229 Summer Trip.JPG";
+    let b = "two/20240229 Summer_Trip.JPG";
+    dir.child(a).write_str("one").unwrap();
+    dir.child(b).write_str("two").unwrap();
+    for flag in ["--dry-run", "--yes"] {
+        refused(
+            &dir,
+            &["mrn", flag, "--undo", "--recurse", "tss p,d 0 9,s l u"],
+            "would both become `./2024-02-29/summer_trip.JPG`",
+        );
+        dir.child(a).assert("one");
+        dir.child(b).assert("two");
+        dir.child("2024-02-29").assert(predicate::path::missing());
+        dir.child("undo.sh").assert(predicate::path::missing());
+    }
+}

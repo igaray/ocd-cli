@@ -178,3 +178,30 @@ fn undo_reverses_selected_order_not_lexical_order() {
     run_undo(&dir);
     assert_eq!(listing(&dir), ["track10.txt", "track2.txt"]);
 }
+
+#[test]
+fn date_sort_undo_restores_a_recursive_source_in_one_move() {
+    let dir = tree(&["photos/in/20240229 Summer Trip.JPG"]);
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--dir",
+            "photos",
+            "--recurse",
+            "--yes",
+            "--undo",
+            "tss e p,p '{D} {X}' '{2}',s l u,em 'jpg'",
+        ])
+        .assert()
+        .success();
+    dir.child("undo.sh").assert("mv 'photos/2024-02-29/summer_trip.jpg' 'photos/in/20240229 Summer Trip.JPG'\nrmdir 'photos/2024-02-29'\n");
+    run_undo(&dir);
+    assert_eq!(
+        listing(&dir),
+        [
+            "photos/",
+            "photos/in/",
+            "photos/in/20240229 Summer Trip.JPG"
+        ]
+    );
+}

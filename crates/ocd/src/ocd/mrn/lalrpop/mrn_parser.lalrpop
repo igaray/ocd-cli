@@ -1,3 +1,4 @@
+use crate::ocd::date::{DateSource, DEFAULT_SOURCES};
 use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use crate::ocd::mrn::pattern_match::replace_pattern;
 use crate::ocd::mrn::program::Instruction;
@@ -34,6 +35,9 @@ extern {
         "em" => Token::ExtensionModify,
         "er" => Token::ExtensionRemove,
         "o" => Token::Reorder,
+        "tss" => Token::DateSort,
+        "e" => Token::E,
+        "f" => Token::F,
         "p" => Token::P,
         "word" => Token::Unknown(<String>),
     }
@@ -77,7 +81,28 @@ StyleSeparator: Option<Separator> = {
     <sep:Separator> => Some(sep),
 }
 
+DateSource: DateSource = {
+    "p" => DateSource::Path,
+    "e" => DateSource::Exif,
+    "f" => DateSource::Filesystem,
+}
+
+// There are only three possible distinct sources. Report the second occurrence
+// at its own span, including when it is the fourth operand.
+DateSources: Vec<DateSource> = {
+    <source:DateSource> => vec![source],
+    <mut sources:DateSources> <start:@L> <source:DateSource> <end:@R> =>? {
+        if sources.contains(&source) {
+            return Err(ParseError::User { error: LexicalError::DuplicateSource { span: start..end } });
+        }
+        sources.push(source);
+        Ok(sources)
+    },
+}
+
 Operation: Instruction = {
+    "tss" => Instruction::DateSort(DEFAULT_SOURCES.to_vec()),
+    "tss" <sources:DateSources> => Instruction::DateSort(sources),
     "s" => Instruction::Style(Style::Sanitize),
     "s" <case:Capitalization> => Instruction::Style(Style::Characters(case)),
     "s" <capitalization:Capitalization> <separator:StyleSeparator> =>

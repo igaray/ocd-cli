@@ -171,6 +171,15 @@ fn lexical(input: &str, error: LexicalError) -> Diagnostic {
         LexicalError::NumberTooLarge { span } => {
             Diagnostic::new("the number is too large", span, "does not fit")
         }
+        LexicalError::DuplicateSource { span } => {
+            let found = input.get(span.clone()).unwrap_or_default();
+            Diagnostic::new(
+                format!("duplicate date source `{found}`"),
+                span,
+                "already specified for this `tss`",
+            )
+            .with_help("list each date source at most once, in priority order")
+        }
         LexicalError::DeleteRange { span, from, to } => Diagnostic::new(
             "the delete range starts after its end",
             span,
@@ -217,6 +226,9 @@ fn expected_text(expected: &[String]) -> String {
             .iter()
             .any(|name| name.trim_matches('"') == terminal)
     };
+    if accepts("e") && accepts("f") {
+        return "a date source (`p`, `e`, `f`) or a comma".to_string();
+    }
     if accepts("l") {
         return "a case (`l`, `u`, `i`, `t`, `s`, `c`) or a comma".to_string();
     }

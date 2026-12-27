@@ -3,8 +3,8 @@
 **Proposal for [#48](https://github.com/igaray/ocd-cli/issues/48), not implemented.**
 Revisit after the shared discovery, program representation and executable plan
 work settles. This specifies user-visible behavior, not Rust types or module
-boundaries. Ratatui is the presentation layer. TSS and the MRN language are
-out of scope.
+boundaries. Ratatui is the presentation layer. Standalone TSS and changes to the MRN language
+are out of scope.
 
 ## The Shortest Useful Session
 
@@ -160,6 +160,16 @@ and the batch CLI.
   or discard compatible reorder answers. Test these across repeated sorts,
   including off-screen rows. Commit only the newly reviewed plan.
 - With `--noui`, reject programs containing `o` before discovery.
+
+### Preview Date Folders
+
+For a program containing `tss`, show both original and final paths relative
+to the selected root, including directory changes. For example,
+`tss p,d 0 9,s l u` maps `20240229 Summer Trip.jpg` to
+`2024-02-29/summer_trip.jpg` in one row. Never reorder by destination.
+Show the winning source and folder in the inspector. A missing date skips
+only that step. Directory conflicts and incompatible selection modes block
+execution. Never create folders while evaluating the preview.
 
 ### Understand a Long Program
 

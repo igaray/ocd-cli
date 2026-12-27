@@ -45,6 +45,8 @@ pub enum LexicalError {
         from: usize,
         to: usize,
     },
+    /// The repeated operand of a date sort.
+    DuplicateSource { span: Range<usize> },
     /// A pattern of `p` cannot be read. `start` is where its opening quote is.
     Pattern {
         side: PatternSide,
@@ -102,6 +104,12 @@ pub enum Token {
     ExtensionRemove,
     #[token("o")]
     Reorder,
+    #[token("tss")]
+    DateSort,
+    #[token("e")]
+    E,
+    #[token("f")]
+    F,
     #[token("p")]
     P,
     /// A word that is no instruction. No rule of the grammar takes it, so

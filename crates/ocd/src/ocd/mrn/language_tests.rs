@@ -243,3 +243,35 @@ fn parse_pattern_match() {
     }];
     assert_instructions(input, &expected);
 }
+
+#[test]
+fn date_sort_accepts_every_ordered_subset_and_resets_at_commas() {
+    use crate::ocd::date::DateSource::{Exif, Filesystem, Path};
+    for (rules, sources) in [
+        ("tss", vec![Path, Exif, Filesystem]),
+        ("tss p", vec![Path]),
+        ("tss e", vec![Exif]),
+        ("tss f", vec![Filesystem]),
+        ("tss p e", vec![Path, Exif]),
+        ("tss p f", vec![Path, Filesystem]),
+        ("tss e p", vec![Exif, Path]),
+        ("tss e f", vec![Exif, Filesystem]),
+        ("tss f p", vec![Filesystem, Path]),
+        ("tss f e", vec![Filesystem, Exif]),
+        ("tss p e f", vec![Path, Exif, Filesystem]),
+        ("tss p f e", vec![Path, Filesystem, Exif]),
+        ("tss e p f", vec![Exif, Path, Filesystem]),
+        ("tss e f p", vec![Exif, Filesystem, Path]),
+        ("tss f e p", vec![Filesystem, Exif, Path]),
+        ("tss f p e", vec![Filesystem, Path, Exif]),
+    ] {
+        assert_instructions(rules, &[Instruction::DateSort(sources)]);
+    }
+    assert_instructions(
+        "tss p,tss e p,",
+        &[
+            Instruction::DateSort(vec![Path]),
+            Instruction::DateSort(vec![Exif, Path]),
+        ],
+    );
+}

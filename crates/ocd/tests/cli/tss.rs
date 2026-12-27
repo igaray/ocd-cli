@@ -511,3 +511,36 @@ fn creation_order_reports_each_lookup_once_without_mrn_traces() {
     assert_eq!(trace.matches("selected Path: 2024-02-29").count(), 1);
     assert!(!trace.contains("Applying"));
 }
+
+#[test]
+fn date_sort_uses_the_specified_priority_even_after_creation_ordering() {
+    let dir = tree(&[]);
+    let image = "20240229.tiff";
+    std::fs::write(
+        dir.path().join(image),
+        tiff_with_timestamp(b"2021:03:15 12:00:00\0"),
+    )
+    .unwrap();
+    for (rules, expected) in [
+        ("tss", "2024-02-29"),
+        ("tss e p", "2021-03-15"),
+        ("tss p e", "2024-02-29"),
+    ] {
+        ocd(&dir)
+            .args(["mrn", "--dry-run", "--sort", "created", rules])
+            .assert()
+            .success()
+            .stdout(format!("move ./{image} to ./{expected}\n"));
+    }
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--sort",
+            "created",
+            "--yes",
+            "r '20240229' 'vacation',em 'tif',tss p e",
+        ])
+        .assert()
+        .success();
+    assert!(dir.path().join("2021-03-15/vacation.tif").exists());
+}
