@@ -17,7 +17,7 @@ const REPORT_LIMIT: usize = 10;
 
 /// Fails when executing `plan` could overwrite or lose a file.
 pub fn check(plan: &Plan) -> Result<()> {
-    let moves = plan.final_destinations()?;
+    let moves = plan.final_destinations();
     let mut problems = conflicts(&moves);
     problems.extend(occupied(&moves));
     if problems.is_empty() {
@@ -205,10 +205,7 @@ mod tests {
         let mut plan = Plan::new();
         for index in 0..15 {
             let path = PathBuf::from("same");
-            plan.insert(
-                PathBuf::from(format!("file{index:02}")),
-                crate::ocd::plan::Action::Rename { path },
-            );
+            plan.insert(PathBuf::from(format!("file{index:02}")), path, None);
         }
         let error = check(&plan).unwrap_err().to_string();
         assert_eq!(error.lines().count(), 12, "{error}");

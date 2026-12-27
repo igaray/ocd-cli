@@ -1,24 +1,32 @@
 //! Text views of a borrowed plan.
-use crate::ocd::plan::{Action, Plan};
+use crate::ocd::plan::{ChangeKind, Plan, PlannedChange};
 use std::path::Path;
+
+/// Keep the directory-only display for pure moves. A combined change must
+/// show the new filename too.
+fn describe<'a>(src: &Path, change: &'a PlannedChange) -> (&'static str, &'a Path) {
+    let dst = change.destination.as_path();
+    match change.kind(src) {
+        ChangeKind::Rename => ("rename", dst),
+        ChangeKind::Move => ("move", dst.parent().unwrap_or(dst)),
+        ChangeKind::MoveAndRename => ("move and rename", dst),
+    }
+}
 
 /// One line per action, with source names padded to the same width.
 pub(super) fn render_short(plan: &Plan) -> String {
     let width = plan
-        .actions
+        .changes
         .keys()
         .map(|src| path_length(src))
         .max()
         .unwrap_or(0);
     let lines: Vec<String> = plan
-        .actions
+        .changes
         .iter()
         .map(|(src, action)| {
-            let verb = match action {
-                Action::Move { .. } => "move",
-                Action::Rename { .. } => "rename",
-            };
-            let (src, dst) = (src.display(), action.path().display());
+            let (verb, dst) = describe(src, action);
+            let (src, dst) = (src.display(), dst.display());
             format!("{verb} {src:<width$} to {dst}")
         })
         .collect();
@@ -28,22 +36,19 @@ pub(super) fn render_short(plan: &Plan) -> String {
 /// A block of lines per action, under a `Plan:` heading.
 pub(super) fn render_long(plan: &Plan) -> String {
     let mut lines = vec!["-".repeat(80), "Plan:".to_string()];
-    for (src, action) in &plan.actions {
-        match action {
-            Action::Move { date_source, path } => {
-                lines.push("  move".to_string());
-                if let Some(source) = date_source {
-                    lines.push(format!("    * date source: {source:?}"));
-                }
-                lines.push(format!("    - {}", src.display()));
-                lines.push(format!("    > {}", path.display()));
-            }
-            Action::Rename { path } => {
-                lines.push("  rename".to_string());
-                lines.push(format!("    - {}", src.display()));
-                lines.push(format!("    + {}", path.display()));
-            }
+    for (src, action) in &plan.changes {
+        let (verb, dst) = describe(src, action);
+        lines.push(format!("  {verb}"));
+        if let Some(source) = action.date_source {
+            lines.push(format!("    * date source: {source:?}"));
         }
+        let marker = if action.kind(src) == ChangeKind::Rename {
+            '+'
+        } else {
+            '>'
+        };
+        lines.push(format!("    - {}", src.display()));
+        lines.push(format!("    {marker} {}", dst.display()));
     }
     text_of(&lines)
 }
@@ -70,15 +75,12 @@ mod tests {
 
     fn rename(plan: &mut Plan, src: &str, dst: &str) {
         let path = PathBuf::from(dst);
-        plan.insert(PathBuf::from(src), Action::Rename { path });
+        plan.insert(PathBuf::from(src), path, None);
     }
 
     fn move_to(plan: &mut Plan, src: &str, dir: &str) {
-        let action = Action::Move {
-            date_source: Some(DateSource::Path),
-            path: PathBuf::from(dir),
-        };
-        plan.insert(PathBuf::from(src), action);
+        let dst = Path::new(dir).join(Path::new(src).file_name().unwrap());
+        plan.insert(PathBuf::from(src), dst, Some(DateSource::Path));
     }
 
     #[test]

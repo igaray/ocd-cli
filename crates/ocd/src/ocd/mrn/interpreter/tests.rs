@@ -68,8 +68,8 @@ fn digest_is_lazy_and_local_to_each_source_and_evaluation() {
         let plan = interpreter
             .evaluate(&program, vec!["A.txt".into(), "B.txt".into()])
             .unwrap();
-        assert_eq!(plan.actions[Path::new("A.txt")].path(), Path::new(a));
-        assert_eq!(plan.actions[Path::new("B.txt")].path(), Path::new(b));
+        assert_eq!(plan.changes[Path::new("A.txt")].destination, Path::new(a));
+        assert_eq!(plan.changes[Path::new("B.txt")].destination, Path::new(b));
     }
     assert!(script.hashes.is_empty());
 }
@@ -88,7 +88,7 @@ fn nonmatches_skip_effects_and_reorder_uses_the_current_stem() {
     )
     .unwrap();
     assert_eq!(
-        plan.actions[Path::new("artistAlbumSong.mp3")].path(),
+        plan.changes[Path::new("artistAlbumSong.mp3")].destination,
         Path::new("042-song_artist.mp3")
     );
 }
@@ -138,7 +138,7 @@ fn executing_a_plan_does_not_repeat_effects() {
     )
     .unwrap();
     let destination = dir.path().join("007-track.txt");
-    assert_eq!(plan.actions[&source].path(), destination);
+    assert_eq!(plan.changes[&source].destination, destination);
     assert!(script.numbers.is_empty());
     plan.execute(&mut crate::ocd::journal::Journal::default())
         .unwrap();

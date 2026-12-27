@@ -4,7 +4,7 @@ use super::pattern_match;
 use super::program::{Instruction, Program};
 use super::transform::{apply_delete, apply_insert, apply_interactive_reorder, apply_replace};
 use crate::ocd::output::Output;
-use crate::ocd::plan::{Action, Plan};
+use crate::ocd::plan::Plan;
 use anyhow::Result;
 use std::path::PathBuf;
 mod effects;
@@ -54,9 +54,7 @@ impl Interpreter<'_> {
         let mut plan = Plan::new();
         for WorkingFile { source, name, .. } in working {
             let path = name.replace_in(&source)?;
-            if path != source {
-                plan.insert(source, Action::Rename { path });
-            }
+            plan.insert(source, path, None);
         }
         Ok(plan)
     }
