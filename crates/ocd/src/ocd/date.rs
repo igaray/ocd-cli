@@ -71,6 +71,9 @@ pub enum DateSource {
     Filesystem,
 }
 
+pub const DEFAULT_SOURCES: [DateSource; 3] =
+    [DateSource::Path, DateSource::Exif, DateSource::Filesystem];
+
 /// Returns the first date, or an error if the first candidate is invalid.
 pub fn regex_date(haystack: &str) -> Result<Option<NaiveDate>> {
     let Some(capture) = datefinder_regex()?.captures(haystack) else {

@@ -3,7 +3,7 @@
 //! This command implements a small interpreter with a number of shortcuts to
 //! common filename manipulation actions.
 
-use crate::ocd::date::{DateSource, IMAGE_EXTENSIONS};
+use crate::ocd::date::{DEFAULT_SOURCES, IMAGE_EXTENSIONS};
 use crate::ocd::execution::Execution;
 use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::args::MassRenameArgs;
@@ -44,8 +44,17 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     {
         anyhow::bail!("interactive reorder (`o`) cannot be used with --noui");
     }
-    if !config.extensions.is_empty() && !matches!(config.mode, crate::ocd::options::Mode::Files) {
-        anyhow::bail!("--extensions requires --mode files");
+    if !matches!(config.mode, crate::ocd::options::Mode::Files) {
+        if program
+            .instructions()
+            .iter()
+            .any(|op| matches!(op, program::Instruction::DateSort(_)))
+        {
+            anyhow::bail!("date sorting (`tss`) requires --mode files");
+        }
+        if !config.extensions.is_empty() {
+            anyhow::bail!("--extensions requires --mode files");
+        }
     }
     let output = Output::new(config.verbosity());
     output.program(&program);
@@ -67,13 +76,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         .ordering
         .ordered(&files, config.mode, &IMAGE_EXTENSIONS, |path| {
             Ok(dates
-                .find(
-                    &mut interpreter,
-                    path,
-                    &[DateSource::Path, DateSource::Exif, DateSource::Filesystem],
-                    None,
-                    None,
-                )?
+                .find(&mut interpreter, path, &DEFAULT_SOURCES, None, None)?
                 .map(|(_, day)| day))
         })?;
     let plan = interpreter
