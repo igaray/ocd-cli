@@ -7,12 +7,28 @@ use std::path::Path;
 
 #[derive(Default)]
 struct Script {
+    exif: VecDeque<(&'static str, Option<chrono::NaiveDate>)>,
+    filesystem: VecDeque<(&'static str, Option<chrono::NaiveDate>)>,
     hashes: VecDeque<(&'static str, Result<String>)>,
     numbers: VecDeque<(RangeInclusive<usize>, usize)>,
     answers: VecDeque<(&'static str, Result<String>)>,
 }
 
 impl Effects for Script {
+    fn exif_date(&mut self, source: &Path) -> Option<chrono::NaiveDate> {
+        let (expected, day) = self.exif.pop_front().expect("unexpected EXIF lookup");
+        assert_eq!(source, Path::new(expected));
+        day
+    }
+    fn filesystem_date(&mut self, source: &Path) -> Option<chrono::NaiveDate> {
+        let (expected, day) = self
+            .filesystem
+            .pop_front()
+            .expect("unexpected filesystem lookup");
+        assert_eq!(source, Path::new(expected));
+        day
+    }
+
     fn sha256(&mut self, source: &Path) -> Result<String> {
         let (expected, value) = self.hashes.pop_front().expect("unexpected hash");
         anyhow::ensure!(

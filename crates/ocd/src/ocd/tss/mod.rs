@@ -3,9 +3,10 @@
 //! This command sorts image files into folders named after a date extracted from the image.
 
 use crate::ocd::date::DateSource;
-use crate::ocd::date::{IMAGE_EXTENSIONS, find_date};
+use crate::ocd::date::IMAGE_EXTENSIONS;
 use crate::ocd::execution::Execution;
 use crate::ocd::execution::carry_out;
+use crate::ocd::mrn::interpreter::{Dates, Interpreter, SystemEffects};
 use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use crate::ocd::output::Output;
@@ -104,20 +105,25 @@ fn create_plan(config: &TimeStampSortArgs, output: &Output) -> Result<Plan> {
     // Creation order needs the same date as the destination. Don't read EXIF
     // twice, or fall back to the default sources over a user's --source.
     let mut dates = std::collections::HashMap::new();
+    let mut cache = Dates::default();
+    let mut interpreter = Interpreter {
+        output,
+        effects: &mut SystemEffects::default(),
+    };
+    let mut lookup =
+        |path: &std::path::Path| cache.find(&mut interpreter, path, &sources, None, None);
     let files = config.ordering.ordered(
         &files,
         crate::ocd::options::Mode::Files,
         &config.extensions,
         |path| {
-            let date = find_date(path, &sources, output)?;
+            let date = lookup(path)?;
             dates.insert(path.to_owned(), date);
             Ok(date.map(|(_, day)| day))
         },
     )?;
     Ok(plan_moves(output, &config.traversal.dir, files, |path| {
-        dates
-            .remove(path)
-            .map_or_else(|| find_date(path, &sources, output), Ok)
+        dates.remove(path).map_or_else(|| lookup(path), Ok)
     })?
     .with_git(config.git))
 }

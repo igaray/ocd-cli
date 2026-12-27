@@ -16,29 +16,7 @@ use regex::Regex;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use crate::ocd::output::Output;
-
 pub const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "tif", "tiff", "webp", "png"];
-
-/// Stop at the first usable date or error. Missing metadata is not an error.
-pub fn find_date(
-    path: &Path,
-    sources: &[DateSource],
-    output: &Output,
-) -> Result<Option<(DateSource, NaiveDate)>> {
-    for source in sources {
-        let date = match source {
-            DateSource::Path => working_path_date(path, None, None)?,
-            DateSource::Exif => exif_date(path),
-            DateSource::Filesystem => metadata_date(path),
-        };
-        output.date_lookup(path, *source, date.map(|(_, day)| day));
-        if date.is_some() {
-            return Ok(date);
-        }
-    }
-    Ok(None)
-}
 
 #[derive(Clone, Copy)]
 enum CaptureMode {
@@ -193,14 +171,14 @@ pub fn working_path_date(
 
 /// Reads the primary EXIF `DateTimeOriginal` tag. Missing or unreadable
 /// metadata leaves the next date source available.
-pub fn exif_date(path: &Path) -> Option<(DateSource, NaiveDate)> {
+pub fn exif_date(path: &Path) -> Option<NaiveDate> {
     let file = std::fs::File::open(path).ok()?;
     let mut bufreader = std::io::BufReader::new(&file);
     let exif = exif::Reader::new()
         .read_from_container(&mut bufreader)
         .ok()?;
     let field = exif.get_field(Tag::DateTimeOriginal, In::PRIMARY)?;
-    Some((DateSource::Exif, parse_exif_date(&field.value)?))
+    parse_exif_date(&field.value)
 }
 
 /// Prefer the EXIF timestamp format, but accept nonstandard camera dates.
@@ -223,11 +201,11 @@ fn parse_exif_date(value: &Value) -> Option<NaiveDate> {
 /// The date a file was created, from the filesystem metadata, in the machine's
 /// local time. `None` when the file was created today: such a file was most
 /// likely just copied, so its original creation date is lost.
-pub fn metadata_date(path: &Path) -> Option<(DateSource, NaiveDate)> {
+pub fn metadata_date(path: &Path) -> Option<NaiveDate> {
     let created = std::fs::metadata(path).ok()?.created().ok()?;
     let created = chrono::DateTime::<chrono::Local>::from(created).naive_local();
     let now = chrono::Local::now().naive_local();
-    Some((DateSource::Filesystem, earlier_day(created, now)?))
+    earlier_day(created, now)
 }
 
 /// The date of `created`, unless it falls on the same calendar day as `now`.

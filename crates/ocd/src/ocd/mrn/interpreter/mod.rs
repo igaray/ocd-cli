@@ -7,8 +7,11 @@ use crate::ocd::output::Output;
 use crate::ocd::plan::Plan;
 use anyhow::Result;
 use std::path::PathBuf;
+mod dates;
+pub use dates::Dates;
 mod effects;
-pub(super) use effects::{Effects, SystemEffects};
+pub(super) use effects::Effects;
+pub use effects::SystemEffects;
 
 pub(super) struct WorkingFile {
     pub source: PathBuf,
@@ -26,7 +29,7 @@ impl WorkingFile {
     }
 }
 
-pub(super) struct Interpreter<'a> {
+pub struct Interpreter<'a> {
     pub output: &'a Output,
     pub effects: &'a mut dyn Effects,
 }
