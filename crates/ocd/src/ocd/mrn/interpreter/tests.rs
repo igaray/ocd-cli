@@ -281,3 +281,38 @@ fn invalid_working_date_aborts_before_fallback() {
             .contains("invalid calendar date")
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn date_sort_never_decodes_an_opaque_basename() {
+    use std::os::unix::ffi::OsStrExt;
+    let filename = std::ffi::OsStr::from_bytes(b"image-\xff.jpg");
+    let path = Path::new("photos/20240229").join(filename);
+    let mut file = WorkingFile {
+        source: path.clone(),
+        name: None,
+        digest: None,
+        folder: Some((
+            DateSource::Exif,
+            NaiveDate::from_ymd_opt(2021, 3, 15).unwrap(),
+        )),
+    };
+    let mut interpreter = Interpreter {
+        output: &Output::new(Verbosity::Silent),
+        effects: &mut Script::default(),
+    };
+    interpreter
+        .date_sort(
+            Path::new("photos"),
+            &mut file,
+            &[DateSource::Path],
+            &mut Dates::default(),
+        )
+        .unwrap();
+    let mut plan = Plan::new();
+    file.finish(Path::new("photos"), &mut plan).unwrap();
+    assert_eq!(
+        plan.changes[&path].destination,
+        Path::new("photos/2021-03-15").join(filename)
+    );
+}
