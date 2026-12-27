@@ -9,7 +9,6 @@ use crate::ocd::files::move_path;
 use crate::ocd::journal::Journal;
 use anyhow::Result;
 use indexmap::IndexMap;
-use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -82,11 +81,11 @@ impl Plan {
         }
     }
 
-    pub(crate) fn final_destinations(&self) -> BTreeMap<PathBuf, PathBuf> {
+    /// Borrow the same complete paths for preflight and undo validation.
+    pub(crate) fn final_destinations(&self) -> impl Iterator<Item = (&Path, &Path)> {
         self.changes
             .iter()
-            .map(|(src, change)| (src.clone(), change.destination.clone()))
-            .collect()
+            .map(|(src, change)| (src.as_path(), change.destination.as_path()))
     }
 
     /// Whether the plan moves files with `git mv`.

@@ -73,8 +73,8 @@ fn undo_is_possible(plan: &Plan) -> Result<()> {
         bail!("{UNDO_SCRIPT} already exists; move it away or run without --undo");
     }
     for (src, dst) in plan.final_destinations() {
-        shell_quoted(&src).context("cannot write an undo script")?;
-        shell_quoted(&dst).context("cannot write an undo script")?;
+        shell_quoted(src).context("cannot write an undo script")?;
+        shell_quoted(dst).context("cannot write an undo script")?;
     }
     Ok(())
 }

@@ -10,14 +10,14 @@ use anyhow::Result;
 use anyhow::bail;
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::path::PathBuf;
+type Destinations<'a> = BTreeMap<&'a Path, &'a Path>;
 
 /// The most problems listed in one error.
 const REPORT_LIMIT: usize = 10;
 
 /// Fails when executing `plan` could overwrite or lose a file.
 pub fn check(plan: &Plan) -> Result<()> {
-    let moves = plan.final_destinations();
+    let moves = plan.final_destinations().collect();
     let mut problems = conflicts(&moves);
     problems.extend(occupied(&moves));
     if problems.is_empty() {
@@ -36,7 +36,7 @@ pub fn check(plan: &Plan) -> Result<()> {
 
 /// The problems that follow from the plan alone, without looking at the disk.
 /// `moves` maps every source to its final destination.
-fn conflicts(moves: &BTreeMap<PathBuf, PathBuf>) -> Vec<String> {
+fn conflicts(moves: &Destinations<'_>) -> Vec<String> {
     let mut problems = Vec::new();
 
     // Two sources with one destination: the second rename replaces the first file.
@@ -84,7 +84,7 @@ fn conflicts(moves: &BTreeMap<PathBuf, PathBuf>) -> Vec<String> {
 
 /// The destinations that already exist on disk and belong to another file.
 /// A destination the plan also renames is reported by [`conflicts`] instead.
-fn occupied(moves: &BTreeMap<PathBuf, PathBuf>) -> Vec<String> {
+fn occupied(moves: &Destinations<'_>) -> Vec<String> {
     moves
         .iter()
         .filter(|(src, dst)| !moves.contains_key(*dst) && is_other_file(src, dst))
@@ -113,10 +113,11 @@ fn quoted(path: &Path) -> String {
 mod tests {
     use super::*;
 
-    fn moves(pairs: &[(&str, &str)]) -> BTreeMap<PathBuf, PathBuf> {
+    use std::path::PathBuf;
+    fn moves<'a>(pairs: &[(&'a str, &'a str)]) -> Destinations<'a> {
         pairs
             .iter()
-            .map(|(src, dst)| (PathBuf::from(src), PathBuf::from(dst)))
+            .map(|&(src, dst)| (Path::new(src), Path::new(dst)))
             .collect()
     }
 
@@ -181,11 +182,14 @@ mod tests {
         for name in ["a", "taken"] {
             std::fs::write(at(name), "").unwrap();
         }
-        let free: BTreeMap<_, _> = [(at("a"), at("free"))].into();
+        let (src, dst) = (at("a"), at("free"));
+        let free = Destinations::from([(src.as_path(), dst.as_path())]);
         assert_eq!(occupied(&free), Vec::<String>::new());
-        let stays: BTreeMap<_, _> = [(at("a"), at("a"))].into();
+        let (src, dst) = (at("a"), at("a"));
+        let stays = Destinations::from([(src.as_path(), dst.as_path())]);
         assert_eq!(occupied(&stays), Vec::<String>::new());
-        let taken: BTreeMap<_, _> = [(at("a"), at("taken"))].into();
+        let (src, dst) = (at("a"), at("taken"));
+        let taken = Destinations::from([(src.as_path(), dst.as_path())]);
         assert_eq!(occupied(&taken).len(), 1);
     }
 
@@ -196,7 +200,8 @@ mod tests {
         let at = |name: &str| root.path().join(name);
         std::fs::write(at("a"), "").unwrap();
         std::os::unix::fs::symlink(at("nowhere"), at("link")).unwrap();
-        let plan: BTreeMap<_, _> = [(at("a"), at("link"))].into();
+        let (src, dst) = (at("a"), at("link"));
+        let plan = Destinations::from([(src.as_path(), dst.as_path())]);
         assert_eq!(occupied(&plan).len(), 1);
     }
 
