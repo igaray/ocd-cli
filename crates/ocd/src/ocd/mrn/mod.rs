@@ -44,13 +44,16 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     {
         anyhow::bail!("interactive reorder (`o`) cannot be used with --noui");
     }
+    if !config.extensions.is_empty() && !matches!(config.mode, crate::ocd::options::Mode::Files) {
+        anyhow::bail!("--extensions requires --mode files");
+    }
     let output = Output::new(config.verbosity());
     output.program(&program);
 
     let files = crate::ocd::selection::Selection {
         mode: config.mode,
         glob: config.glob.as_deref(),
-        extensions: &[],
+        extensions: &config.extensions,
         skip_hidden: false,
         follow_file_links: false,
     }

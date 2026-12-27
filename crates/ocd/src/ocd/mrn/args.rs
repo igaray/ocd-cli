@@ -56,6 +56,11 @@ pub struct MassRenameArgs {
     #[arg(long)]
     pub(super) mode: Mode,
 
+    /// Select files by original final extension (files mode only). Repeat or
+    /// separate with commas. One leading dot is optional; ASCII case is ignored.
+    #[arg(long,value_delimiter=',',value_parser=crate::ocd::selection::parse_extension)]
+    pub(super) extensions: Vec<String>,
+
     #[arg(help = r#"The rewrite rules to apply to filenames.
 The value is a comma-separated list of the following rules:
 s [case [separator]] Sanitize without arguments; case alone preserves separators

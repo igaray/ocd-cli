@@ -81,3 +81,93 @@ fn mrn_includes_hidden_descendants_and_glob_still_supersedes_recurse() {
         ]
     );
 }
+
+#[test]
+fn extensions_apply_before_date_lookup_numbering_and_extension_changes() {
+    let dir = tree(&[
+        "A.TXT",
+        "B.md",
+        "C.txt.bak",
+        "D.20230231.jpg",
+        "E.notxt",
+        "F",
+    ]);
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--extensions",
+            ".txt,LOG",
+            "--extensions",
+            "mD",
+            "--sort",
+            "created",
+            "--yes",
+            "s l,em 'dat'",
+        ])
+        .assert()
+        .success();
+    assert_eq!(
+        listing(&dir),
+        [
+            "C.txt.bak",
+            "D.20230231.jpg",
+            "E.notxt",
+            "F",
+            "a.dat",
+            "b.dat"
+        ]
+    );
+}
+
+#[test]
+fn glob_and_extensions_intersect_without_filtering_parent_directories() {
+    let dir = tree(&[
+        "sub/keep.txt",
+        "sub/keep.md",
+        "sub/miss.txt",
+        "sub/keep2.TXT",
+    ]);
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--extensions",
+            "txt",
+            "--yes",
+            "p '{X}' '{sng}'",
+            "sub/keep*",
+        ])
+        .assert()
+        .success();
+    assert_eq!(
+        listing(&dir),
+        [
+            "sub/",
+            "sub/1.txt",
+            "sub/2.TXT",
+            "sub/keep.md",
+            "sub/miss.txt"
+        ]
+    );
+}
+
+#[test]
+fn extension_filters_reject_invalid_lists_and_non_file_modes() {
+    let dir = tree(&["dir.txt/A.txt"]);
+    for value in ["", ".", "jpg,,png", "tar.gz", "bad/path", "bad\\path"] {
+        ocd(&dir)
+            .args(["mrn", "--extensions", value, "s l"])
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains("--extensions"));
+    }
+    for mode in ["directories", "all"] {
+        ocd(&dir)
+            .args(["mrn", "--mode", mode, "--extensions", "txt", "--yes", "s l"])
+            .assert()
+            .code(1)
+            .stderr(predicate::str::contains(
+                "--extensions requires --mode files",
+            ));
+    }
+    assert_eq!(listing(&dir), ["dir.txt/", "dir.txt/A.txt"]);
+}
