@@ -4,19 +4,8 @@
 use clap::crate_version;
 use std::process::Command;
 
-fn main() {
-    // Set up LALRPOP.
-    let lalrpop_config = lalrpop::Configuration::new()
-        .log_verbose()
-        .process_current_dir();
-    match lalrpop_config {
-        Ok(x) => {
-            println!("LALRPOP build ran correctly:\n{x:?}");
-        }
-        Err(e) => {
-            eprintln!("Error while running LALRPOP during build: {e:?}");
-        }
-    }
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    lalrpop::Configuration::new().process_current_dir()?;
 
     // Append the current git commit hash to the version. Without git, or
     // outside a git checkout (for example a published crate), the version is
@@ -34,4 +23,5 @@ fn main() {
         |hash| format!("{}-{}", crate_version!(), hash),
     );
     println!("cargo:rustc-env=VERSION_STR={version_string}");
+    Ok(())
 }
