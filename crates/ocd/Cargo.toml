@@ -23,36 +23,32 @@ path = "src/main.rs"
 lalrpop.workspace = true
 
 [dependencies]
-indexmap.workspace = true
 anyhow.workspace = true
+ariadne.workspace = true
 chrono.workspace = true
 clap.workspace = true
 dateparser.workspace = true
 dialoguer.workspace = true
 dlurl.workspace = true
+futures.workspace = true
 glob.workspace = true
+indexmap.workspace = true
+indicatif.workspace = true
+kamadak-exif.workspace = true
 lalrpop-util.workspace = true
 logos.workspace = true
-regex.workspace = true
-tracing.workspace = true
-walkdir.workspace = true
-ariadne.workspace = true
 rand.workspace = true
-futures.workspace = true
-indicatif.workspace = true
+regex.workspace = true
 reqwest.workspace = true
 same-file.workspace = true
 scraper.workspace = true
-tempfile.workspace = true
-tokio.workspace = true
-url.workspace = true
-
-# image processing
-kamadak-exif.workspace = true
-
-# string wrangling
 sha2.workspace = true
 strum_macros.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+walkdir.workspace = true
 
 [dev-dependencies]
 assert_cmd.workspace = true
