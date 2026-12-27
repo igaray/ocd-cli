@@ -399,7 +399,7 @@ The future UI must reevaluate from original paths when settings change.
 
 Keep both commands. Each sub-phase gets its own PR and review.
 
-1. **7C.1 — Final destinations.** Store an ordered map of original paths to
+1. **7C.1 — Final destinations (done).** Store an ordered map of original paths to
    complete final paths and optional date provenance. Derive rename, move or
    both. Omit identities. Check directory conflicts before preview, execute one
    move per change and journal only completed effects.

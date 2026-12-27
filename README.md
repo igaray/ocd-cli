@@ -531,7 +531,9 @@ This includes out-of-range months and days such as `2024-13-01` or `2024-01-32`.
 TSS groups files in `YYYY-MM-DD` directories directly under the selected
 root, even during recursive sorts. Files already in their destination
 directory are left alone. If a different file would overwrite one of them,
-TSS rejects the whole plan, including in `--dry-run`.
+TSS rejects the whole plan, including in `--dry-run`. A required date folder
+must be absent or an existing directory, not a regular file or symbolic link.
+OCD checks these folders before displaying the plan or moving any files.
 
 ## PKB: Personal Knowledge Base Utilities
 

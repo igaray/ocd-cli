@@ -33,7 +33,7 @@ TODO:
     - rename of "index.md" to "./"
   - [ ] BUG better error message when strings are double quoted instead of single-quoted. in general, review when 'invalid token' is printed and see if more context can be provided
   - [ ] Consolidate MRN/TSS implementation (#47); retain both commands
-    - Unify complete final destinations, preflight and execution (7C.1).
+    - [x] Unify complete final destinations, preflight and execution (7C.1).
     - Use Instruction::DateSort behind standalone TSS and the MRN tss instruction (7C.3–4).
     - Assess shared traversal, depth limits and glob filtering while retaining command defaults.
     - Preserve directory tracking, preflight, execution and undo.
