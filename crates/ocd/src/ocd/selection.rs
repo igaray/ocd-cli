@@ -73,6 +73,8 @@ impl Selection<'_> {
         let walker = WalkDir::new(dir)
             .min_depth(1)
             .max_depth(traversal.depth())
+            // Creation sorting may resolve dates (or fail) before final ordering.
+            .sort_by_file_name()
             .into_iter()
             .filter_entry(|entry| !self.skip_hidden || !crate::ocd::files::is_hidden(entry.path()));
         let mut files = Vec::new();

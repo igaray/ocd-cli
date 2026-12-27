@@ -83,7 +83,7 @@ fn mrn_includes_hidden_descendants_and_glob_still_supersedes_recurse() {
 }
 
 #[test]
-fn extensions_apply_before_date_lookup_numbering_and_extension_changes() {
+fn extensions_apply_before_date_lookup_and_extension_changes() {
     let dir = tree(&[
         "A.TXT",
         "B.md",
@@ -170,4 +170,58 @@ fn extension_filters_reject_invalid_lists_and_non_file_modes() {
             ));
     }
     assert_eq!(listing(&dir), ["dir.txt/", "dir.txt/A.txt"]);
+}
+
+#[test]
+fn bounded_tss_prunes_hidden_descendants_but_accepts_an_explicit_hidden_root() {
+    let dir = tree(&[
+        ".root/ok/20240229.jpg",
+        ".root/.bad/20240231.jpg",
+        ".root/.20240231.jpg",
+        ".root/20240231.txt",
+    ]);
+    ocd(&dir)
+        .args([
+            "tss",
+            "--dir",
+            ".root",
+            "--max-depth",
+            "2",
+            "--source",
+            "path",
+            "--yes",
+        ])
+        .assert()
+        .success();
+    assert!(dir.path().join(".root/2024-02-29/20240229.jpg").exists());
+    assert!(dir.path().join(".root/.bad/20240231.jpg").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn walks_do_not_descend_through_directory_links_and_file_link_selection_is_preserved() {
+    use std::os::unix::fs::symlink;
+    let dir = tree(&[]);
+    let outside = tree(&["20240231.jpg"]);
+    symlink(outside.path(), dir.path().join("other")).unwrap();
+    symlink(
+        outside.path().join("20240231.jpg"),
+        dir.path().join("20240229.jpg"),
+    )
+    .unwrap();
+    ocd(&dir)
+        .args(["mrn", "--recurse", "--dry-run", "i 0 'x'"])
+        .assert()
+        .success()
+        .stdout("");
+    ocd(&dir)
+        .args(["mrn", "--dry-run", "i 0 'x'", "*.jpg"])
+        .assert()
+        .success()
+        .stdout("rename 20240229.jpg to x20240229.jpg\n");
+    ocd(&dir)
+        .args(["tss", "--recurse", "--source", "path", "--dry-run"])
+        .assert()
+        .success()
+        .stdout("move ./20240229.jpg to ./2024-02-29\n");
 }
