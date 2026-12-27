@@ -30,13 +30,41 @@ pub(super) mod program;
 mod program_tests;
 mod style;
 mod transform;
+mod tui;
+use std::path::{Path, PathBuf};
 #[cfg(test)]
 mod transform_tests;
 
 pub fn run(config: &MassRenameArgs) -> Result<()> {
-    // Parse instructions
-    let program = parse_program(&config.input)
-        .map_err(|diagnostic| anyhow!(diagnostic.render(&config.input, color_on_stderr())))?;
+    if !config.noui && !config.batch {
+        return tui::run(config);
+    }
+    let input = config
+        .input
+        .as_deref()
+        .ok_or_else(|| anyhow!("batch mode requires a program"))?;
+    let program = parse_program(input).map_err(|d| anyhow!(d.render(input, color_on_stderr())))?;
+    validate(config, &program)?;
+    let output = Output::new(config.verbosity());
+    output.program(&program);
+    let mut interpreter = Interpreter {
+        output: &output,
+        effects: &mut SystemEffects::default(),
+    };
+    let mut dates = interpreter::Dates::default();
+    let files = discover(config, &mut interpreter, &mut dates)?;
+    let plan = interpreter
+        .evaluate_at(root(config), &program, files, dates)?
+        .with_git(config.git);
+    let options = Execution {
+        dry_run: config.dry_run,
+        undo: config.undo,
+        yes: config.yes,
+    };
+    carry_out(&plan, &output, options)
+}
+
+fn validate(config: &MassRenameArgs, program: &Program) -> Result<()> {
     if config.noui
         && program
             .instructions()
@@ -56,9 +84,14 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
             anyhow::bail!("--extensions requires --mode files");
         }
     }
-    let output = Output::new(config.verbosity());
-    output.program(&program);
+    Ok(())
+}
 
+fn discover(
+    config: &MassRenameArgs,
+    interpreter: &mut Interpreter<'_>,
+    dates: &mut interpreter::Dates,
+) -> Result<Vec<PathBuf>> {
     let files = crate::ocd::selection::Selection {
         mode: config.mode,
         glob: config.glob.as_deref(),
@@ -67,35 +100,24 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         follow_file_links: false,
     }
     .entries(&config.traversal)?;
-    let mut interpreter = Interpreter {
-        output: &output,
-        effects: &mut SystemEffects::default(),
-    };
-    let mut dates = interpreter::Dates::default();
-    let files = config
+    config
         .ordering
         .ordered(&files, config.mode, &IMAGE_EXTENSIONS, |path| {
             Ok(dates
-                .find(&mut interpreter, path, &DEFAULT_SOURCES, None, None)?
+                .find(interpreter, path, &DEFAULT_SOURCES, None, None)?
                 .map(|(_, day)| day))
-        })?;
+        })
+}
+
+fn root(config: &MassRenameArgs) -> &Path {
     // glob drops a leading "./" from relative results. Use the same spelling
     // for destinations so an already sorted file stays a no-op.
     let root = config.traversal.dir.as_path();
-    let root = if config.glob.is_some() {
+    if config.glob.is_some() {
         root.strip_prefix(".").unwrap_or(root)
     } else {
         root
-    };
-    let plan = interpreter
-        .evaluate_at(root, &program, files, dates)?
-        .with_git(config.git);
-    let options = Execution {
-        dry_run: config.dry_run,
-        undo: config.undo,
-        yes: config.yes,
-    };
-    carry_out(&plan, &output, options)
+    }
 }
 
 /// Parses a rule string such as `"s l,r s u"` into a program.

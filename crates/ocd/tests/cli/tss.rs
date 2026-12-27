@@ -462,7 +462,14 @@ fn created_order_uses_the_same_sources_as_the_destination() {
         .success()
         .stdout("move ./b-20230101.tiff to ./2023-01-01\nmove ./a-20240101.tiff to ./2024-01-01\n");
     ocd(&dir)
-        .args(["mrn", "--sort", "created", "--dry-run", "p '{X}' '{sng}'"])
+        .args([
+            "mrn",
+            "--noui",
+            "--sort",
+            "created",
+            "--dry-run",
+            "p '{X}' '{sng}'",
+        ])
         .assert()
         .success()
         .stdout("rename ./b-20230101.tiff to ./1.tiff\nrename ./a-20240101.tiff to ./2.tiff\n");
@@ -527,7 +534,7 @@ fn date_sort_uses_the_specified_priority_even_after_creation_ordering() {
         ("tss p e", "2024-02-29"),
     ] {
         ocd(&dir)
-            .args(["mrn", "--dry-run", "--sort", "created", rules])
+            .args(["mrn", "--noui", "--dry-run", "--sort", "created", rules])
             .assert()
             .success()
             .stdout(format!("move ./{image} to ./{expected}\n"));
@@ -535,6 +542,7 @@ fn date_sort_uses_the_specified_priority_even_after_creation_ordering() {
     ocd(&dir)
         .args([
             "mrn",
+            "--noui",
             "--sort",
             "created",
             "--yes",

@@ -45,6 +45,12 @@ pub struct SortOptions {
     case_sensitive: bool,
 }
 
+impl SortOptions {
+    pub(super) fn label(&self) -> String {
+        format!("{:?} {}", self.sort, if self.reverse { '↓' } else { '↑' })
+    }
+}
+
 struct Entry {
     path: PathBuf,
     directory: bool,

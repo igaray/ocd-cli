@@ -42,9 +42,13 @@ pub struct MassRenameArgs {
 
     #[arg(
         long,
-        help = "Reject interactive reorder (o). Use --yes separately to skip confirmation."
+        help = "Run without the TUI or reorder prompts. Use --yes to skip confirmation."
     )]
     pub(super) noui: bool,
+
+    /// Run without the TUI, allowing interactive reorder (o).
+    #[arg(long, conflicts_with = "noui")]
+    pub(super) batch: bool,
 
     #[arg(help = "Rename files by calling `git mv`")]
     #[arg(long)]
@@ -81,9 +85,10 @@ em <extension>       Change the extension, or add it if the file has none.
 er                   Remove the extension.
 tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
                      p path, e EXIF, f filesystem. Default: p e f.
-o                    Interactive reorder, see documentation on use.
+o                    Interactive reorder (requires --batch).
 p <match> <replace>  Pattern match, see documentation on use."#)]
-    pub(super) input: String,
+    #[arg(required_if_eq_any = [("noui", "true"), ("batch", "true")])]
+    pub(super) input: Option<String>,
 
     #[arg(
         help = r#"Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.

@@ -68,7 +68,7 @@ pub fn carry_out(plan: &Plan, output: &Output, options: Execution) -> Result<()>
 
 /// Fails, before anything is changed, when an undo script could not be
 /// written afterwards: one already exists, or a path cannot be written to it.
-fn undo_is_possible(plan: &Plan) -> Result<()> {
+pub(super) fn undo_is_possible(plan: &Plan) -> Result<()> {
     if Path::new(UNDO_SCRIPT).symlink_metadata().is_ok() {
         bail!("{UNDO_SCRIPT} already exists; move it away or run without --undo");
     }

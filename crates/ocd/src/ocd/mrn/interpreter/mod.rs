@@ -94,9 +94,10 @@ impl Interpreter<'_> {
                 source,
             });
         }
-        for instruction in program.instructions() {
+        for (step, instruction) in program.instructions().iter().enumerate() {
             let mut matched = 0;
             for (index, file) in working.iter_mut().enumerate() {
+                self.effects.begin_file(step, index);
                 self.apply_instruction(root, &mut dates, index, &mut matched, instruction, file)?;
             }
         }

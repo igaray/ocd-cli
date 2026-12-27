@@ -26,6 +26,9 @@ clap.workspace = true
 [dependencies]
 indexmap.workspace = true
 anyhow.workspace = true
+ratatui.workspace = true
+crossterm.workspace = true
+unicode-width.workspace = true
 chrono.workspace = true
 clap.workspace = true
 dateparser.workspace = true

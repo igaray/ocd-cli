@@ -22,7 +22,7 @@ fn run_undo(dir: &assert_fs::TempDir) {
 fn undo_restores_the_original_word_boundaries() {
     let dir = tree(&["XMLHttpRequest007.TXT"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--undo", "s l u"])
+        .args(["mrn", "--noui", "--yes", "--undo", "s l u"])
         .assert()
         .success();
     dir.child("xml_http_request_007.TXT")
@@ -35,7 +35,7 @@ fn undo_restores_the_original_word_boundaries() {
 fn undo_script_reverses_renames_last_first() {
     let dir = tree(&["One File.txt", "Two File.txt"]);
     ocd(&dir)
-        .args(["mrn", "-v", "--yes", "--undo", "r s u"])
+        .args(["mrn", "--noui", "-v", "--yes", "--undo", "r s u"])
         .assert()
         .success()
         .stdout(predicate::str::contains("Creating undo script.\n"));
@@ -83,7 +83,7 @@ fn names_with_shell_characters_survive_the_round_trip() {
     let name = "it's \"$HOME\" `x`.txt";
     let dir = tree(&[name]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--undo", "i 0 'new '"])
+        .args(["mrn", "--noui", "--yes", "--undo", "i 0 'new '"])
         .assert()
         .success();
     assert_eq!(
@@ -99,7 +99,7 @@ fn an_existing_undo_script_is_not_overwritten() {
     let dir = tree(&["One File.txt"]);
     dir.child("undo.sh").write_str("precious\n").unwrap();
     ocd(&dir)
-        .args(["mrn", "--silent", "--yes", "--undo", "r s u"])
+        .args(["mrn", "--noui", "--silent", "--yes", "--undo", "r s u"])
         .assert()
         .code(1)
         .stdout("")
@@ -112,7 +112,7 @@ fn an_existing_undo_script_is_not_overwritten() {
 fn nothing_to_do_writes_no_undo_script() {
     let dir = tree(&["fine.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--undo", "r s u"])
+        .args(["mrn", "--noui", "--yes", "--undo", "r s u"])
         .assert()
         .success();
     dir.child("undo.sh").assert(predicate::path::missing());
@@ -122,7 +122,7 @@ fn nothing_to_do_writes_no_undo_script() {
 fn dry_run_does_not_create_an_undo_script() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--dry-run", "--undo", "r s u"])
+        .args(["mrn", "--noui", "--dry-run", "--undo", "r s u"])
         .assert()
         .success();
     dir.child("undo.sh").assert(predicate::path::missing());
@@ -133,7 +133,7 @@ fn dry_run_does_not_create_an_undo_script() {
 fn declining_the_confirmation_does_not_create_an_undo_script() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--undo", "r s u"])
+        .args(["mrn", "--noui", "--undo", "r s u"])
         .assert()
         .success();
     dir.child("undo.sh").assert(predicate::path::missing());
@@ -151,7 +151,7 @@ fn after_a_failure_the_undo_script_covers_only_what_was_done() {
     let set_mode = |mode| std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(mode));
     set_mode(0o555).unwrap();
     let assert = ocd(&dir)
-        .args(["mrn", "--yes", "--undo", "--recurse", "r s u"])
+        .args(["mrn", "--noui", "--yes", "--undo", "--recurse", "r s u"])
         .assert();
     set_mode(0o755).unwrap();
     assert.code(1).stderr(predicate::str::starts_with(
@@ -169,7 +169,7 @@ fn after_a_failure_the_undo_script_covers_only_what_was_done() {
 fn undo_reverses_selected_order_not_lexical_order() {
     let dir = tree(&["track10.txt", "track2.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--undo", "p '{X}' '{sng}'"])
+        .args(["mrn", "--noui", "--yes", "--undo", "p '{X}' '{sng}'"])
         .assert()
         .success()
         .stdout("rename ./track2.txt  to ./1.txt\nrename ./track10.txt to ./2.txt\n");
@@ -185,6 +185,7 @@ fn date_sort_undo_restores_a_recursive_source_in_one_move() {
     ocd(&dir)
         .args([
             "mrn",
+            "--noui",
             "--dir",
             "photos",
             "--recurse",

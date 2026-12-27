@@ -35,7 +35,7 @@ fn repository(files: &[&str]) -> TempDir {
 fn mrn_renames_tracked_files_with_git() {
     let dir = repository(&["a.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--git", "i 0 'x-'"])
+        .args(["mrn", "--noui", "--yes", "--git", "i 0 'x-'"])
         .assert()
         .success();
     assert_eq!(listing(&dir).last().unwrap(), "x-a.txt");
@@ -62,7 +62,7 @@ fn a_failing_git_mv_is_an_error_with_the_message_from_git() {
     let untracked = "Not Tracked.txt";
     std::fs::write(dir.path().join(untracked), "").unwrap();
     ocd(&dir)
-        .args(["mrn", "--yes", "--git", "r s u"])
+        .args(["mrn", "--noui", "--yes", "--git", "r s u"])
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(
@@ -76,7 +76,7 @@ fn a_failing_git_mv_is_an_error_with_the_message_from_git() {
 fn git_outside_a_repository_is_an_error() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--silent", "--yes", "--git", "r s u"])
+        .args(["mrn", "--noui", "--silent", "--yes", "--git", "r s u"])
         .env("GIT_CEILING_DIRECTORIES", dir.path())
         .assert()
         .code(1)
@@ -89,7 +89,13 @@ fn git_outside_a_repository_is_an_error() {
 fn date_sort_stages_one_combined_move() {
     let dir = repository(&["20240229_Trip.JPG"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--git", "tss p,d 0 9,s l,em 'jpg'"])
+        .args([
+            "mrn",
+            "--noui",
+            "--yes",
+            "--git",
+            "tss p,d 0 9,s l,em 'jpg'",
+        ])
         .assert()
         .success();
     assert_eq!(

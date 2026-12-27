@@ -7,7 +7,7 @@ fn depth_counts_from_the_root_and_limits_date_lookup() {
     let dir = tree(&["A.txt", "sub/B.txt", "sub/deep/C.txt"]);
     for (depth, expected) in [("1", "B.txt"), ("2", "b.txt")] {
         ocd(&dir)
-            .args(["mrn", "--yes", "--max-depth", depth, "s l"])
+            .args(["mrn", "--noui", "--yes", "--max-depth", depth, "s l"])
             .assert()
             .success();
         let entries = listing(&dir);
@@ -39,7 +39,9 @@ fn ambiguous_or_zero_depth_is_rejected_before_selection() {
             vec!["--max-depth", "2", "--recurse"],
         ] {
             let mut cmd = ocd(&dir);
-            cmd.arg(command).args(flags);
+            cmd.arg(command)
+                .args((command == "mrn").then_some("--noui"))
+                .args(flags);
             if command == "mrn" {
                 cmd.arg("s l");
             }
@@ -49,7 +51,7 @@ fn ambiguous_or_zero_depth_is_rejected_before_selection() {
         }
     }
     ocd(&dir)
-        .args(["mrn", "--max-depth", "1", "s l", "**/*.txt"])
+        .args(["mrn", "--noui", "--max-depth", "1", "s l", "**/*.txt"])
         .assert()
         .code(2)
         .stderr(predicate::str::contains("--max-depth"));
@@ -60,13 +62,13 @@ fn ambiguous_or_zero_depth_is_rejected_before_selection() {
 fn mrn_includes_hidden_descendants_and_glob_still_supersedes_recurse() {
     let dir = tree(&["A.txt", ".hidden/B.txt", "sub/C.txt", ".D.txt"]);
     ocd(&dir)
-        .args(["mrn", "--recurse", "--yes", "s l", "A*.txt"])
+        .args(["mrn", "--noui", "--recurse", "--yes", "s l", "A*.txt"])
         .assert()
         .success();
     assert!(dir.path().join("a.txt").exists());
     assert!(dir.path().join("sub/C.txt").exists());
     ocd(&dir)
-        .args(["mrn", "--max-depth", "2", "--yes", "s l"])
+        .args(["mrn", "--noui", "--max-depth", "2", "--yes", "s l"])
         .assert()
         .success();
     assert_eq!(
@@ -95,6 +97,7 @@ fn extensions_apply_before_date_lookup_and_extension_changes() {
     ocd(&dir)
         .args([
             "mrn",
+            "--noui",
             "--extensions",
             ".txt,LOG",
             "--extensions",
@@ -130,6 +133,7 @@ fn glob_and_extensions_intersect_without_filtering_parent_directories() {
     ocd(&dir)
         .args([
             "mrn",
+            "--noui",
             "--extensions",
             "txt",
             "--yes",
@@ -155,14 +159,23 @@ fn extension_filters_reject_invalid_lists_and_non_file_modes() {
     let dir = tree(&["dir.txt/A.txt"]);
     for value in ["", ".", "jpg,,png", "tar.gz", "bad/path", "bad\\path"] {
         ocd(&dir)
-            .args(["mrn", "--extensions", value, "s l"])
+            .args(["mrn", "--noui", "--extensions", value, "s l"])
             .assert()
             .code(2)
             .stderr(predicate::str::contains("--extensions"));
     }
     for mode in ["directories", "all"] {
         ocd(&dir)
-            .args(["mrn", "--mode", mode, "--extensions", "txt", "--yes", "s l"])
+            .args([
+                "mrn",
+                "--noui",
+                "--mode",
+                mode,
+                "--extensions",
+                "txt",
+                "--yes",
+                "s l",
+            ])
             .assert()
             .code(1)
             .stderr(predicate::str::contains(
@@ -210,12 +223,12 @@ fn walks_do_not_descend_through_directory_links_and_file_link_selection_is_prese
     )
     .unwrap();
     ocd(&dir)
-        .args(["mrn", "--recurse", "--dry-run", "i 0 'x'"])
+        .args(["mrn", "--noui", "--recurse", "--dry-run", "i 0 'x'"])
         .assert()
         .success()
         .stdout("");
     ocd(&dir)
-        .args(["mrn", "--dry-run", "i 0 'x'", "*.jpg"])
+        .args(["mrn", "--noui", "--dry-run", "i 0 'x'", "*.jpg"])
         .assert()
         .success()
         .stdout("rename 20240229.jpg to x20240229.jpg\n");
