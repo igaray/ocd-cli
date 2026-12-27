@@ -35,7 +35,7 @@ TODO:
   - [ ] Consolidate MRN/TSS implementation (#47); retain both commands
     - [x] Unify complete final destinations, preflight and execution (7C.1).
     - Use Instruction::DateSort behind standalone TSS and the MRN tss instruction (7C.3–4).
-    - Assess shared traversal, depth limits and glob filtering while retaining command defaults.
+    - [x] Share selection, depth limits and extension filters; retain glob and hidden policies (7C.2).
     - Preserve directory tracking, preflight, execution and undo.
   - [x] Isolate MRN interpretation and test hashing, randomness and reorder input (7B)
   - [x] FEAT improve ea (renamed to `em`; the quotes stay)

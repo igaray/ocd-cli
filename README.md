@@ -94,26 +94,28 @@ Arguments:
            o                    Interactive reorder, see documentation on use.
            p <match> <replace>  Pattern match, see documentation on use.
   [GLOB]   Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
-           Paths are relative to --dir. A glob takes precedence over --recurse.
+           Paths are relative to --dir. A glob takes precedence over --recurse and conflicts with --max-depth.
 
 Options:
-      --sort <SORT>     Sort siblings before planning. Created uses TSS dates for images [default: extension] [possible values: extension, name, path, size, modified, created]
-      --reverse         Reverse sibling order, keeping parents first and missing dates last
-      --mix-dirs        Mix directories and files instead of grouping directories first
-      --lexical         Compare digits as text rather than numeric runs
-      --case-sensitive  Preserve case when comparing names and extensions
-  -v...                 Show a short plan by default. -v adds a summary, -vv shows details,
-                        -vvv or more also sends diagnostics to stderr.
-      --silent          Suppress plans and debug output, not prompts, warnings or errors.
-  -d, --dir <DIR>       Run inside a given directory. [default: ./]
-      --dry-run         Preview the plan without changing the filesystem.
-  -u, --undo            Create undo script.
-      --yes             Do not ask for confirmation.
-      --noui            Reject interactive reorder (o). Use --yes separately to skip confirmation.
-      --git             Rename files by calling `git mv`
-  -m, --mode <MODE>     Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
-  -r, --recurse         Recurse directories.
-  -h, --help            Print help
+      --sort <SORT>              Sort siblings before planning. Created uses TSS dates for images [default: extension] [possible values: extension, name, path, size, modified, created]
+      --reverse                  Reverse sibling order, keeping parents first and missing dates last
+      --mix-dirs                 Mix directories and files instead of grouping directories first
+      --lexical                  Compare digits as text rather than numeric runs
+      --case-sensitive           Preserve case when comparing names and extensions
+  -v...                          Show a short plan by default. -v adds a summary, -vv shows details,
+                                 -vvv or more also sends diagnostics to stderr.
+      --silent                   Suppress plans and debug output, not prompts, warnings or errors.
+  -d, --dir <DIR>                Run inside this directory, including an explicitly selected hidden root [default: ./]
+  -r, --recurse                  Recurse into subdirectories without a depth limit
+      --max-depth <N>            Limit traversal to N levels below the root (1 = immediate children)
+      --dry-run                  Preview the plan without changing the filesystem.
+  -u, --undo                     Create undo script.
+      --yes                      Do not ask for confirmation.
+      --noui                     Reject interactive reorder (o). Use --yes separately to skip confirmation.
+      --git                      Rename files by calling `git mv`
+  -m, --mode <MODE>              Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
+      --extensions <EXTENSIONS>  Select files by original final extension (files mode only). Repeat or separate with commas. One leading dot is optional; ASCII case is ignored
+  -h, --help                     Print help
 ```
 
 ### Collection order (MRN and TSS)
@@ -204,7 +206,24 @@ By default MRN selects files directly under `--dir` (the current directory
 if omitted). Use `--mode directories` or `--mode all` to include directories.
 `--recurse` visits descendants, not the root. A positional glob after the
 rules replaces recursive discovery; quote it so the shell does not expand it.
-Use `**/*.mp3` to match recursively with a glob.
+Use `**/*.mp3` to match recursively with a glob. MRN includes hidden entries
+on ordinary walks. TSS prunes hidden descendants.
+
+Both commands accept `--max-depth N` instead of `--recurse`. Depth 1 means
+immediate children (the default), 2 includes their children, and so on.
+Zero is invalid. Do not combine a depth limit with a positional glob;
+the glob itself controls traversal.
+
+In MRN files mode, `--extensions` restricts the original files before ordering,
+numbering or any rules. Without it, MRN accepts every extension. The filter
+matches the complete final extension, ignoring ASCII case, and intersects
+with a supplied glob. Changing the extension later does not change selection.
+
+```sh
+ocd mrn --dry-run --max-depth 2 --extensions .jpeg,jpg --extensions png 's l u'
+ocd mrn --dry-run --extensions jpeg "em 'jpg'" 'trip/**/*'
+ocd tss --dry-run --max-depth 3 --source path
+```
 
 | Rule | Effect on the current stem |
 |---|---|

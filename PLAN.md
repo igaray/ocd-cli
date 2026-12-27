@@ -403,7 +403,7 @@ Keep both commands. Each sub-phase gets its own PR and review.
    complete final paths and optional date provenance. Derive rename, move or
    both. Omit identities. Check directory conflicts before preview, execute one
    move per change and journal only completed effects.
-2. **7C.2 — Selection.** Share traversal, extensions and depth controls.
+2. **7C.2 — Selection (done).** Share traversal, extensions and depth controls.
    Preserve glob precedence and command-specific hidden and image policies.
    Default depth one; --recurse is unlimited, --max-depth is positive and
    exclusive with --recurse and positional globs. Apply extension filters

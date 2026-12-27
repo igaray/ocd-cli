@@ -67,7 +67,7 @@ pub struct TimeStampSortArgs {
     source: Vec<DateSource>,
 
     /// Replace the default extensions. Repeat or separate with commas.
-    /// A leading dot is optional. Matching ignores ASCII case.
+    /// A leading dot is optional. Matching ignores ASCII case. Hidden descendants are skipped.
     #[arg(long, value_delimiter = ',', default_values = IMAGE_EXTENSIONS, value_parser = parse_extension)]
     extensions: Vec<String>,
 }

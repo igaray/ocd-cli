@@ -85,7 +85,7 @@ p <match> <replace>  Pattern match, see documentation on use."#)]
 
     #[arg(
         help = r#"Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
-Paths are relative to --dir. A glob takes precedence over --recurse."#
+Paths are relative to --dir. A glob takes precedence over --recurse and conflicts with --max-depth."#
     )]
     #[arg(conflicts_with = "max_depth")]
     pub(super) glob: Option<String>,
