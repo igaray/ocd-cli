@@ -4,7 +4,6 @@ use crate::ocd::options::Mode;
 use crate::ocd::options::Speaker;
 use crate::ocd::options::Verbosity;
 use clap::Args;
-use std::path::PathBuf;
 
 /// Arguments to the Mass Re-Name
 #[derive(Clone, Debug, Args)]
@@ -25,11 +24,8 @@ pub struct MassRenameArgs {
     #[arg(long)]
     pub(super) silent: bool,
 
-    #[arg(default_value = "./")]
-    #[arg(help = "Run inside a given directory.")]
-    #[arg(long)]
-    #[arg(short = 'd')]
-    pub(super) dir: PathBuf,
+    #[command(flatten)]
+    pub(super) traversal: crate::ocd::selection::Traversal,
 
     #[arg(help = "Preview the plan without changing the filesystem.")]
     #[arg(long = "dry-run")]
@@ -60,11 +56,6 @@ pub struct MassRenameArgs {
     #[arg(long)]
     pub(super) mode: Mode,
 
-    #[arg(help = "Recurse directories.")]
-    #[arg(long)]
-    #[arg(short = 'r')]
-    pub(super) recurse: bool,
-
     #[arg(help = r#"The rewrite rules to apply to filenames.
 The value is a comma-separated list of the following rules:
 s [case [separator]] Sanitize without arguments; case alone preserves separators
@@ -91,6 +82,7 @@ p <match> <replace>  Pattern match, see documentation on use."#)]
         help = r#"Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
 Paths are relative to --dir. A glob takes precedence over --recurse."#
     )]
+    #[arg(conflicts_with = "max_depth")]
     pub(super) glob: Option<String>,
 }
 

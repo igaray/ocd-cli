@@ -54,7 +54,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         skip_hidden: false,
         follow_file_links: false,
     }
-    .entries(&config.dir, config.recurse)?;
+    .entries(&config.traversal)?;
     let files = config
         .ordering
         .ordered(&files, config.mode, &IMAGE_EXTENSIONS, |path| {

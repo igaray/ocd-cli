@@ -3,6 +3,7 @@ use crate::ocd::options::Mode;
 use anyhow::{Context, Result, anyhow};
 use std::ffi::OsStr;
 use std::fs;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
@@ -24,6 +25,32 @@ pub fn matches_extension(entry: &Path, extensions: &[impl AsRef<OsStr>]) -> bool
     })
 }
 
+/// Shared root and traversal limits. The root itself is never selected.
+#[derive(Clone, Debug, clap::Args)]
+pub struct Traversal {
+    /// Run inside this directory, including an explicitly selected hidden root.
+    #[arg(short = 'd', long, default_value = "./")]
+    pub dir: PathBuf,
+
+    /// Recurse into subdirectories without a depth limit.
+    #[arg(short = 'r', long)]
+    recurse: bool,
+
+    /// Limit traversal to N levels below the root (1 = immediate children).
+    #[arg(long, value_name = "N", conflicts_with = "recurse")]
+    max_depth: Option<NonZeroUsize>,
+}
+
+impl Traversal {
+    fn depth(&self) -> usize {
+        if self.recurse {
+            usize::MAX
+        } else {
+            self.max_depth.map_or(1, NonZeroUsize::get)
+        }
+    }
+}
+
 /// Selection policies differ between the commands. A positional glob uses the
 /// glob crate's own traversal; it has always superseded MRN recursion.
 pub struct Selection<'a> {
@@ -35,17 +62,17 @@ pub struct Selection<'a> {
 }
 
 impl Selection<'_> {
-    pub fn entries(&self, dir: &Path, recurse: bool) -> Result<Vec<PathBuf>> {
+    pub fn entries(&self, traversal: &Traversal) -> Result<Vec<PathBuf>> {
+        let dir = &traversal.dir;
         if let Some(pattern) = self.glob {
             return self.glob_entries(dir, pattern);
         }
         if dir.is_file() {
             anyhow::bail!("failed to list files in {}: not a directory", dir.display());
         }
-        let depth = if recurse { usize::MAX } else { 1 };
         let walker = WalkDir::new(dir)
             .min_depth(1)
-            .max_depth(depth)
+            .max_depth(traversal.depth())
             .into_iter()
             .filter_entry(|entry| !self.skip_hidden || !crate::ocd::files::is_hidden(entry.path()));
         let mut files = Vec::new();
@@ -117,7 +144,11 @@ mod test {
             skip_hidden: false,
             follow_file_links: false,
         }
-        .entries(dir, recurse)
+        .entries(&Traversal {
+            dir: dir.to_owned(),
+            recurse,
+            max_depth: None,
+        })
     }
 
     #[test]

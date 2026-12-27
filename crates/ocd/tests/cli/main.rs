@@ -19,5 +19,6 @@ mod ordering;
 mod output;
 mod pkb;
 mod readme;
+mod selection;
 mod tss;
 mod undo;

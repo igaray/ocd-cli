@@ -17,7 +17,7 @@ use clap::Args;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// Arguments to the time stamp sort command.
+/// Organize dated files, skipping dot-prefixed files and subdirectories.
 #[derive(Clone, Debug, Args)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -36,11 +36,8 @@ pub struct TimeStampSortArgs {
     #[arg(long)]
     silent: bool,
 
-    #[arg(default_value = "./")]
-    #[arg(help = "Run inside this directory, even if its name starts with a dot.")]
-    #[arg(long)]
-    #[arg(short = 'd')]
-    dir: PathBuf,
+    #[command(flatten)]
+    traversal: crate::ocd::selection::Traversal,
 
     #[arg(help = "Preview the plan without changing the filesystem.")]
     #[arg(long = "dry-run")]
@@ -58,13 +55,6 @@ pub struct TimeStampSortArgs {
     #[arg(help = "Rename files by calling `git mv`.")]
     #[arg(long)]
     git: bool,
-
-    #[arg(
-        help = "Recurse into subdirectories. Dot-prefixed files and subdirectories are skipped."
-    )]
-    #[arg(long)]
-    #[arg(short = 'r')]
-    recurse: bool,
 
     /// Try only these date sources, in order. Repeat or separate with commas.
     /// Duplicates are ignored. Filesystem creation dates from today are skipped.
@@ -108,7 +98,7 @@ fn create_plan(config: &TimeStampSortArgs, output: &Output) -> Result<Plan> {
         skip_hidden: true,
         follow_file_links: true,
     }
-    .entries(&config.dir, config.recurse)?;
+    .entries(&config.traversal)?;
     let sources = unique_sources(&config.source);
     output.date_sources(&sources);
     // Creation order needs the same date as the destination. Don't read EXIF
@@ -124,7 +114,7 @@ fn create_plan(config: &TimeStampSortArgs, output: &Output) -> Result<Plan> {
             Ok(date.map(|(_, day)| day))
         },
     )?;
-    Ok(plan_moves(output, &config.dir, files, |path| {
+    Ok(plan_moves(output, &config.traversal.dir, files, |path| {
         dates
             .remove(path)
             .map_or_else(|| find_date(path, &sources, output), Ok)
