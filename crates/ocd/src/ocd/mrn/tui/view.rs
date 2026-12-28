@@ -112,6 +112,7 @@ impl App {
                 Span::styled(b, if changed { style.green() } else { style }),
             ]));
         }
+        finals.resize_with(height, || Line::from("│"));
         f.render_widget(Paragraph::new(originals), left);
         f.render_widget(Paragraph::new(finals), right);
     }
