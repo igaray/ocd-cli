@@ -26,6 +26,15 @@ enum Field {
     Reset,
 }
 
+const ACCELERATORS: [(Field, char); 6] = [
+    (Field::Selection, 's'),
+    (Field::Traversal, 't'),
+    (Field::Execution, 'e'),
+    (Field::Sort, 'r'),
+    (Field::Ordering, 'o'),
+    (Field::Output, 'p'),
+];
+
 const TABS: [Field; 13] = [
     Field::Directory,
     Field::Filter,
@@ -163,6 +172,9 @@ impl Panel {
             }
             self.error = None;
             match key.code {
+                KeyCode::Char(c) if key.modifiers.contains(super::KeyModifiers::ALT) => {
+                    self.accelerate(c);
+                }
                 KeyCode::Enter => return self.activate(launch),
                 KeyCode::Tab | KeyCode::BackTab => self.tab(key.code == KeyCode::BackTab),
                 _ => self.navigate(key),
@@ -171,6 +183,20 @@ impl Panel {
             self.edit(ev);
         }
         Outcome::Edit
+    }
+
+    fn accelerate(&mut self, c: char) {
+        let key = match c.to_ascii_lowercase() {
+            'b' => 'r', // Also accept Alt+B for "sort by".
+            other => other,
+        };
+        if let Some(&(field, _)) = ACCELERATORS
+            .iter()
+            .find(|&&(field, k)| k == key && self.enabled(field))
+        {
+            self.focus = field;
+            self.check_row = 0;
+        }
     }
 
     fn edit(&mut self, ev: Event) {
@@ -327,4 +353,44 @@ fn cycle<T: Copy + PartialEq>(values: &[T], current: T, back: bool) -> T {
             (from == current).then_some(to)
         })
         .unwrap_or(current)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Event, KeyCode, KeyEvent, KeyModifiers};
+    use super::{Field, Outcome, Panel};
+    use crate::ocd::mrn::args::MassRenameArgs;
+    use clap::Parser;
+    #[derive(Parser)]
+    struct Cli {
+        #[command(flatten)]
+        args: MassRenameArgs,
+    }
+
+    #[test]
+    fn alt_focuses_only_enabled_groups_without_editing() {
+        let config = Cli::parse_from(["mrn", "s l", "*.jpg"]).args;
+        let mut panel = Panel::new(&config);
+        for (key, expected) in [
+            ('S', Field::Selection),
+            ('t', Field::Selection),
+            ('e', Field::Execution),
+            ('r', Field::Sort),
+            ('o', Field::Ordering),
+            ('p', Field::Output),
+            ('b', Field::Sort),
+        ] {
+            let ev = Event::Key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::ALT));
+            assert!(matches!(panel.input(ev, &config), Outcome::Edit));
+            assert_eq!(panel.focus, expected);
+        }
+        panel.filter = super::Editor::new(String::new());
+        panel.accelerate('t');
+        assert_eq!(panel.focus, Field::Traversal);
+        assert_eq!(panel.draft.ordering, config.ordering);
+        assert_eq!(
+            panel.directory.text,
+            config.traversal.dir.display().to_string()
+        );
+    }
 }

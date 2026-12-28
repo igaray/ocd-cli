@@ -188,8 +188,24 @@ impl Panel {
         }
         let enabled = self.enabled(field);
         let heading = style(enabled, false).bold();
+        let accelerator = super::ACCELERATORS
+            .iter()
+            .find(|(group, _)| *group == field)
+            .map(|(_, key)| *key);
+        let mut highlighted = false;
+        let spans = title
+            .chars()
+            .map(|c| {
+                let highlight = !highlighted && Some(c.to_ascii_lowercase()) == accelerator;
+                highlighted |= highlight;
+                Span::styled(
+                    c.to_string(),
+                    if highlight { heading.red() } else { heading },
+                )
+            })
+            .collect::<Vec<_>>();
         f.render_widget(
-            Span::styled(title, heading),
+            Line::from(spans),
             region(area, 2, 1, area.width.saturating_sub(4), 1),
         );
         let checkbox = matches!(field, Field::Ordering | Field::Execution);

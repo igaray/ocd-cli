@@ -87,6 +87,9 @@ Sort                     Ordering                   Output
                       OK          CANCEL        RESET
 ```
 
+Alt plus the red letter focuses an enabled group without changing settings:
+S Selection, T Traversal, E Execution, R Sort (also B), O Ordering, P Output.
+
 Tab and Shift-Tab move between fields and groups; Left/Right change groups
 in the same row. Up/Down select a radio option or navigate checkboxes.
 Space toggles the focused checkbox. Ctrl-U clears the current text field.
@@ -107,7 +110,7 @@ names. Output changes affect the final report only.
 ## Future
 
 - Copy command: export the equivalent shell-quoted batch invocation.
-- Keyboard accelerators, directory completion, filter history and saved presets.
+- Directory completion, filter history and saved presets.
 - Integrated reorder (`o`); use `--batch` for now.
 - Per-file exclusions and selection persistence.
 - Per-instruction trace, date provenance, highlighted differences and help.
