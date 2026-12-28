@@ -98,12 +98,10 @@ impl App {
                 usize::from(left.width).saturating_sub(width.saturating_add(3)),
             );
             let b = fit(&b, usize::from(right.width).saturating_sub(2));
+            let highlighted = Style::new().white().on_black();
             let (mark, original, result) = match (i == self.selected, changed) {
-                (true, _) => (
-                    "›",
-                    Style::new().black().on_white(),
-                    Style::new().white().on_green(),
-                ),
+                (true, false) => ("›", highlighted, highlighted),
+                (true, true) => ("›", highlighted, highlighted.on_green()),
                 (false, true) => (" ", Style::new(), Style::new().green()),
                 (false, false) => (" ", Style::new(), Style::new()),
             };
