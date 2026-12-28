@@ -1,6 +1,7 @@
 use super::{Event, KeyCode, KeyModifiers};
 use anyhow::{Result, bail};
 
+#[derive(Clone)]
 pub(super) struct Editor {
     pub text: String,
     pub cursor: usize,

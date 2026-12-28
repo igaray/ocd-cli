@@ -1,6 +1,7 @@
 //! MRN editor. The worker computes previews but never executes them.
 mod diagnostic;
 mod editor;
+mod options;
 mod preview;
 #[cfg(test)]
 mod tests;
@@ -32,9 +33,11 @@ pub(super) fn run(config: &MassRenameArgs) -> Result<()> {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         bail!("MRN requires a terminal; use ocd mrn --noui 's l' for batch processing");
     }
-    let Some(plan) = session(config)? else {
+    let mut app = App::new(config);
+    let Some(plan) = session(&mut app)? else {
         return Ok(());
     };
+    let config = &app.config;
     carry_out(
         &plan,
         &Output::new(config.verbosity()),
@@ -46,11 +49,10 @@ pub(super) fn run(config: &MassRenameArgs) -> Result<()> {
     )
 }
 
-fn session(config: &MassRenameArgs) -> Result<Option<Plan>> {
+fn session(app: &mut App) -> Result<Option<Plan>> {
     let _restore = Restore;
     let mut terminal = ratatui::try_init()?;
     execute!(io::stdout(), event::EnableBracketedPaste)?;
-    let mut app = App::new(config);
     let mut dirty = true;
     loop {
         if app.preview.is_none() && !event::poll(Duration::ZERO)? {
@@ -75,7 +77,7 @@ fn session(config: &MassRenameArgs) -> Result<Option<Plan>> {
         }
         match app.input(ev)? {
             Action::Quit => return Ok(None),
-            Action::Apply => return Ok(app.preview.and_then(|p| p.plan)),
+            Action::Apply => return Ok(app.preview.take().and_then(|p| p.plan)),
             Action::Stay => dirty = true,
         }
     }
@@ -92,6 +94,10 @@ enum Dialog {
 }
 
 struct App {
+    launch: MassRenameArgs,
+    panel: Option<options::Panel>,
+    saved_panel: Option<options::Panel>,
+    recheck: bool,
     config: MassRenameArgs,
     editor: Editor,
     worker: Worker,
@@ -110,6 +116,10 @@ struct App {
 impl App {
     fn new(c: &MassRenameArgs) -> Self {
         let mut app = Self {
+            launch: c.clone(),
+            panel: None,
+            saved_panel: None,
+            recheck: false,
             config: c.clone(),
             editor: Editor::new(c.input.clone().unwrap_or_default()),
             worker: Worker::start(),
@@ -131,6 +141,7 @@ impl App {
         if let Some(previous) = self.preview.take().filter(|p| p.error.is_none()) {
             self.last_good = previous.plan;
         }
+        self.recheck = false;
         self.message = None;
         self.revision = self.revision.wrapping_add(1);
         if rescan {
@@ -162,6 +173,9 @@ impl App {
         }
         self.sources.clone_from(&result.snapshot);
         self.preview = Some(result);
+        if self.recheck {
+            self.recheck_execution();
+        }
         Ok(true)
     }
 
@@ -171,14 +185,61 @@ impl App {
             .or_else(|| self.preview.as_ref()?.error.as_ref())
     }
 
+    fn accept_options(&mut self, next: MassRenameArgs) {
+        let old = std::mem::replace(&mut self.config, next);
+        let c = &self.config;
+        if old.traversal != c.traversal
+            || old.mode != c.mode
+            || old.glob != c.glob
+            || old.extensions != c.extensions
+        {
+            self.refresh(true);
+        } else if old.ordering != c.ordering {
+            self.refresh(false);
+        } else if (old.git, old.undo, old.dry_run) != (c.git, c.undo, c.dry_run) {
+            self.recheck_execution();
+        }
+    }
+
+    // Execution-only edits must never rerun the interpreter. An in-flight
+    // result still carries the old policy, so recheck it on arrival.
+    fn recheck_execution(&mut self) {
+        self.recheck = self.preview.is_none();
+        let Some(p) = &mut self.preview else { return };
+        let Some(plan) = p.plan.take() else { return };
+        let plan = plan.with_git(self.config.git);
+        let check = p
+            .snapshot
+            .as_ref()
+            .context("missing source snapshot")
+            .and_then(|s| s.check())
+            .and_then(|()| preview::check(&plan, &self.config));
+        p.error = check.err().map(|e| Problem::Message(format!("{e:#}")));
+        if p.error.is_none() {
+            self.last_good = None;
+        }
+        p.plan = Some(plan);
+    }
+
     fn input(&mut self, event: Event) -> Result<Action> {
+        if matches!(event, Event::Key(key) if ctrl(key, 'c')) {
+            return Ok(Action::Quit);
+        }
+        if let Some(panel) = &mut self.panel {
+            match panel.input(event, &self.launch) {
+                options::Outcome::Edit => {}
+                options::Outcome::Cancel => self.panel = None,
+                options::Outcome::Accept(next) => {
+                    self.saved_panel = self.panel.take();
+                    self.accept_options(*next);
+                }
+            }
+            return Ok(Action::Stay);
+        }
         if self.dialog.is_some() && matches!(event, Event::Paste(_)) {
             return Ok(Action::Stay);
         }
         if let Event::Key(k) = event {
-            if ctrl(k, 'c') {
-                return Ok(Action::Quit);
-            }
             if k.code == KeyCode::F(1) && self.diagnostic().is_some() {
                 self.dialog = Some(Dialog::Error);
             }
@@ -199,6 +260,13 @@ impl App {
                 }
                 KeyCode::Esc => return Ok(Action::Quit),
                 KeyCode::F(2) => self.dialog = Some(Dialog::Paths),
+                KeyCode::F(3) => {
+                    self.panel =
+                        Some(self.saved_panel.as_ref().map_or_else(
+                            || options::Panel::new(&self.config),
+                            options::Panel::reopen,
+                        ));
+                }
                 _ if ctrl(k, 'r') => self.refresh(true),
                 _ => self.edit(event),
             }

@@ -194,7 +194,7 @@ fn f1_without_an_error_does_not_change_the_editor_or_close_paths() {
 }
 
 fn screen(app: &mut App) -> String {
-    let backend = ratatui::backend::TestBackend::new(100, 20);
+    let backend = ratatui::backend::TestBackend::new(100, 24);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal.draw(|f| app.render(f)).unwrap();
     terminal
@@ -272,4 +272,125 @@ fn sorting_preserves_the_collection_and_random_draws_by_source() {
         before.rsplit_once('-').unwrap().0,
         after.rsplit_once('-').unwrap().0
     );
+}
+
+fn press(app: &mut App, code: super::KeyCode) {
+    assert!(matches!(app.input(key(code)).unwrap(), Action::Stay));
+}
+
+fn tabs(app: &mut App, n: usize) {
+    for _ in 0..n {
+        press(app, super::KeyCode::Tab);
+    }
+}
+
+#[test]
+fn panel_closes_without_altering_program_or_preview() {
+    use super::KeyCode::{Esc, F, Left};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    press(&mut app, Left);
+    let revision = app.revision;
+    press(&mut app, F(3));
+    tabs(&mut app, 3);
+    let shown = screen(&mut app);
+    assert!(shown.contains("+---------------------+"));
+    assert!(shown.contains("(*) Files"));
+    assert!(shown.contains("[x] Natural sorting"));
+    press(&mut app, Esc);
+    assert_eq!(app.revision, revision);
+    assert_eq!(app.editor.cursor, 2);
+    assert_eq!(app.editor.text, "s l");
+}
+
+#[test]
+fn disabling_dry_run_and_enabling_undo_keeps_the_reviewed_plan() {
+    use super::KeyCode::{Char, Down, Enter, F};
+    let (dir, mut app) = app("p '{X}' '{rng}'");
+    app.config.dry_run = true;
+    ready(&mut app);
+    let original = app.pair(app.files().first().unwrap());
+    let revision = app.revision;
+    press(&mut app, F(3));
+    tabs(&mut app, 5);
+    for code in [Char(' '), Down, Down, Char(' '), Enter] {
+        press(&mut app, code);
+    }
+    assert!(!app.config.dry_run && app.config.undo);
+    assert_eq!(app.revision, revision);
+    assert_eq!(app.pair(app.files().first().unwrap()), original);
+    assert!(dir.path().join("Example.txt").exists());
+    assert!(matches!(app.enter().unwrap(), Action::Apply));
+}
+
+#[test]
+fn invalid_filter_stays_in_draft_and_disabled_controls_are_skipped() {
+    use super::KeyCode::{Char, Enter, Esc, F, Tab};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    for code in [F(3), Tab, Char('['), Enter] {
+        press(&mut app, code);
+    }
+    assert!(screen(&mut app).contains("ERROR"));
+    assert!(app.config.glob.is_none());
+    press(&mut app, Esc);
+    press(&mut app, F(3));
+    press(&mut app, Tab);
+    app.input(Event::Paste("*.txt".into())).unwrap();
+    tabs(&mut app, 3);
+    press(&mut app, Char(' '));
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert!(app.config.dry_run);
+    assert_eq!(app.config.glob.as_deref(), Some("*.txt"));
+}
+
+#[test]
+fn reset_is_a_draft_until_accepted_and_restores_launch_options() {
+    use super::KeyCode::{BackTab, Char, Enter, Esc, F};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    press(&mut app, F(3));
+    tabs(&mut app, 5);
+    press(&mut app, Char(' '));
+    press(&mut app, Enter);
+    assert!(app.config.dry_run);
+    for action in [Esc, Enter] {
+        for code in [F(3), BackTab, Enter] {
+            press(&mut app, code);
+        }
+        assert!(app.config.dry_run);
+        press(&mut app, action);
+        assert_eq!(app.config.dry_run, action == Esc);
+    }
+}
+
+#[test]
+fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
+    use super::KeyCode::{Down, Enter, F, Up};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    press(&mut app, F(3));
+    tabs(&mut app, 2);
+    app.input(Event::Paste(".txt,JPG".into())).unwrap();
+    tabs(&mut app, 1);
+    press(&mut app, Down);
+    tabs(&mut app, 1);
+    press(&mut app, Up);
+    app.input(key(super::KeyCode::Backspace)).unwrap();
+    app.input(Event::Paste("0".into())).unwrap();
+    press(&mut app, Enter);
+    assert!(screen(&mut app).contains("Depth must be a positive integer"));
+    press(&mut app, super::KeyCode::Backspace);
+    app.input(Event::Paste("2".into())).unwrap();
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert_eq!(app.config.extensions, Vec::<String>::new());
+    assert_eq!(app.config.traversal.max_depth.unwrap().get(), 2);
+    press(&mut app, F(3));
+    tabs(&mut app, 2);
+    press(&mut app, Up);
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert_eq!(app.config.extensions, ["txt", "JPG"]);
 }

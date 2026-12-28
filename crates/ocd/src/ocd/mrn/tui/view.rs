@@ -260,7 +260,10 @@ impl App {
         if let Some(dialog) = &self.dialog {
             self.dialog(f, rows, dialog);
         }
-        draw_input(f, input, &self.editor);
+        draw_input(f, input, &self.editor, self.panel.is_none());
+        if let Some(panel) = &mut self.panel {
+            panel.draw(f, rows);
+        }
     }
 }
 
@@ -288,7 +291,7 @@ fn padded(mut text: String, width: usize) -> String {
     text
 }
 
-fn draw_input(f: &mut Frame, area: Rect, e: &Editor) {
+fn draw_input(f: &mut Frame, area: Rect, e: &Editor, focused: bool) {
     let col = u16::try_from(e.prefix().width())
         .unwrap_or(u16::MAX)
         .saturating_add(2);
@@ -297,7 +300,7 @@ fn draw_input(f: &mut Frame, area: Rect, e: &Editor) {
         Paragraph::new(format!("› {}", e.text.replace(char::is_control, "�"))).scroll((0, offset)),
         area,
     );
-    if area.width > 0 && area.height > 0 {
+    if focused && area.width > 0 && area.height > 0 {
         f.set_cursor_position((col.saturating_sub(offset), area.y));
     }
 }

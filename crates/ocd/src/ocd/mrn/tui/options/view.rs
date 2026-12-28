@@ -1,0 +1,233 @@
+use super::{DEPTHS, Editor, Field, LEVELS, MODES, Panel, SORTS, Speaker};
+use ratatui::{
+    Frame,
+    layout::Rect,
+    style::{Style, Stylize},
+    symbols::border,
+    text::{Line, Span},
+    widgets::{Block, Clear, Paragraph},
+};
+use unicode_width::UnicodeWidthStr;
+
+const ASCII: border::Set = border::Set {
+    top_left: "+",
+    top_right: "+",
+    bottom_left: "+",
+    bottom_right: "+",
+    vertical_left: "|",
+    vertical_right: "|",
+    horizontal_top: "-",
+    horizontal_bottom: "-",
+};
+
+fn region(area: Rect, x: u16, y: u16, w: u16, h: u16) -> Rect {
+    Rect::new(area.x.saturating_add(x), area.y.saturating_add(y), w, h).intersection(area)
+}
+
+fn style(enabled: bool, focus: bool) -> Style {
+    match (enabled, focus) {
+        (false, _) => Style::new().dim(),
+        (true, true) => Style::new().reversed(),
+        _ => Style::new(),
+    }
+}
+
+impl Panel {
+    pub(in crate::ocd::mrn::tui) fn draw(&mut self, f: &mut Frame, rows: Rect) {
+        let screen = if rows.height >= 22 { rows } else { f.area() };
+        self.fits = screen.width >= 78 && screen.height >= 22;
+        if !self.fits {
+            f.render_widget(Clear, screen);
+            f.render_widget("Resize to edit options (78 x 22)", screen);
+            return;
+        }
+        let area = region(
+            screen,
+            screen.width.saturating_sub(78) / 2,
+            screen.height.saturating_sub(22) / 2,
+            78,
+            22,
+        );
+        f.render_widget(Clear, area);
+        f.render_widget(
+            Block::bordered()
+                .border_set(ASCII)
+                .title(Line::from(" Options ").centered().bold()),
+            area,
+        );
+        for (row, field, label, editor) in [
+            (1, Field::Directory, "Directory", &self.directory),
+            (2, Field::Filter, "Filter", &self.filter),
+            (3, Field::Extensions, "Extensions", &self.extensions),
+        ] {
+            f.render_widget(
+                Span::styled(label, style(self.enabled(field), self.focus == field)),
+                region(area, 2, row, 12, 1),
+            );
+            self.input_box(f, region(area, 15, row, 61, 1), field, editor);
+        }
+        self.groups(f, area);
+        if let Some(error) = &self.error {
+            f.render_widget(
+                Line::from(vec![Span::raw("ERROR  ").red(), Span::raw(error.as_str())]),
+                region(area, 2, 19, 74, 1),
+            );
+        }
+        for (x, field, label) in [
+            (18, Field::Ok, "[   OK   ]"),
+            (33, Field::Cancel, "[ Cancel ]"),
+            (48, Field::Reset, "[ Reset  ]"),
+        ] {
+            f.render_widget(
+                Span::styled(label, style(true, self.focus == field)),
+                region(area, x, 20, 10, 1),
+            );
+        }
+    }
+
+    fn input_box(&self, f: &mut Frame, area: Rect, field: Field, editor: &Editor) {
+        let active = self.focus == field;
+        let enabled = self.enabled(field);
+        let bracket = style(enabled, active);
+        f.render_widget(Span::styled("[", bracket), area);
+        f.render_widget(
+            Span::styled("]", bracket),
+            region(area, area.width.saturating_sub(1), 0, 1, 1),
+        );
+        let inner = region(area, 1, 0, area.width.saturating_sub(2), 1);
+        let cursor = u16::try_from(editor.prefix().width()).unwrap_or(u16::MAX);
+        let offset = if active {
+            cursor.saturating_sub(inner.width.saturating_sub(1))
+        } else {
+            0
+        };
+        f.render_widget(
+            Paragraph::new(editor.text.replace(char::is_control, "?"))
+                .style(style(enabled, false))
+                .scroll((0, offset)),
+            inner,
+        );
+        if active {
+            f.set_cursor_position((
+                inner.x.saturating_add(cursor.saturating_sub(offset)),
+                inner.y,
+            ));
+        }
+    }
+
+    fn groups(&self, f: &mut Frame, area: Rect) {
+        let c = &self.draft;
+        let traversal = region(area, 25, 4, 28, 6);
+        self.group(
+            f,
+            region(area, 2, 4, 23, 6),
+            Field::Selection,
+            "Selection",
+            &["Files", "Directories", "All"],
+            &MODES.map(|v| v == c.mode),
+        );
+        self.group(
+            f,
+            traversal,
+            Field::Traversal,
+            "Traversal",
+            &["Current directory", "Recursive", "Depth"],
+            &DEPTHS.map(|v| v == self.traversal),
+        );
+        self.input_box(
+            f,
+            region(traversal, 13, 4, 12, 1),
+            Field::Depth,
+            &self.depth,
+        );
+        self.group(
+            f,
+            region(area, 53, 4, 23, 6),
+            Field::Execution,
+            "Execution",
+            &["Dry run", "Git", "Undo script"],
+            &[c.dry_run, c.git, c.undo],
+        );
+        self.group(
+            f,
+            region(area, 2, 10, 23, 9),
+            Field::Sort,
+            "Sort by",
+            &["Extension", "Name", "Path", "Size", "Created", "Modified"],
+            &SORTS.map(|v| v == c.ordering.sort),
+        );
+        self.group(
+            f,
+            region(area, 25, 10, 28, 9),
+            Field::Ordering,
+            "Ordering",
+            &[
+                "Reverse",
+                "Directories first",
+                "Natural sorting",
+                "Case sensitive",
+            ],
+            &[
+                c.ordering.reverse,
+                !c.ordering.mix_dirs,
+                !c.ordering.lexical,
+                c.ordering.case_sensitive,
+            ],
+        );
+        self.group(
+            f,
+            region(area, 53, 10, 23, 9),
+            Field::Output,
+            "Output",
+            &["Silent", "Normal", "Summary", "Detailed", "Debug"],
+            &LEVELS.map(|v| v == c.verbosity()),
+        );
+    }
+
+    fn group<const N: usize>(
+        &self,
+        f: &mut Frame,
+        area: Rect,
+        field: Field,
+        title: &str,
+        labels: &[&str; N],
+        values: &[bool; N],
+    ) {
+        let active =
+            self.focus == field || (field == Field::Traversal && self.focus == Field::Depth);
+        if active {
+            f.render_widget(Block::bordered().border_set(ASCII), area);
+        }
+        let enabled = self.enabled(field);
+        let heading = style(enabled, false).bold();
+        f.render_widget(
+            Span::styled(title, heading),
+            region(area, 2, 1, area.width.saturating_sub(4), 1),
+        );
+        let checkbox = matches!(field, Field::Ordering | Field::Execution);
+        for ((label, checked), row) in labels.iter().zip(values).zip(0u16..) {
+            let marker = match (checkbox, checked) {
+                (true, true) => "[x]",
+                (true, false) => "[ ]",
+                (false, true) => "(*)",
+                (false, false) => "( )",
+            };
+            let focused = self.focus == field
+                && if checkbox {
+                    self.check_row == usize::from(row)
+                } else {
+                    *checked
+                };
+            f.render_widget(
+                Span::styled(format!("{marker} {label}"), style(enabled, focused)),
+                region(
+                    area,
+                    2,
+                    row.saturating_add(2),
+                    area.width.saturating_sub(4),
+                    1,
+                ),
+            );
+        }
+    }
+}
