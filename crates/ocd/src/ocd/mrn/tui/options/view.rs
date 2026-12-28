@@ -138,7 +138,7 @@ impl Panel {
             f,
             region(area, 2, 10, 23, 9),
             Field::Sort,
-            "Sort by",
+            "Sort",
             &["Extension", "Name", "Path", "Size", "Created", "Modified"],
             &SORTS.map(|v| v == c.ordering.sort),
         );

@@ -76,7 +76,7 @@ Selection                Traversal                  Execution
 ( ) Directories          (*) Recursive              [ ] Git
 ( ) All                  ( ) Depth  [3         ]    [ ] Undo script
 
-Sort by                  Ordering                   Output
+Sort                     Ordering                   Output
 (*) Extension            [ ] Reverse                ( ) Silent
 ( ) Name                 [x] Directories first      (*) Normal
 ( ) Path                 [x] Natural sorting        ( ) Summary
