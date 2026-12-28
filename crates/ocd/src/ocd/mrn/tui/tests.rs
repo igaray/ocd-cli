@@ -130,14 +130,14 @@ fn fixed_fields_stay_put_and_errors_use_a_dialog() {
 }
 
 #[test]
-fn question_mark_opens_the_error_dialog() {
+fn f1_opens_the_error_dialog_and_question_mark_is_text() {
     let (_dir, mut app) = app("s l,r");
     ready(&mut app);
-    app.input(Event::Key(super::KeyEvent::new(
-        super::KeyCode::Char('?'),
-        super::KeyModifiers::NONE,
-    )))
-    .unwrap();
+    app.input(key(super::KeyCode::Char('?'))).unwrap();
+    assert_eq!(app.editor.text, "s l,r?");
+    ready(&mut app);
+    app.input(key(super::KeyCode::F(2))).unwrap();
+    app.input(key(super::KeyCode::F(1))).unwrap();
     assert!(matches!(app.dialog, Some(super::Dialog::Error)));
 }
 
@@ -175,4 +175,20 @@ fn paste_strips_one_line_ending_without_submitting_or_trimming_spaces() {
         assert!(app.diagnostic().is_some());
         assert_eq!(app.editor.text, "s l ");
     }
+}
+
+fn key(code: super::KeyCode) -> Event {
+    Event::Key(super::KeyEvent::new(code, super::KeyModifiers::NONE))
+}
+
+#[test]
+fn f1_without_an_error_does_not_change_the_editor_or_close_paths() {
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    app.input(key(super::KeyCode::F(1))).unwrap();
+    assert!(app.dialog.is_none());
+    assert_eq!(app.editor.text, "s l");
+    app.input(key(super::KeyCode::F(2))).unwrap();
+    app.input(key(super::KeyCode::F(1))).unwrap();
+    assert!(matches!(app.dialog, Some(super::Dialog::Paths)));
 }

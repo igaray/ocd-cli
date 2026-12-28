@@ -29,7 +29,7 @@ STATUS: READY    CHANGES: 1    FILE FILTER: *.jpg                  SORT: EXT ↑
 - Focus starts and stays in the single-line program. 
 - Printable keys insert text.
 - Up/Down inspect rows without moving the caret; 
-- F2 shows the full pair. Press `?` on ERROR for a diagnostic dialog.
+- F2 shows the full pair. Press F1 on ERROR for a diagnostic dialog.
 - Esc closes a detail view first, otherwise cancels. 
 - Restore the terminal on every exit.
 - Ctrl-R rescans. 
@@ -48,7 +48,7 @@ never reevaluates. Show ERROR for invalid rules or conflicts, including off-scre
 | State | Enter |
 |---|---|
 | Empty, unchanged, scanning or evaluating | Do nothing; never queue apply |
-| Invalid, failed or unsafe | No action; `?` opens the diagnostic |
+| Invalid, failed or unsafe | No action; F1 opens the diagnostic |
 | `o` in program | Block apply and suggest `--batch` |
 | Ready with changes | Apply the displayed plan once, or finish a dry run |
 

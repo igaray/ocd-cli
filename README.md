@@ -72,7 +72,7 @@ Options:
 Enter applies the ready plan immediately (or finishes a dry run). Esc cancels.
 Even with `--yes`, the editor waits for Enter.
 
-- Up/Down inspect rows; F2 shows full paths. Press `?` on ERROR for the
+- Up/Down inspect rows; F2 shows full paths. Press F1 on ERROR for the
   diagnostic. Esc closes a dialog. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
 - Set the root, mode and glob at launch. Ctrl-R rescans the same selection.

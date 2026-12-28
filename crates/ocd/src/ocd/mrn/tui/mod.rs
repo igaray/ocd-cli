@@ -178,6 +178,12 @@ impl App {
             if ctrl(k, 'c') {
                 return Ok(Action::Quit);
             }
+            if k.code == KeyCode::F(1) && self.diagnostic().is_some() {
+                self.dialog = Some(Dialog::Error);
+            }
+            if k.code == KeyCode::F(1) {
+                return Ok(Action::Stay);
+            }
             if self.dialog.take().is_some() {
                 return Ok(Action::Stay);
             }
@@ -192,9 +198,6 @@ impl App {
                 }
                 KeyCode::Esc => return Ok(Action::Quit),
                 KeyCode::F(2) => self.dialog = Some(Dialog::Paths),
-                KeyCode::Char('?') if self.diagnostic().is_some() => {
-                    self.dialog = Some(Dialog::Error);
-                }
                 _ if ctrl(k, 'r') => self.refresh(true),
                 _ => self.edit(event),
             }
