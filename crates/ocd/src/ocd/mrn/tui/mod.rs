@@ -36,21 +36,26 @@ pub(super) fn run(config: &MassRenameArgs) -> Result<()> {
         bail!("MRN requires a terminal; use ocd mrn --noui 's l' for batch processing");
     }
     let mut app = App::new(config);
-    let outcome = {
-        let _restore = Restore;
-        let mut terminal = ratatui::try_init()?;
-        execute!(io::stdout(), event::EnableBracketedPaste)?;
-        session(&mut app, &mut terminal)?
-    };
-    let Some(outcome) = outcome else {
-        return Ok(());
-    };
-    let output = Output::new(app.config.verbosity());
-    output.plan(app.reviewed_plan()?);
-    if let Some(result) = outcome.execution {
+    loop {
+        let outcome = {
+            let _restore = Restore;
+            let mut terminal = ratatui::try_init()?;
+            execute!(io::stdout(), event::EnableBracketedPaste)?;
+            session(&mut app, &mut terminal)?
+        };
+        let Some(outcome) = outcome else {
+            return Ok(());
+        };
+        let output = Output::new(app.config.verbosity());
+        output.plan(app.reviewed_plan()?);
+        let Some(result) = outcome.execution else {
+            return Ok(());
+        };
         result.report(&output)?;
+        // Keep the completed comparison for inspection only. A subsequent
+        // evaluation must rediscover the files, not reuse pre-rename stamps.
+        app.completed = true;
     }
-    Ok(())
 }
 
 struct Review {
@@ -117,6 +122,7 @@ struct App {
     message: Option<Problem>,
     dialog: Option<Dialog>,
     visible: bool,
+    completed: bool,
 }
 
 impl App {
@@ -139,12 +145,15 @@ impl App {
             message: None,
             dialog: None,
             visible: false,
+            completed: false,
         };
         app.refresh(true);
         app
     }
 
     fn refresh(&mut self, rescan: bool) {
+        let rescan = rescan || self.completed;
+        self.completed = false;
         if let Some(previous) = self.preview.take().filter(|p| p.error.is_none()) {
             self.last_good = previous.plan;
         }
@@ -203,7 +212,8 @@ impl App {
             self.refresh(true);
         } else if old.ordering != c.ordering {
             self.refresh(false);
-        } else if (old.git, old.undo, old.dry_run) != (c.git, c.undo, c.dry_run) {
+        } else if !self.completed && (old.git, old.undo, old.dry_run) != (c.git, c.undo, c.dry_run)
+        {
             self.recheck_execution();
         }
     }
@@ -322,7 +332,7 @@ impl App {
     }
 
     fn enter(&mut self) -> Result<Action> {
-        if !self.visible || self.message.is_some() {
+        if self.completed || !self.visible || self.message.is_some() {
             return Ok(Action::Stay);
         }
         let Some(p) = &mut self.preview else {

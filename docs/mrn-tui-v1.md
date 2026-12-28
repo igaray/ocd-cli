@@ -62,6 +62,14 @@ restoring the terminal. During real execution, replace the status line with a
 progress bar. Count journaled moves, not directory creation or unchanged rows.
 Keep the reviewed paths and program visible. `--silent` affects the report, not the screen.
 
+After a successful rename, DONE keeps the completed comparison on screen.
+Enter cannot repeat it. Use F4 then Enter to browse to another folder,
+Space to select and Enter to accept Options. Review the new preview before
+pressing Enter to apply. The program and settings carry over. Ctrl-R or
+editing the program rescans the current folder. Esc exits. Dry runs still
+finish immediately. With undo enabled, move the previous `undo.sh` out of
+the working directory before the next run; OCD never overwrites it.
+
 ## F4 Options
 
 One centered panel with rounded Ratatui borders (78 x 22 minimum), with three text fields and

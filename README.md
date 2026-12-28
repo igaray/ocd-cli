@@ -73,6 +73,14 @@ Enter applies the ready plan immediately (or finishes a dry run). Esc cancels.
 Even with `--yes`, the editor waits for Enter. During execution the status
 line becomes a progress bar counting completed changes. Dry runs skip it.
 
+After a successful rename, DONE keeps the completed comparison on screen.
+Enter cannot repeat it. Use F4 then Enter to browse to another folder,
+Space to select and Enter to accept Options. Review the new preview before
+pressing Enter to apply. The program and settings carry over. Ctrl-R or
+editing the program rescans the current folder. Esc exits. Dry runs still
+finish immediately. With undo enabled, move the previous `undo.sh` out of
+the working directory before the next run; OCD never overwrites it.
+
 - **F1 opens the MRN reference**, including match patterns, captures and
   generators. Scroll with arrows or Page Up/Down, jump with Home/End and
   close with Esc or F1. Help also works inside Options.

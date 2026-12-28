@@ -158,7 +158,7 @@ impl App {
             (Span::raw("ERROR").red(), 0)
         } else if let Some(p) = &self.preview {
             (
-                Span::raw("READY"),
+                Span::raw(if self.completed { "DONE" } else { "READY" }),
                 p.plan.as_ref().map_or(0, |p| p.changes.len()),
             )
         } else {

@@ -524,3 +524,29 @@ fn directory_selection_is_a_draft_until_accepted() {
     assert!(screen(&mut app).contains("Second.txt"));
     assert!(child.join("Second.txt").exists());
 }
+
+#[test]
+fn completed_plan_stays_read_only_until_a_fresh_scan() {
+    use super::KeyCode::{Char, End, Enter, F};
+    let (dir, mut app) = app("i 0 'X'");
+    let child = dir.path().join("Next");
+    std::fs::create_dir(&child).unwrap();
+    std::fs::write(child.join("Other.txt"), "test").unwrap();
+    ready(&mut app);
+    app.reviewed_plan()
+        .unwrap()
+        .execute(&mut crate::ocd::journal::Journal::default())
+        .unwrap();
+    app.completed = true;
+    assert!(screen(&mut app).contains("DONE"));
+    assert!(matches!(app.enter().unwrap(), Action::Stay));
+    for code in [F(4), Enter, End, Char(' '), Enter] {
+        press(&mut app, code);
+    }
+
+    assert!(app.preview.is_none());
+    ready(&mut app);
+    assert!(screen(&mut app).contains("XOther.txt"));
+    assert!(child.join("Other.txt").exists());
+    assert!(matches!(app.enter().unwrap(), Action::Apply));
+}
