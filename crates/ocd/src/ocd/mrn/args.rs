@@ -40,13 +40,10 @@ pub struct MassRenameArgs {
     #[arg(long)]
     pub(super) yes: bool,
 
-    #[arg(
-        long,
-        help = "Run without the TUI or reorder prompts. Use --yes to skip confirmation."
-    )]
+    #[arg(long, help = "Run without the TUI. Use --yes to skip confirmation.")]
     pub(super) noui: bool,
 
-    /// Run without the TUI, allowing interactive reorder (o).
+    /// Run without the TUI (same as --noui).
     #[arg(long, conflicts_with = "noui")]
     pub(super) batch: bool,
 
@@ -85,7 +82,6 @@ em <extension>       Change the extension, or add it if the file has none.
 er                   Remove the extension.
 tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
                      p path, e EXIF, f filesystem. Default: p e f.
-o                    Interactive reorder (requires --batch).
 p <match> <replace>  Pattern match, see documentation on use."#)]
     #[arg(required_if_eq_any = [("noui", "true"), ("batch", "true")])]
     pub(super) input: Option<String>,

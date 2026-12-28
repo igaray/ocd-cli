@@ -3,8 +3,6 @@
 
 use crate::ocd::mrn::program::Position;
 use crate::ocd::mrn::program::ReplaceArg;
-use anyhow::Result;
-use anyhow::anyhow;
 
 /// Keeps the runs of ASCII letters and digits, joined by single spaces.
 pub(super) fn apply_sanitize(filename: &str) -> String {
@@ -51,46 +49,4 @@ pub(super) fn apply_delete(filename: &str, from: usize, to: &Position) -> String
         new.replace_range(from..to, "");
     }
     new
-}
-
-pub(super) fn apply_interactive_reorder(
-    filename: &str,
-    effects: &mut dyn super::interpreter::Effects,
-) -> Result<String> {
-    // split filename into fields
-    let fields: Vec<_> = filename.split(' ').collect();
-
-    // print each substring with its index below
-    let mut idx_line = String::new();
-    for (idx, field) in fields.iter().enumerate() {
-        // One column narrower from index 10 on, since the index is one digit wider.
-        let w = if idx < 10 {
-            field.len().saturating_add(1)
-        } else {
-            field.len()
-        };
-        idx_line.push_str(format!("{1:<0$}", w, idx.saturating_add(1)).as_str());
-    }
-    let input = effects.reorder_input(filename, &idx_line)?;
-    reorder_fields(&fields, &input)
-}
-
-/// Joins the fields named by `input`, a space-separated list of 1-based indexes.
-pub(super) fn reorder_fields(fields: &[&str], input: &str) -> Result<String> {
-    let mut selected = Vec::new();
-    for token in input.split(' ') {
-        let field = token
-            .parse::<usize>()
-            .ok()
-            .and_then(|index| index.checked_sub(1))
-            .and_then(|index| fields.get(index))
-            .ok_or_else(|| {
-                anyhow!(
-                    "invalid field index `{token}`: expected a number from 1 to {}",
-                    fields.len()
-                )
-            })?;
-        selected.push(*field);
-    }
-    Ok(selected.join(" "))
 }

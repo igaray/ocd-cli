@@ -110,7 +110,7 @@ the working directory before the next run; OCD never overwrites it.
   The status bar reserves positions for GIT, UNDO and DRY. CHANGES counts
   planned operations and is blank when there are none.
 - **Scripts and redirected streams:** add `--noui` for the original batch
-  workflow. Use `--batch` instead for interactive reorder (`o`).
+  workflow. `--batch` is equivalent to `--noui`. The `o` instruction and its interactive batch prompts have been removed.
   Both require a program. Only `--yes` skips batch confirmation.
 
 ```text
@@ -140,7 +140,6 @@ Arguments:
            er                   Remove the extension.
            tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
                                 p path, e EXIF, f filesystem. Default: p e f.
-           o                    Interactive reorder (requires --batch).
            p <match> <replace>  Pattern match, see documentation on use.
   [GLOB]   Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
            Paths are relative to --dir. A glob takes precedence over --recurse and conflicts with --max-depth.
@@ -160,8 +159,8 @@ Options:
       --dry-run                  Preview the plan without changing the filesystem.
   -u, --undo                     Create undo script.
       --yes                      Do not ask for confirmation.
-      --noui                     Run without the TUI or reorder prompts. Use --yes to skip confirmation.
-      --batch                    Run without the TUI, allowing interactive reorder (o)
+      --noui                     Run without the TUI. Use --yes to skip confirmation.
+      --batch                    Run without the TUI (same as --noui)
       --git                      Rename files by calling `git mv`
   -m, --mode <MODE>              Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
       --extensions <EXTENSIONS>  Select files by original final extension (files mode only). Repeat or separate with commas. One leading dot is optional; ASCII case is ignored
@@ -232,9 +231,7 @@ ocd mrn --noui --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics
 ### `--yes`
 
 `--silent` does not authorize changes. Use `--yes` to skip confirmation.
-Interactive reorder still requires input, even with `--yes` or `--silent`.
-Use `--noui` to reject any program containing `o` before selecting files,
-even for a dry run. `--noui` alone does not skip confirmation.
+`--noui` alone does not skip confirmation.
 
 ### `--undo`
 Creates a shell script `undo.sh` with commands which may be run to undo the last
@@ -285,7 +282,6 @@ ocd tss --dry-run --max-depth 3 --source path
 | `d 2 5`, `d 2 end` | Delete characters 2 through 4 or everything from 2 onward. |
 | `em 'txt'`, `er` | Set or remove the extension instead of editing the stem. |
 | `p 'match' 'replacement'` | Capture and rearrange fields (see below). |
-| `o` | Prompt for field indexes (see Interactive Reorder). |
 | `tss e p` | Set a date folder using EXIF, then path as fallback (files only). |
 
 ### Style and replacement grammar
@@ -527,13 +523,6 @@ ocd mrn --noui --dry-run --extensions jpg,jpeg "tss e p,p '{D} {X}' '{2}',s l u,
 ocd mrn --noui --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
 ```
 
-### Interactive Reorder
-
-The `o` instruction splits the stem at each space and displays one-based
-indexes. Enter indexes separated by single spaces. Selected fields are
-joined with spaces; omissions and repetitions are allowed. An invalid
-index aborts planning. Even a dry run requires input.
-
 ### Examples
 
 Each row starts in a fresh directory with just the indicated file. Run
@@ -582,17 +571,6 @@ sh undo.sh                    # restore One File.txt
 
 Inspect the script before running it from the same directory. Move it
 aside before requesting another undo script.
-
-#### Interactive Reorder
-```bash
-$ ls
-'field1 field2 field3.txt'
-$ ocd mrn --batch --dry-run 'o'
-    field1 field2 field3
-    1      2      3
->: 3 2 1
-rename ./field1 field2 field3.txt to ./field3 field2 field1.txt
-```
 
 ## TSS: Time Stamp Sorter
 TSS uses the same [verbosity levels](#verbosity) as MRN. It sorts images into date directories. By default it matches the final extension

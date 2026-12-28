@@ -3,9 +3,7 @@ use super::super::{
     diagnostics::Diagnostic,
     discover,
     interpreter::{Dates, Effects, Interpreter, SystemEffects},
-    order, parse_program,
-    program::Instruction,
-    root, validate,
+    order, parse_program, root, validate,
 };
 use super::{MassRenameArgs, Plan};
 use crate::ocd::ordering::SortOptions;
@@ -221,9 +219,6 @@ impl Session {
             }
         };
         validate(c, &program)?;
-        if program.instructions().contains(&Instruction::Reorder) {
-            bail!("Interactive reorder requires mrn --batch");
-        }
         let mut interpreter = Interpreter {
             output: &output,
             effects: &mut self.effects,
@@ -271,8 +266,5 @@ impl Effects for PreviewEffects {
     }
     fn filesystem_date(&mut self, p: &Path) -> Option<chrono::NaiveDate> {
         self.system.filesystem_date(p)
-    }
-    fn reorder_input(&mut self, _: &str, _: &str) -> Result<String> {
-        bail!("use --batch for reorder")
     }
 }

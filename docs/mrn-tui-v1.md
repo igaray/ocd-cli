@@ -10,7 +10,7 @@ the existing MRN engine. No new language or standalone TSS interface.
 CLI options supply the initial selection and order. Without an
 interactive terminal, fail with a `--noui` example rather than changing modes.
 This is a breaking change: scripts must use `ocd mrn --noui 's l'`.
-`--noui` still rejects `o`; use `--batch` for interactive reorder.
+`--batch` and `--noui` are equivalent. The `o` instruction has been removed.
 
 ## Edit and review
 
@@ -70,7 +70,6 @@ never reevaluates. Show ERROR for invalid rules or conflicts, including off-scre
 |---|---|
 | Empty without corrections, unchanged, scanning or evaluating | Do nothing; never queue apply |
 | Invalid, failed or unsafe | No action; F2 opens the diagnostic |
-| `o` in program | Block apply and suggest `--batch` |
 | Ready with changes | Apply the displayed plan once, or finish a dry run |
 
 
@@ -146,10 +145,9 @@ names. Output changes affect the final report only.
 
 - Copy command: export the equivalent shell-quoted batch invocation.
 - Directory completion, filter history and saved presets.
-- Integrated reorder (`o`); use `--batch` for now.
 - Per-file exclusions and selection persistence.
 - Per-instruction trace, date provenance, highlighted differences and contextual help.
-- Templates, completion, history and reusable reorder answers across files.
+- Templates, completion, and history.
 - Custom keymaps and in-UI filesystem undo.
 
 See the [original interaction proposal](mrn-tui.md) for sketches and test ideas.

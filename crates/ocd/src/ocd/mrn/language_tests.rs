@@ -89,7 +89,7 @@ fn parse_empty() {
 
 #[test]
 fn parse_simple_instructions() {
-    let input = "s,r d p,r d s,r d u,r p d,r p s,r p u,r s d,r s p,r s u,r u d,r u p,r u s,er,o";
+    let input = "s,r d p,r d s,r d u,r p d,r p s,r p u,r s d,r s p,r s u,r u d,r u p,r u s,er";
     let expected: Vec<Instruction> = vec![
         Instruction::Style(super::style::Style::Sanitize),
         Instruction::Replace {
@@ -141,7 +141,6 @@ fn parse_simple_instructions() {
             replace: ReplaceArg::Separator(Separator::Space),
         },
         Instruction::ExtensionRemove,
-        Instruction::Reorder,
     ];
     assert_instructions(input, &expected);
 }

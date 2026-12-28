@@ -34,7 +34,6 @@ extern {
         "d" => Token::D,
         "em" => Token::ExtensionModify,
         "er" => Token::ExtensionRemove,
-        "o" => Token::Reorder,
         "tss" => Token::DateSort,
         "e" => Token::E,
         "f" => Token::F,
@@ -117,7 +116,6 @@ Operation: Instruction = {
     },
     "em" <e:"stringvalue"> => Instruction::ExtensionModify(e),
     "er" => Instruction::ExtensionRemove,
-    "o" => Instruction::Reorder,
     "p" <m_start:@L> <m:"stringvalue"> <r_start:@L> <r:"stringvalue"> =>? {
         let m = MatchPattern::parse(&m).map_err(|error| ParseError::User {
             error: LexicalError::Pattern { side: PatternSide::Match, start: m_start, error },

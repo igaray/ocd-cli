@@ -2,7 +2,7 @@
 use super::name::Name;
 use super::pattern_match;
 use super::program::{Instruction, Program};
-use super::transform::{apply_delete, apply_insert, apply_interactive_reorder, apply_replace};
+use super::transform::{apply_delete, apply_insert, apply_replace};
 use crate::ocd::date::DateSource;
 use crate::ocd::output::Output;
 use crate::ocd::plan::Plan;
@@ -91,7 +91,7 @@ impl Interpreter<'_> {
         mut dates: Dates,
         names: &HashMap<PathBuf, Name>,
     ) -> Result<Plan> {
-        // Preserve MRN's validation before prompts, but never require a UTF-8
+        // Preserve MRN's initial name validation, but never require a UTF-8
         // basename for a standalone date sort.
         let date_only = !program.instructions().is_empty()
             && program
@@ -197,9 +197,6 @@ impl Interpreter<'_> {
                     .checked_add(1)
                     .ok_or_else(|| anyhow::anyhow!("too many pattern matches"))?;
                 updated
-            }
-            (Instruction::Reorder, Some(name)) => {
-                apply_interactive_reorder(&name.stem, self.effects)?
             }
             (Instruction::ExtensionModify(extension), Some(name)) => {
                 name.set_extension(extension);

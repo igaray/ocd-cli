@@ -291,62 +291,8 @@ Implement independently and only with an accepted UX scope.
 - **#48 Ratatui mode:** first editor and live preview under manual testing (see `docs/mrn-tui-v1.md`). Future work includes
   per-instruction preview. Keep the rename engine UI-agnostic.
 - **F5 Edit filename:** stage per-source corrections before the shared program.
-  Keep one original-to-final move and journal entry per changed source. The
-  single-file editor can later host interactive reorder; `o` remains batch-only.
-- Local reorder ideas: optional `current / total`, index ranges, and prettier
-  field-index rendering (the `TODO.md` suggestion mentions Ariadne, which is a
-  dependency since Phase 2). These can land without Ratatui if they remain
-  small.
-
-### Interactive reorder (`o`)
-
-Moved here from Phase 2: decide it together with #48, since a TUI may replace
-the prompt altogether.
-
-For each file, `o` splits the name at spaces, prints the fields with a number
-under each, and asks for the new order:
-
-```
-    field1 field2 field3
-    1      2      3
->: 3 2 1
-```
-
-Known problems, in `apply_interactive_reorder` and `reorder_fields`
-(`mrn/transform.rs`):
-
-- Any bad answer aborts the whole run: a typo, a number out of range, `0`, an
-  empty line or a double space returns an error, and the answers already given
-  for earlier files are lost.
-- The number row goes out of line. Each number is padded to the width of its
-  field in bytes, so a one-letter field under a two-digit number, or a
-  non-ASCII field, shifts everything after it.
-- It cannot be tested: the prompt is called directly, so only the pure
-  `reorder_fields` has tests.
-
-Proposed fix, if the prompt is kept:
-
-1. Retry on bad input: ask again for the same file and say why the answer was
-   refused. Only a failure to read at all (no terminal, end of input) stays
-   an error.
-2. Split the answer on any whitespace, so leading, trailing and double spaces
-   are accepted.
-3. Print both rows from the same column widths: each column as wide as the
-   longer of the field and its number, counted in characters.
-4. Pass "ask a question" and "print a line" to the reorder function as
-   parameters, so tests can give scripted answers. This is the prompt part of
-   the hasher/RNG/prompt injection that is still open for `mrn`.
-
-Open decisions:
-
-- **Empty answer:** ask again, or take it as "keep this name"? The second
-  gives a way to skip a file without typing every number.
-- **Splitting the name:** at single spaces, as now, where `a  b` has an empty
-  middle field with its own number; or at runs of whitespace, where a
-  reordered name always comes back joined with single spaces.
-
-Unchanged in either case: choosing a subset drops the other fields, and
-repeating a number repeats the field.
+  Keep one original-to-final move and journal entry per changed source. Reordering belongs in F5, not in the interpreter. The `o` instruction and
+  its batch prompts were removed.
 
 ## Phase 7 — Decisions and structural work
 
@@ -383,10 +329,10 @@ Do not keep an unused dependency indefinitely.
 ### Phase 7B — Interpreter and testability (done)
 
 Evaluate immutable programs instruction-first on sorted working files, then
-build a concrete plan once. Inject hashing, randomness and reorder input.
+build a concrete plan once. Inject hashing and randomness.
 Stream SHA-256 in process and cache successful results by original source
 only for the current evaluation. Count matches per pattern, including identity
-replacements. Reject reorder with MRN --noui before file discovery. Defer
+replacements. The former reorder prompt was subsequently removed. Defer
 the interaction redesign to the TUI.
 
 ### Phase 7B.1 — Collection ordering (done)

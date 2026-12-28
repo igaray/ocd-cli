@@ -13,7 +13,6 @@ em 'ext'           Add or replace the final extension.
 er                 Remove the final extension.
 p 'match' 'new'    Match and rebuild the stem. See PATTERNS below.
 tss [SRC ...]      Assign a date folder. See DATE FOLDERS below.
-o                  Interactive field reorder (only in mrn --batch).
 
 CASE AND SEPARATORS
 CASE    l lower    u upper    i invert    t title    s sentence    c camel

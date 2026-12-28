@@ -65,13 +65,6 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
 }
 
 fn validate(config: &MassRenameArgs, program: &Program) -> Result<()> {
-    if config.noui
-        && program
-            .instructions()
-            .contains(&program::Instruction::Reorder)
-    {
-        anyhow::bail!("interactive reorder (`o`) cannot be used with --noui");
-    }
     if !matches!(config.mode, crate::ocd::options::Mode::Files) {
         if program
             .instructions()
