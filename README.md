@@ -79,8 +79,9 @@ Even with `--yes`, the editor waits for Enter.
   Tab/Shift-Tab move between groups, arrows select items, Space toggles a
   checkbox and Ctrl-U clears a text field. Focus starts on Selection. Press the red letter to focus
   a group (S Selection, T Traversal, E Execution, R Sort, O Ordering, P Output).
-  Inside a text field, letters type normally; Alt+letter still jumps to a group. Enter accepts the draft; Esc
-  cancels. Reset restores launch settings in the draft only.
+  Inside a text field, letters type normally; Alt+letter still jumps to a group. Enter always
+  accepts the draft; Esc cancels. Focus RESET and press Space to restore
+  launch settings in the draft only.
 - To go from preview to execution, open F3, turn off Dry run, enable Undo
   script and press Enter. **Accepting options never executes the plan.**
   Review the filenames and press Enter again in the main editor to apply.

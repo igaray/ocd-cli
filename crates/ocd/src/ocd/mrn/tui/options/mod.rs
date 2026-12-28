@@ -22,7 +22,6 @@ enum Field {
     Ordering,
     Output,
     Ok,
-    Cancel,
     Reset,
 }
 
@@ -35,7 +34,7 @@ const ACCELERATORS: [(Field, char); 6] = [
     (Field::Output, 'p'),
 ];
 
-const TABS: [Field; 13] = [
+const TABS: [Field; 12] = [
     Field::Directory,
     Field::Filter,
     Field::Extensions,
@@ -47,7 +46,6 @@ const TABS: [Field; 13] = [
     Field::Ordering,
     Field::Output,
     Field::Ok,
-    Field::Cancel,
     Field::Reset,
 ];
 
@@ -175,7 +173,9 @@ impl Panel {
                 KeyCode::Char(c) if key.modifiers.contains(super::KeyModifiers::ALT) => {
                     self.accelerate(c);
                 }
-                KeyCode::Enter => return self.activate(launch),
+                KeyCode::Enter => return self.accept(),
+                KeyCode::Char(' ') if self.focus == Field::Ok => return self.accept(),
+                KeyCode::Char(' ') if self.focus == Field::Reset => *self = Self::new(launch),
                 KeyCode::Tab | KeyCode::BackTab => self.tab(key.code == KeyCode::BackTab),
                 _ => self.navigate(key),
             }
@@ -231,18 +231,18 @@ impl Panel {
     }
 
     fn horizontal(&mut self, back: bool) {
-        let row = match self.focus {
+        let row: &[Field] = match self.focus {
             Field::Selection | Field::Traversal | Field::Execution => {
-                [Field::Selection, Field::Traversal, Field::Execution]
+                &[Field::Selection, Field::Traversal, Field::Execution]
             }
             Field::Sort | Field::Ordering | Field::Output => {
-                [Field::Sort, Field::Ordering, Field::Output]
+                &[Field::Sort, Field::Ordering, Field::Output]
             }
-            _ => [Field::Ok, Field::Cancel, Field::Reset],
+            _ => &[Field::Ok, Field::Reset],
         };
-        self.focus = cycle(&row, self.focus, back);
+        self.focus = cycle(row, self.focus, back);
         if !self.enabled(self.focus) {
-            self.focus = cycle(&row, self.focus, back);
+            self.focus = cycle(row, self.focus, back);
         }
         self.check_row = 0;
     }
@@ -289,15 +289,7 @@ impl Panel {
         *flag = !*flag;
     }
 
-    fn activate(&mut self, launch: &MassRenameArgs) -> Outcome {
-        match self.focus {
-            Field::Cancel => return Outcome::Cancel,
-            Field::Reset => {
-                *self = Self::new(launch);
-                return Outcome::Edit;
-            }
-            _ => {}
-        }
+    fn accept(&mut self) -> Outcome {
         match self.validate() {
             Ok(c) => Outcome::Accept(Box::new(c)),
             Err(e) => {

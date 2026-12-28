@@ -358,7 +358,7 @@ fn reset_is_a_draft_until_accepted_and_restores_launch_options() {
     press(&mut app, Enter);
     assert!(app.config.dry_run);
     for action in [Esc, Enter] {
-        for code in [F(3), BackTab, BackTab, BackTab, BackTab, Enter] {
+        for code in [F(3), BackTab, BackTab, BackTab, BackTab, Char(' ')] {
             press(&mut app, code);
         }
         assert!(app.config.dry_run);
@@ -418,5 +418,17 @@ fn letters_are_literal_in_fields_and_jump_to_groups_elsewhere() {
         press(&mut app, code);
     }
     assert_eq!(app.config.extensions, ["sterop"]);
+    assert!(app.config.dry_run);
+}
+
+#[test]
+fn enter_accepts_even_when_reset_has_focus() {
+    use super::KeyCode::{Char, Enter, F, Right, Tab};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    for code in [F(3), Char('e'), Char(' '), Char('p'), Tab, Right, Enter] {
+        press(&mut app, code);
+    }
+    assert!(app.panel.is_none());
     assert!(app.config.dry_run);
 }

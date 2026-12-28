@@ -84,7 +84,7 @@ SORT                     ORDERING                   OUTPUT
 ( ) Created                                         ( ) Debug
 ( ) Modified
 
-                      OK          CANCEL        RESET
+                            OK             RESET
 ```
 
 Focus starts on SELECTION. Outside text fields, type a red letter to focus
@@ -94,7 +94,7 @@ S Selection, T Traversal, E Execution, R Sort (also B), O Ordering, P Output.
 Tab and Shift-Tab move between fields and groups; Left/Right change groups
 in the same row. Up/Down select a radio option or navigate checkboxes.
 Space toggles the focused checkbox. Ctrl-U clears the current text field.
-Enter accepts unless Cancel or Reset is focused. Esc abandons the draft.
+Enter always accepts (OK). Esc abandons the draft. Focus RESET and press Space to reset.
 Reset restores the launch configuration, not factory defaults. It does
 not close the panel. The main editor keeps its text and caret.
 
