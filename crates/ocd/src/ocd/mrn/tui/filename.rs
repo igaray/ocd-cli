@@ -2,13 +2,28 @@
 use super::{App, Event, KeyCode, KeyModifiers, editor::Editor, view::draw_input};
 use crate::ocd::mrn::name::Name;
 use anyhow::{Result, ensure};
-use ratatui::{
-    Frame,
-    layout::Rect,
-    style::Stylize,
-    text::{Line, Span},
-    widgets::{Block, BorderType, Clear},
-};
+mod readline;
+mod reorder;
+mod view;
+use readline::Readline;
+use reorder::Reorder;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Focus {
+    Filename,
+    Tokens,
+    Indexes,
+}
+
+impl Focus {
+    const fn next(self, back: bool) -> Self {
+        match (self, back) {
+            (Self::Filename, false) | (Self::Indexes, true) => Self::Tokens,
+            (Self::Tokens, false) | (Self::Filename, true) => Self::Indexes,
+            _ => Self::Filename,
+        }
+    }
+}
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -20,6 +35,8 @@ pub(super) type Names = Arc<HashMap<PathBuf, Name>>;
 pub(super) struct Filename {
     source: PathBuf,
     editor: Editor,
+    focus: Focus,
+    reorder: Reorder,
     killed: String,
     error: Option<String>,
     visible: bool,
@@ -39,13 +56,15 @@ impl App {
             ));
             return;
         };
+        let text = self
+            .names
+            .get(source)
+            .map_or_else(|| original.to_owned(), Name::file_name);
         self.filename = Some(Filename {
             source: source.clone(),
-            editor: Editor::new(
-                self.names
-                    .get(source)
-                    .map_or_else(|| original.to_owned(), Name::file_name),
-            ),
+            focus: Focus::Filename,
+            reorder: Reorder::new(&text),
+            editor: Editor::new(text),
             killed: String::new(),
             error: None,
             visible: false,
@@ -88,6 +107,7 @@ impl App {
 impl Filename {
     fn validate(&self) -> Result<Option<Name>> {
         let text = &self.editor.text;
+        self.check_order()?;
         if self.source.file_name() == Some(std::ffi::OsStr::new(text)) {
             return Ok(None);
         }
@@ -105,135 +125,65 @@ impl Filename {
     }
 
     fn edit(&mut self, event: Event) -> Result<()> {
-        if let Event::Key(key) = event
-            && let KeyCode::Char(c) = key.code
-        {
-            match key.modifiers {
-                KeyModifiers::CONTROL => return self.control(c),
-                KeyModifiers::ALT => {
-                    self.word(c);
+        if let Event::Key(key) = event {
+            match key.code {
+                KeyCode::Tab | KeyCode::BackTab => {
+                    self.focus = self.focus.next(
+                        key.code == KeyCode::BackTab || key.modifiers.contains(KeyModifiers::SHIFT),
+                    );
+                    return self.check_order();
+                }
+                _ if super::ctrl(key, 'r') => {
+                    self.editor = Editor::new(
+                        self.source
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned(),
+                    );
+                    self.reorder = Reorder::new(&self.editor.text);
                     return Ok(());
                 }
                 _ => {}
             }
         }
-        self.editor.edit(event)?;
+        match self.focus {
+            Focus::Filename => {
+                let before = self.editor.text.clone();
+                Readline {
+                    editor: &mut self.editor,
+                    killed: &mut self.killed,
+                }
+                .edit(event)?;
+                if before != self.editor.text {
+                    self.reorder = Reorder::new(&self.editor.text);
+                }
+                self.check_order()?;
+            }
+            Focus::Tokens => {
+                self.check_order()?;
+                if let Event::Key(key) = event
+                    && let Some(text) = self.reorder.navigate(key.code, key.modifiers)
+                {
+                    self.editor = Editor::new(text);
+                }
+            }
+            Focus::Indexes => {
+                Readline {
+                    editor: &mut self.reorder.indexes,
+                    killed: &mut self.killed,
+                }
+                .edit(event)?;
+                self.editor = Editor::new(self.reorder.update()?);
+            }
+        }
         Ok(())
     }
 
-    fn control(&mut self, c: char) -> Result<()> {
-        let e = &mut self.editor;
-        let code = match c {
-            'a' => KeyCode::Home,
-            'e' => KeyCode::End,
-            'b' => KeyCode::Left,
-            'f' => KeyCode::Right,
-            'h' => KeyCode::Backspace,
-            'd' => KeyCode::Delete,
-            'u' | 'k' | 'w' => {
-                let start = match c {
-                    'u' => 0,
-                    'w' => e
-                        .prefix()
-                        .trim_end()
-                        .trim_end_matches(|c: char| !c.is_whitespace())
-                        .len(),
-                    _ => e.cursor,
-                };
-                self.kill(
-                    start,
-                    if c == 'k' {
-                        self.editor.text.len()
-                    } else {
-                        self.editor.cursor
-                    },
-                );
-                return Ok(());
-            }
-            'y' => {
-                e.edit(Event::Paste(self.killed.clone()))?;
-                return Ok(());
-            }
-            'r' => {
-                *e = Editor::new(
-                    self.source
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned(),
-                );
-                return Ok(());
-            }
-            _ => return Ok(()),
-        };
-        e.edit(Event::Key(super::KeyEvent::new(code, KeyModifiers::NONE)))?;
+    fn check_order(&self) -> Result<()> {
+        if !self.reorder.tokens.is_empty() {
+            self.reorder.parse_indexes()?;
+        }
         Ok(())
-    }
-
-    fn kill(&mut self, start: usize, end: usize) {
-        if start < end {
-            self.killed = self.editor.text.drain(start..end).collect();
-            self.editor.cursor = start;
-        }
-    }
-
-    fn word(&mut self, c: char) {
-        let e = &mut self.editor;
-        let separator = |c: char| !c.is_alphanumeric();
-        let suffix = e.text.get(e.cursor..).unwrap_or_default();
-        let end = e.text.len().saturating_sub(
-            suffix
-                .trim_start_matches(separator)
-                .trim_start_matches(char::is_alphanumeric)
-                .len(),
-        );
-        match c {
-            'b' => {
-                e.cursor = e
-                    .prefix()
-                    .trim_end_matches(separator)
-                    .trim_end_matches(char::is_alphanumeric)
-                    .len();
-            }
-            'f' => e.cursor = end,
-            'd' => {
-                let start = e.cursor;
-                self.kill(start, end);
-            }
-            _ => {}
-        }
-    }
-
-    pub(super) fn draw(&mut self, f: &mut Frame) {
-        let screen = f.area();
-        self.visible = screen.width >= 24 && screen.height >= 5;
-        if !self.visible {
-            f.render_widget(Clear, screen);
-            f.render_widget("Resize to edit filename", screen);
-            return;
-        }
-        let width = screen.width.min(78);
-        let height = if self.error.is_some() { 4 } else { 3 };
-        let area = Rect::new(
-            screen.width.saturating_sub(width) / 2,
-            screen.height.saturating_sub(height) / 2,
-            width,
-            height,
-        );
-        let block = Block::bordered()
-            .border_type(BorderType::Rounded)
-            .title(Line::from(" Edit filename ").centered().bold());
-        let mut input = block.inner(area);
-        input.height = 1;
-        f.render_widget(Clear, area);
-        f.render_widget(block, area);
-        draw_input(f, input, &self.editor, true);
-        if let Some(error) = &self.error {
-            input.y = input.y.saturating_add(1);
-            f.render_widget(
-                Line::from(vec![Span::raw("ERROR ").red(), Span::raw(error)]),
-                input,
-            );
-        }
     }
 }

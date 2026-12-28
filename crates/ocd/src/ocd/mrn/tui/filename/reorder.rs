@@ -1,0 +1,182 @@
+//! A stable dictionary of stem tokens and a list of occurrences into it.
+use super::{Editor, KeyCode, KeyModifiers};
+use anyhow::{Result, ensure};
+use ratatui::{style::Style, text::Span};
+use std::path::Path;
+
+pub(super) struct Reorder {
+    pub tokens: Vec<String>,
+    pub order: Vec<usize>,
+    pub selected: usize,
+    pub indexes: Editor,
+    extension: String,
+}
+
+impl Reorder {
+    pub fn new(filename: &str) -> Self {
+        let stem = if filename.contains(std::path::is_separator) {
+            filename
+        } else {
+            Path::new(filename)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or(filename)
+        };
+        let extension = filename.strip_prefix(stem).unwrap_or_default().to_owned();
+        let mut tokens = Vec::new();
+        let mut word = String::new();
+        for g in Span::raw(stem).styled_graphemes(Style::default()) {
+            let part = g.symbol;
+            if part.starts_with(char::is_alphanumeric) {
+                word.push_str(part);
+                continue;
+            }
+            if !word.is_empty() {
+                tokens.push(std::mem::take(&mut word));
+            }
+            tokens.push(part.to_owned());
+        }
+        if !word.is_empty() {
+            tokens.push(word);
+        }
+        let order: Vec<_> = (0..tokens.len()).collect();
+        let indexes = index_line(&order);
+        Self {
+            tokens,
+            order,
+            selected: 0,
+            indexes,
+            extension,
+        }
+    }
+
+    pub fn parse_indexes(&self) -> Result<Vec<usize>> {
+        let count = self.tokens.len();
+        let mut order = Vec::new();
+        let mut bytes = 0usize;
+        for part in self.indexes.text.split_whitespace() {
+            let index = part.parse::<usize>().ok().and_then(|n| n.checked_sub(1));
+            let Some(i) = index.filter(|&i| i < count && part.bytes().all(|b| b.is_ascii_digit()))
+            else {
+                anyhow::bail!("Expected a token index from 1 to {count}");
+            };
+            bytes = bytes.saturating_add(self.tokens.get(i).map_or(0, String::len));
+            ensure!(bytes <= 65_536, "Reordered filename is too long");
+            order.push(i);
+        }
+        ensure!(!order.is_empty(), "Enter at least one token index");
+        Ok(order)
+    }
+
+    pub fn update(&mut self) -> Result<String> {
+        let order = self.parse_indexes()?;
+        self.selected = self.selected.min(order.len().saturating_sub(1));
+        self.order = order;
+        Ok(self.filename())
+    }
+
+    fn filename(&self) -> String {
+        let mut result = String::new();
+        for token in self.order.iter().filter_map(|&id| self.tokens.get(id)) {
+            result.push_str(token);
+        }
+        result.push_str(&self.extension);
+        result
+    }
+
+    pub fn navigate(&mut self, code: KeyCode, mods: KeyModifiers) -> Option<String> {
+        let last = self.order.len().saturating_sub(1);
+        let moving = mods.contains(KeyModifiers::CONTROL);
+        let edge = moving && mods.contains(KeyModifiers::SHIFT);
+        let next = match code {
+            KeyCode::Home => {
+                self.selected = 0;
+                return None;
+            }
+            KeyCode::End => {
+                self.selected = last;
+                return None;
+            }
+            KeyCode::Left if edge => 0,
+            KeyCode::Right if edge => last,
+            KeyCode::Left => self.selected.saturating_sub(1),
+            KeyCode::Right => self.selected.saturating_add(1).min(last),
+            _ => return None,
+        };
+        let old = std::mem::replace(&mut self.selected, next);
+        if !moving || old == next {
+            return None;
+        }
+        if old < next {
+            self.order.get_mut(old..=next)?.rotate_left(1);
+        } else {
+            self.order.get_mut(next..=old)?.rotate_right(1);
+        }
+        self.indexes = index_line(&self.order);
+        Some(self.filename())
+    }
+}
+
+fn index_line(order: &[usize]) -> Editor {
+    Editor::new(
+        order
+            .iter()
+            .map(|i| i.saturating_add(1).to_string())
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn preserves_word_runs_separators_and_extension() {
+        let r = Reorder::new("Cowboy.Bebop-S01E03  Honky_Tonk.mkv");
+        assert_eq!(
+            r.tokens,
+            [
+                "Cowboy", ".", "Bebop", "-", "S01E03", " ", " ", "Honky", "_", "Tonk"
+            ]
+        );
+        assert_eq!(r.indexes.text, "1 2 3 4 5 6 7 8 9 10");
+        assert_eq!(r.filename(), "Cowboy.Bebop-S01E03  Honky_Tonk.mkv");
+        for name in [
+            ".dotfile",
+            "e\u{301}-雪.txt",
+            "file.",
+            "a 👩‍🚀 test.jpg",
+            "01_a..b",
+        ] {
+            assert_eq!(Reorder::new(name).filename(), name);
+        }
+    }
+
+    #[test]
+    fn visual_moves_keep_occurrence_and_identity() {
+        let mut r = Reorder::new("A-B.jpg");
+        let ctrl = KeyModifiers::CONTROL;
+        let edge = ctrl | KeyModifiers::SHIFT;
+        r.navigate(KeyCode::Right, KeyModifiers::NONE);
+        assert_eq!(r.navigate(KeyCode::Left, ctrl).as_deref(), Some("-AB.jpg"));
+        assert_eq!(r.indexes.text, "2 1 3");
+        assert_eq!(r.navigate(KeyCode::Right, edge).as_deref(), Some("AB-.jpg"));
+        assert_eq!(r.indexes.text, "1 3 2");
+        assert_eq!(r.navigate(KeyCode::Left, edge).as_deref(), Some("-AB.jpg"));
+        assert_eq!(r.navigate(KeyCode::Right, ctrl).as_deref(), Some("A-B.jpg"));
+    }
+
+    #[test]
+    fn indexes_can_omit_restore_and_repeat_without_changing_dictionary() {
+        let mut r = Reorder::new("A-B.txt");
+        for (indexes, name) in [("3", "B.txt"), ("3 2 1", "B-A.txt"), ("1 3 1", "ABA.txt")] {
+            r.indexes = Editor::new(indexes.to_owned());
+            assert_eq!(r.update().unwrap(), name);
+        }
+        for invalid in ["", "0", "4", "x", "1 -2", "9999999999999999999999999999999"] {
+            r.indexes = Editor::new(invalid.to_owned());
+            assert!(r.update().is_err());
+            assert_eq!(r.filename(), "ABA.txt");
+        }
+    }
+}

@@ -52,6 +52,19 @@ F3 includes an Edited row when applicable. After DONE, rescan before editing.
   word. Alt-D: cut through the next word. Ctrl-Y: paste the last cut.
 - Home, End, arrows, Backspace, Delete and single-line paste also work.
 
+Below Edit filename, Reorder shows the stem as selectable tokens with
+stable one-based indexes below them. Each alphanumeric run and each
+individual separator (including spaces shown as ␠) is a token. Keep the
+extension separate. Tab cycles filename → tokens → indexes; Shift-Tab
+reverses. Left/Right focus, Home/End jump, Ctrl-Left/Right shift one
+place and Ctrl-Shift-Left/Right move to the corresponding edge.
+
+The index editor accepts whitespace-separated indexes with omissions and
+repetitions. Concatenate exactly, without adding separators. Token moves
+rewrite the indexes and both methods update the filename live. Invalid or
+empty orders keep the last valid result but block OK. Editing the filename
+directly rebuilds the tokens. Enter activates OK from any area.
+
 Corrections belong to original source paths, not row numbers. They survive
 program edits and sorting, but a rescan (including scope changes) clears them.
 Selection, ordering, file reads and undo use the original files. A corrected

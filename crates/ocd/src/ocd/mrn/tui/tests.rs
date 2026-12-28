@@ -445,7 +445,7 @@ fn help_scrolls_without_editing_or_applying_the_program() {
     press(&mut app, PageDown);
     assert!(screen(&mut app).contains("PATTERNS"));
     press(&mut app, End);
-    assert!(screen(&mut app).contains("DATE FOLDERS"));
+    assert!(screen(&mut app).contains("REORDER IN F5"));
     press(&mut app, Home);
     assert!(screen(&mut app).contains("MRN INSTRUCTIONS"));
     press(&mut app, Enter);
@@ -636,5 +636,50 @@ fn filename_collision_blocks_execution_and_rescan_discards_corrections() {
     assert!(matches!(app.enter().unwrap(), Action::Stay));
     app.refresh(true);
     ready(&mut app);
+    assert!(app.names.is_empty());
+}
+
+#[test]
+fn f5_syncs_indexes_and_tokens_before_staging() {
+    use super::{
+        KeyCode::{BackTab, Enter, Left, Tab},
+        KeyModifiers as M,
+    };
+    let (dir, mut app) = app("s l");
+    ready(&mut app);
+    draft_filename(&mut app, "Alpha Beta.jpg");
+    press(&mut app, Tab);
+    let display = screen(&mut app);
+    assert!(display.contains("Reorder") && display.contains("␠"));
+    let left = super::KeyEvent::new(Left, M::CONTROL);
+    press(&mut app, super::KeyCode::End);
+    app.input(Event::Key(left)).unwrap();
+    assert!(screen(&mut app).contains("1 3 2"));
+    press(&mut app, Tab);
+    filename_key(&mut app, 'u', M::CONTROL);
+    app.input(Event::Paste("3 2 1 3".into())).unwrap();
+    assert!(screen(&mut app).contains("Beta AlphaBeta.jpg"));
+    press(&mut app, BackTab);
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert_eq!(
+        app.pair(&dir.path().join("Example.txt")).1,
+        "beta alphabeta.jpg"
+    );
+    assert!(dir.path().join("Example.txt").exists());
+}
+
+#[test]
+fn invalid_order_cannot_stage_the_previous_result() {
+    use super::KeyCode::{BackTab, Enter, Esc};
+    let (_dir, mut app) = app("");
+    ready(&mut app);
+    draft_filename(&mut app, "a-b.txt");
+    press(&mut app, BackTab);
+    app.input(Event::Paste(" 0".into())).unwrap();
+    press(&mut app, Enter);
+    let display = screen(&mut app);
+    assert!(display.contains("ERROR") && display.contains("a-b.txt"));
+    press(&mut app, Esc);
     assert!(app.names.is_empty());
 }

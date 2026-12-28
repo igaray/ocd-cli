@@ -26,8 +26,8 @@ TODO:
 - MRN
   - [ ] FEAT make index show i / total
   - [ ] FEAT allow index ranges in interactive reordering
-  - [ ] FEAT immediate invalid index error detection and retry in interactive reordering
-  - [ ] BUG correct padding in interactive reorder when index > 10 and field is only one character
+  - [x] FEAT immediate invalid index error detection and retry in interactive reordering
+  - [x] BUG correct padding in interactive reorder when index > 10 and field is only one character
   - [ ] BUG `ocd mrn --dry-run --git "p '_{X}' '{1}'"` produces:
     - no capture on "index.md"
     - rename of "index.md" to "./"
@@ -43,7 +43,7 @@ TODO:
     - https://github.com/igaray/ocd-cli/issues/37
   - [x] Replace case and join/split commands with s [case [separator]] (#32)
   - [x] Separate replacement operands: r <from> <to> (#38)
-  - [ ] FEAT more robust interactive reorder
+  - [x] FEAT more robust interactive reorder
     - no panic, return result
     - make user input more robust, not just a single-space-separated list of correct indices, use proper tokenizer
 - TSS
@@ -55,7 +55,7 @@ TODO:
   - [x] report failed `git mv` status and stderr, including under `--silent`.
   - [x] review output wrt verbosity levels
     - https://github.com/igaray/ocd-cli/issues/31
-  - [ ] FEAT prettier interactive reorder
+  - [x] FEAT prettier interactive reorder
     - use ariadne for showing each field index
   - [ ] FEAT prettier table output
     - https://github.com/igaray/ocd-cli/issues/28

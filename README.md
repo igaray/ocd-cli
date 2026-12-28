@@ -93,6 +93,8 @@ the working directory before the next run; OCD never overwrites it.
   the reviewed plan. An empty program can apply filename edits alone.
   Sorting keeps edits attached to their original paths. Rescanning or
   changing the selection scope clears them.
+  Tab cycles through filename, tokens and indexes; Shift-Tab goes back.
+  See [Interactive reorder](#interactive-reorder) for the controls.
 - **F4 opens Options** for selection, traversal, sorting, execution and output.
   Tab/Shift-Tab move between groups, arrows select items, Space toggles a
   checkbox and Ctrl-U clears a text field. Focus starts on Directory.
@@ -522,6 +524,23 @@ keeps its image defaults, hidden-file exclusions and `--source` option.
 ocd mrn --noui --dry-run --extensions jpg,jpeg "tss e p,p '{D} {X}' '{2}',s l u,em 'jpg'"
 ocd mrn --noui --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
 ```
+
+### Interactive reorder
+
+Press F5 on one file, then Tab to focus **Reorder**. The final extension
+stays outside the token list. Each run of letters and digits is one token;
+each separator is a separate token. A space is displayed as `␠`.
+
+- Left/Right focus a token; Home/End focus the first/last.
+- Ctrl-Left/Right move it one place. Ctrl-Shift-Left/Right move it to
+  the beginning/end. Its original one-based index moves with it.
+- Tab again to edit the space-separated indexes. Omit indexes to remove
+  parts, repeat them to duplicate parts. No separators are inserted.
+- Both methods update the filename live. Editing the filename directly
+  creates a new set of tokens. Enter stages the result, Esc cancels.
+
+For `Trip-07.jpg`, tokens are `Trip` (1), `-` (2), `07` (3).
+`3 2 1` gives `07-Trip.jpg`; `3 1 1` gives `07TripTrip.jpg`.
 
 ### Examples
 

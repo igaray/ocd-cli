@@ -291,8 +291,9 @@ Implement independently and only with an accepted UX scope.
 - **#48 Ratatui mode:** first editor and live preview under manual testing (see `docs/mrn-tui-v1.md`). Future work includes
   per-instruction preview. Keep the rename engine UI-agnostic.
 - **F5 Edit filename:** stage per-source corrections before the shared program.
-  Keep one original-to-final move and journal entry per changed source. Reordering belongs in F5, not in the interpreter. The `o` instruction and
-  its batch prompts were removed.
+  Keep one original-to-final move and journal entry per changed source. F5 now supports
+  moving individual stem tokens or editing their stable index list, with
+  omissions and repetitions. The `o` instruction and batch prompts were removed.
 
 ## Phase 7 — Decisions and structural work
 

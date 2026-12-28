@@ -81,3 +81,11 @@ F3 shows the correction. Main-editor Ctrl-R or a scope change clears edits.
 Ctrl-A/E start/end    Ctrl-B/F back/forward    Alt-B/F previous/next word
 Ctrl-U/K cut to start/end    Ctrl-W cut previous word    Ctrl-Y paste cut
 Ctrl-H/D delete before/at cursor    Alt-D cut through next word
+
+REORDER IN F5
+Tab: filename, tokens, indexes. Shift-Tab goes back. Enter stages, Esc cancels.
+Left/Right focus a token. Home/End focus first/last. Ctrl-Left/Right shift
+one place. Ctrl-Shift-Left/Right move to the start/end. Spaces appear as ␠.
+Type indexes separated by spaces. Omit or repeat any token. The extension
+stays separate. Editing the filename itself resets the token numbers.
+Trip-07.jpg    1 2 3 = Trip-07.jpg    3 2 1 = 07-Trip.jpg    3 1 = 07Trip.jpg
