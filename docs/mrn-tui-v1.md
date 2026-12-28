@@ -7,7 +7,7 @@ the existing MRN engine. No new language or standalone TSS interface.
 ## Start
 
 `ocd mrn` opens the editor. A supplied program prefills it, even if invalid.
-Selection and ordering come from the existing CLI options. Without an
+CLI options supply the initial selection and order. Without an
 interactive terminal, fail with a `--noui` example rather than changing modes.
 This is a breaking change: scripts must use `ocd mrn --noui 's l'`.
 `--noui` still rejects `o`; use `--batch` for interactive reorder.
@@ -59,11 +59,57 @@ preflight without regenerating names. If stale, require refresh and another
 review. Use the normal executor and journal; report partial failures after
 restoring the terminal. `--silent` affects the report, not the screen.
 
+## F3 Options
+
+One centered ASCII panel (78 x 22 minimum), with three text fields and
+six groups. Only the focused group has a border. Reverse video marks focus;
+(*) selects one option, [x] toggles an independent flag. Dimmed controls
+retain draft values but are skipped during navigation.
+
+```text
+Directory    [./testdata                                               ]
+Filter       [                                                         ]
+Extensions   [jpg,jpeg,png                                             ]
+
+Selection                Traversal                  Execution
+(*) Files                ( ) Current directory      [x] Dry run
+( ) Directories          (*) Recursive              [ ] Git
+( ) All                  ( ) Depth  [3         ]    [ ] Undo script
+
+Sort by                  Ordering                   Output
+(*) Extension            [ ] Reverse                ( ) Silent
+( ) Name                 [x] Directories first      (*) Normal
+( ) Path                 [x] Natural sorting        ( ) Summary
+( ) Size                 [ ] Case sensitive         ( ) Detailed
+( ) Created                                         ( ) Debug
+( ) Modified
+
+                  [   OK   ]    [ Cancel ]    [ Reset  ]
+```
+
+Tab and Shift-Tab move between fields and groups; Left/Right change groups
+in the same row. Up/Down select a radio option or navigate checkboxes.
+Space toggles the focused checkbox. Ctrl-U clears the current text field.
+Enter accepts unless Cancel or Reset is focused. Esc abandons the draft.
+Reset restores the launch configuration, not factory defaults. It does
+not close the panel. The main editor keeps its text and caret.
+
+A glob takes precedence over traversal. Extensions are active only in Files
+mode. Directory, glob, extension and depth errors stay in the panel and
+focus the offending field. Program incompatibilities such as `tss` with
+Directories are checked in the main preview.
+
+Accepting options never executes. Selection changes rescan. Order changes
+reuse the selected files, recompute numbering and keep draws with their
+original sources. Execution changes recheck the same plan without regenerating
+names. Output changes affect the final report only.
+
 ## Future
 
-- Redesign the scope editor. For now use the CLI selection options.
+- Copy command: export the equivalent shell-quoted batch invocation.
+- Keyboard accelerators, directory completion, filter history and saved presets.
 - Integrated reorder (`o`); use `--batch` for now.
-- Interactive sort panel, per-file exclusions and selection persistence.
+- Per-file exclusions and selection persistence.
 - Per-instruction trace, date provenance, highlighted differences and help.
 - Templates, completion, history and reusable reorder answers across files.
 - Execution progress, custom keymaps, file browser and in-UI filesystem undo.

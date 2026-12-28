@@ -75,7 +75,14 @@ Even with `--yes`, the editor waits for Enter.
 - Up/Down inspect rows; F2 shows full paths. Press F1 on ERROR for the
   diagnostic. Esc closes a dialog. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
-- Set the root, mode and glob at launch. Ctrl-R rescans the same selection.
+- **F3 opens Options** for selection, traversal, sorting, execution and output.
+  Tab/Shift-Tab move between groups, arrows select items, Space toggles a
+  checkbox and Ctrl-U clears a text field. Enter accepts the draft; Esc
+  cancels. Reset restores launch settings in the draft only.
+- To go from preview to execution, open F3, turn off Dry run, enable Undo
+  script and press Enter. **Accepting options never executes the plan.**
+  Review the filenames and press Enter again in the main editor to apply.
+- Ctrl-R rescans the current selection.
   The status bar reserves positions for GIT, UNDO and DRY. CHANGES counts
   planned operations and is blank when there are none.
 - **Scripts and redirected streams:** add `--noui` for the original batch

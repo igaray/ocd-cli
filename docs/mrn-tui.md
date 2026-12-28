@@ -2,7 +2,8 @@
 
 **Background proposal, not a release checklist.** See the [first-release
 design](mrn-tui-v1.md) for the current scope. The sketches below include
-future features and alternatives.
+future features and alternatives. The F3 Options panel supersedes the separate
+scope and sort panels and the proposed F3 trace binding.
 
 ## The Shortest Useful Session
 
