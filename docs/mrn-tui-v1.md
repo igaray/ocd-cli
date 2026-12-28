@@ -29,6 +29,7 @@ STATUS: READY    CHANGES: 1    FILE FILTER: *.jpg                  SORT: EXT ↑
 - Focus starts and stays in the single-line program. 
 - Printable keys insert text.
 - Up/Down inspect rows without moving the caret; 
+- F1 toggles scrollable instruction and pattern help, including inside Options.
 - F3 shows the full pair. Press F2 on ERROR for a diagnostic dialog.
 - Esc closes a detail view first, otherwise cancels. 
 - Restore the terminal on every exit.
@@ -114,7 +115,7 @@ names. Output changes affect the final report only.
 - Directory completion, filter history and saved presets.
 - Integrated reorder (`o`); use `--batch` for now.
 - Per-file exclusions and selection persistence.
-- Per-instruction trace, date provenance, highlighted differences and help.
+- Per-instruction trace, date provenance, highlighted differences and contextual help.
 - Templates, completion, history and reusable reorder answers across files.
 - Execution progress, custom keymaps, file browser and in-UI filesystem undo.
 

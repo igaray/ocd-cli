@@ -147,7 +147,7 @@ impl App {
         for (title, value) in [("Original", original), (label, result)] {
             labels.resize(lines.len(), "");
             labels.push(title);
-            lines.extend(wrap_path(value, usize::from(values.width)));
+            lines.extend(wrap_line(value, usize::from(values.width)));
         }
         f.render_widget(Paragraph::new(labels.join("\n")), titles);
         f.render_widget(Paragraph::new(lines), values);
@@ -262,15 +262,24 @@ impl App {
         if let Some(dialog) = &self.dialog {
             self.dialog(f, rows, dialog);
         }
-        draw_input(f, input, &self.editor, self.panel.is_none());
+        draw_input(
+            f,
+            input,
+            &self.editor,
+            self.panel.is_none() && self.help.is_none(),
+        );
+        if let Some(help) = &mut self.help {
+            help.draw(f);
+            return;
+        }
         if let Some(panel) = &mut self.panel {
             panel.draw(f, rows);
         }
     }
 }
 
-// Keep wrapped path fragments in the value column, even across wide graphemes.
-fn wrap_path(value: String, width: usize) -> Vec<Line<'static>> {
+// Wrap on cell boundaries without splitting wide graphemes.
+pub(super) fn wrap_line(value: String, width: usize) -> Vec<Line<'static>> {
     let span = Span::raw(value);
     let mut lines = Vec::new();
     let mut line = String::new();

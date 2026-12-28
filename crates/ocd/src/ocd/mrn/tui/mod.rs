@@ -1,6 +1,7 @@
 //! MRN editor. The worker computes previews but never executes them.
 mod diagnostic;
 mod editor;
+mod help;
 mod options;
 mod preview;
 #[cfg(test)]
@@ -95,6 +96,7 @@ enum Dialog {
 
 struct App {
     launch: MassRenameArgs,
+    help: Option<help::Help>,
     panel: Option<options::Panel>,
     saved_panel: Option<options::Panel>,
     recheck: bool,
@@ -117,6 +119,7 @@ impl App {
     fn new(c: &MassRenameArgs) -> Self {
         let mut app = Self {
             launch: c.clone(),
+            help: None,
             panel: None,
             saved_panel: None,
             recheck: false,
@@ -224,6 +227,9 @@ impl App {
     fn input(&mut self, event: Event) -> Result<Action> {
         if matches!(event, Event::Key(key) if ctrl(key, 'c')) {
             return Ok(Action::Quit);
+        }
+        if help::handle(&mut self.help, &event) {
+            return Ok(Action::Stay);
         }
         if let Some(panel) = &mut self.panel {
             match panel.input(event, &self.launch) {

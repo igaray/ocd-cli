@@ -432,3 +432,38 @@ fn enter_accepts_even_when_reset_has_focus() {
     assert!(app.panel.is_none());
     assert!(app.config.dry_run);
 }
+
+#[test]
+fn help_scrolls_without_editing_or_applying_the_program() {
+    use super::KeyCode::{End, Enter, Esc, F, Home, PageDown};
+    let (_dir, mut app) = app("s u");
+    ready(&mut app);
+    let revision = app.revision;
+    press(&mut app, F(1));
+    assert!(screen(&mut app).contains("MRN INSTRUCTIONS"));
+    press(&mut app, PageDown);
+    assert!(screen(&mut app).contains("PATTERNS"));
+    press(&mut app, End);
+    assert!(screen(&mut app).contains("DATE FOLDERS"));
+    press(&mut app, Home);
+    assert!(screen(&mut app).contains("MRN INSTRUCTIONS"));
+    press(&mut app, Enter);
+    app.input(Event::Paste(",s l".into())).unwrap();
+    press(&mut app, Esc);
+    assert!(app.help.is_none());
+    assert_eq!(app.editor.text, "s u");
+    assert_eq!(app.revision, revision);
+}
+
+#[test]
+fn help_returns_to_the_options_draft() {
+    use super::KeyCode::{Char, F};
+    let (_dir, mut app) = app("s u");
+    for code in [F(4), Char('e'), Char(' '), F(1)] {
+        press(&mut app, code);
+    }
+    assert!(screen(&mut app).contains("MRN Help"));
+    press(&mut app, F(1));
+    assert!(screen(&mut app).contains("[x] Dry run"));
+    assert!(!app.config.dry_run);
+}

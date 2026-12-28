@@ -72,6 +72,9 @@ Options:
 Enter applies the ready plan immediately (or finishes a dry run). Esc cancels.
 Even with `--yes`, the editor waits for Enter.
 
+- **F1 opens the MRN reference**, including match patterns, captures and
+  generators. Scroll with arrows or Page Up/Down, jump with Home/End and
+  close with Esc or F1. Help also works inside Options.
 - Up/Down inspect rows; F3 shows full paths. Press F2 on ERROR for the
   diagnostic. Esc closes a dialog. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.

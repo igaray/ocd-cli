@@ -1,0 +1,76 @@
+MRN INSTRUCTIONS
+Write a comma-separated program. Rules run left to right on the current
+stem (the name without its final extension). Use single quotes for text.
+Example: s l,r s u,em 'jpg'    Summer Trip.JPG -> summer_trip.jpg
+
+s                  Sanitize: join ASCII letter/digit runs with spaces.
+s CASE             Change case without splitting or joining words.
+s CASE JOIN        Split into words, change case, then join.
+r FROM TO          Replace every FROM with TO. Use '' to remove text.
+i POS 'text'       Insert before POS. Use end to append.
+d START STOP       Delete from START up to but not including STOP.
+em 'ext'           Add or replace the final extension.
+er                 Remove the final extension.
+p 'match' 'new'    Match and rebuild the stem. See PATTERNS below.
+tss [SRC ...]      Assign a date folder. See DATE FOLDERS below.
+o                  Interactive field reorder (only in mrn --batch).
+
+CASE AND SEPARATORS
+CASE    l lower    u upper    i invert    t title    s sentence    c camel
+JOIN    s space    d dash     p period    u underscore    n no separator
+FROM and TO each accept quoted text or a separator other than n.
+A quoted letter is literal: r 'd' s replaces the letter d with a space.
+
+s l u              MyHTTPServer2.txt -> my_http_server_2.txt
+s c n              summer-trip.jpg -> summerTrip.jpg
+r ' - ' u          A - B.txt -> A_B.txt
+i end ' copy'      photo.jpg -> photo copy.jpg
+d 0 4              001-Trip.jpg -> Trip.jpg
+
+Positions start at zero and count Unicode characters, not bytes.
+Numbers past the end stop at the end. STOP may also be end.
+Commas inside quoted strings are literal. Single quotes cannot be escaped.
+
+PATTERNS
+p 'match' 'replacement' matches the entire current stem. Both arguments
+must be nonempty. A nonmatch skips just this rule and its generators.
+Text outside braces is literal, including periods, stars and digits.
+Write {{ and }} for literal braces. Placeholder names ignore case.
+
+{A}    One or more ASCII letters
+{N}    One or more ASCII digits
+{X}    Any text, including an empty string
+{D}    Date, normalized to YYYY-MM-DD. Examples: 20240229, 2024-02-29,
+       29 Feb 2024. An impossible matched date stops planning.
+
+Captures are numbered from 1, left to right. In the replacement, use
+{1}, {2}, ... to copy, repeat or reorder them. Omit a capture to drop it.
+p '{A}-{N}' '{2}_{1}'          Trip-007.jpg -> 007_Trip.jpg
+p '{D} {X}' '{2} {1}'          20240229 Trip.jpg -> Trip 2024-02-29.jpg
+
+REPLACEMENT GENERATORS
+{sha}              SHA-256 of the original file, 64 lowercase hex digits.
+{sng}              Sequence starting at 1, increasing by 1.
+{sng10+2,3}        Start at 10, step by 2, pad to 3 digits: 010, 012, 014.
+{rng}              Random integer from 1 through 100, inclusive.
+{rng5-20,3}        Random from 005 through 020. Values can repeat.
+
+{sng[S][+T][,P]}   Optional start S, step T and zero-padding width P.
+{rng[E][,P]}       Optional upper bound E, starting at 1.
+{rngS-E[,P]}       Explicit lower and upper bounds.
+Omit the square brackets when typing. Padding is a minimum, at most 255.
+Each p rule counts successful matches in collection order, including
+unchanged results. Counters do not restart when the folder changes.
+p '{X}' '{sng,4}-{1}'          Trip.jpg -> 0001-Trip.jpg (first match)
+
+DATE FOLDERS
+tss                Try p, e, f in order. Files only.
+tss e p            Prefer EXIF, then path. Omit unwanted sources.
+p   Current filename, then parents, nearest first
+e   Original file's EXIF DateTimeOriginal
+f   Original creation date, excluding today in local time
+
+Use each source at most once per instruction. The first usable date sets
+a YYYY-MM-DD folder under the selected root. A miss keeps earlier edits.
+tss does not reorder files. Its position matters:
+tss p,d 0 9,s l u    20240229 Summer Trip.jpg -> 2024-02-29/summer_trip.jpg
