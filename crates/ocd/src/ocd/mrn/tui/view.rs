@@ -142,12 +142,12 @@ impl App {
             return;
         };
         let (original, result, _) = self.pair(path);
-        let label = self.last_good.as_ref().map_or("Final:", |_| "Last valid:");
+        let label = self.last_good.as_ref().map_or("Final", |_| "Last valid");
         let [titles, values] =
             Layout::horizontal([Constraint::Length(12), Constraint::Min(1)]).areas(area);
         let mut labels = Vec::new();
         let mut lines = Vec::new();
-        for (title, value) in [("Original:", original), (label, result)] {
+        for (title, value) in [("Original", original), (label, result)] {
             labels.resize(lines.len(), "");
             labels.push(title);
             lines.extend(wrap_path(value, usize::from(values.width)));

@@ -217,11 +217,11 @@ fn path_dialog_aligns_current_and_retained_names() {
     ready(&mut app);
     app.dialog = Some(super::Dialog::Paths);
     let shown = screen(&mut app);
-    assert!(shown.contains("Original:   Example.txt"));
-    assert!(shown.contains("Final:      EXAMPLE.txt"));
+    assert!(shown.contains("Original    Example.txt"));
+    assert!(shown.contains("Final       EXAMPLE.txt"));
     app.edit(Event::Paste(",r".into()));
     ready(&mut app);
-    assert!(screen(&mut app).contains("Last valid: EXAMPLE.txt"));
+    assert!(screen(&mut app).contains("Last valid  EXAMPLE.txt"));
 }
 
 #[test]
