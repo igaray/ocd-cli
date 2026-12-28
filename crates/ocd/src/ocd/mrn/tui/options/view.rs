@@ -110,7 +110,7 @@ impl Panel {
             f,
             region(area, 2, 4, 23, 6),
             Field::Selection,
-            "Selection",
+            "SELECTION",
             &["Files", "Directories", "All"],
             &MODES.map(|v| v == c.mode),
         );
@@ -118,7 +118,7 @@ impl Panel {
             f,
             traversal,
             Field::Traversal,
-            "Traversal",
+            "TRAVERSAL",
             &["Current directory", "Recursive", "Depth"],
             &DEPTHS.map(|v| v == self.traversal),
         );
@@ -132,7 +132,7 @@ impl Panel {
             f,
             region(area, 53, 4, 23, 6),
             Field::Execution,
-            "Execution",
+            "EXECUTION",
             &["Dry run", "Git", "Undo script"],
             &[c.dry_run, c.git, c.undo],
         );
@@ -140,7 +140,7 @@ impl Panel {
             f,
             region(area, 2, 10, 23, 9),
             Field::Sort,
-            "Sort",
+            "SORT",
             &["Extension", "Name", "Path", "Size", "Created", "Modified"],
             &SORTS.map(|v| v == c.ordering.sort),
         );
@@ -148,7 +148,7 @@ impl Panel {
             f,
             region(area, 25, 10, 28, 9),
             Field::Ordering,
-            "Ordering",
+            "ORDERING",
             &[
                 "Reverse",
                 "Directories first",
@@ -166,7 +166,7 @@ impl Panel {
             f,
             region(area, 53, 10, 23, 9),
             Field::Output,
-            "Output",
+            "OUTPUT",
             &["Silent", "Normal", "Summary", "Detailed", "Debug"],
             &LEVELS.map(|v| v == c.verbosity()),
         );

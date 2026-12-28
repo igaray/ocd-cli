@@ -71,12 +71,12 @@ Directory    [./testdata                                               ]
 Filter       [                                                         ]
 Extensions   [jpg,jpeg,png                                             ]
 
-Selection                Traversal                  Execution
+SELECTION                TRAVERSAL                  EXECUTION
 (*) Files                ( ) Current directory      [x] Dry run
 ( ) Directories          (*) Recursive              [ ] Git
 ( ) All                  ( ) Depth  [3         ]    [ ] Undo script
 
-Sort                     Ordering                   Output
+SORT                     ORDERING                   OUTPUT
 (*) Extension            [ ] Reverse                ( ) Silent
 ( ) Name                 [x] Directories first      (*) Normal
 ( ) Path                 [x] Natural sorting        ( ) Summary
