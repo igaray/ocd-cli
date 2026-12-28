@@ -39,6 +39,26 @@ STATUS: READY    CHANGES: 1    FILE FILTER: *.jpg                  SORT: EXT ↑
 - If the terminal cannot show the action and current state, disable apply.
 - Ignore one trailing line ending on paste. Reject multiline paste; paste and key repeats can never apply.
 
+## F5 Edit filename
+
+Open the selected input basename, including its extension, in a single-line
+editor. Enter stages a correction; Esc discards this draft. Ctrl-R inside
+the panel restores the original name; Enter then removes the correction.
+F3 includes an Edited row when applicable. After DONE, rescan before editing.
+
+- Ctrl-A/E: start/end. Ctrl-B/F: back/forward one character.
+- Ctrl-H/D: delete before/at the cursor. Alt-B/F: previous/next word.
+- Ctrl-U/K: cut to start/end. Ctrl-W: cut the preceding whitespace-delimited
+  word. Alt-D: cut through the next word. Ctrl-Y: paste the last cut.
+- Home, End, arrows, Backspace, Delete and single-line paste also work.
+
+Corrections belong to original source paths, not row numbers. They survive
+program edits and sorting, but a rescan (including scope changes) clears them.
+Selection, ordering, file reads and undo use the original files. A corrected
+name seeds the interpreter before the first instruction. For example, edit
+`odd.jpg` to `Trip-7.jpg` and run `p '{A}-{N}' '{2} {1}'`: only the move
+from `odd.jpg` to `7 Trip.jpg` is planned. No intermediate file is written.
+
 ## When Enter is safe
 
 Every edit immediately invalidates the previous result. Evaluate the whole
@@ -48,7 +68,7 @@ never reevaluates. Show ERROR for invalid rules or conflicts, including off-scre
 
 | State | Enter |
 |---|---|
-| Empty, unchanged, scanning or evaluating | Do nothing; never queue apply |
+| Empty without corrections, unchanged, scanning or evaluating | Do nothing; never queue apply |
 | Invalid, failed or unsafe | No action; F2 opens the diagnostic |
 | `o` in program | Block apply and suggest `--batch` |
 | Ready with changes | Apply the displayed plan once, or finish a dry run |

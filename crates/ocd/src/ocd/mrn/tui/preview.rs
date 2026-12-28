@@ -84,6 +84,7 @@ pub(super) struct Preview {
 }
 
 pub(super) struct Request {
+    pub names: super::filename::Names,
     pub config: MassRenameArgs,
     pub text: String,
     pub revision: u64,
@@ -209,7 +210,7 @@ impl Session {
         let mut dates = Dates::default();
         let snapshot = self.collection(job, &output, &mut dates)?;
         result.snapshot = Some(snapshot.clone());
-        if job.text.trim().is_empty() {
+        if job.text.trim().is_empty() && job.names.is_empty() {
             return Ok(());
         }
         let program = match parse_program(&job.text) {
@@ -228,7 +229,7 @@ impl Session {
             effects: &mut self.effects,
         };
         let plan = interpreter
-            .evaluate_at(root(c), &program, snapshot.files.clone(), dates)?
+            .evaluate_with_names(root(c), &program, snapshot.files.clone(), dates, &job.names)?
             .with_git(c.git);
         let checked = check(&plan, c);
         result.plan = Some(plan);

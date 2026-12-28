@@ -290,6 +290,9 @@ Implement independently and only with an accepted UX scope.
   bar for dry-run planning unless measurements justify it.
 - **#48 Ratatui mode:** first editor and live preview under manual testing (see `docs/mrn-tui-v1.md`). Future work includes
   per-instruction preview. Keep the rename engine UI-agnostic.
+- **F5 Edit filename:** stage per-source corrections before the shared program.
+  Keep one original-to-final move and journal entry per changed source. The
+  single-file editor can later host interactive reorder; `o` remains batch-only.
 - Local reorder ideas: optional `current / total`, index ranges, and prettier
   field-index rendering (the `TODO.md` suggestion mentions Ariadne, which is a
   dependency since Phase 2). These can land without Ratatui if they remain

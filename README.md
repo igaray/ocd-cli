@@ -87,6 +87,12 @@ the working directory before the next run; OCD never overwrites it.
 - Up/Down inspect rows; F3 shows full paths. Press F2 on ERROR for the
   diagnostic. Esc closes a dialog. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
+- **F5 edits the selected filename** (including its extension) before the
+  program runs. Enter stages the edit; Esc discards the draft. F3 shows
+  original, edited and final names. Only Enter in the main editor applies
+  the reviewed plan. An empty program can apply filename edits alone.
+  Sorting keeps edits attached to their original paths. Rescanning or
+  changing the selection scope clears them.
 - **F4 opens Options** for selection, traversal, sorting, execution and output.
   Tab/Shift-Tab move between groups, arrows select items, Space toggles a
   checkbox and Ctrl-U clears a text field. Focus starts on Directory.

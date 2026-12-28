@@ -144,7 +144,12 @@ impl App {
             Layout::horizontal([Constraint::Length(12), Constraint::Min(1)]).areas(area);
         let mut labels = Vec::new();
         let mut lines = Vec::new();
-        for (title, value) in [("Original", original), (label, result)] {
+        let mut details = vec![("Original", original)];
+        if let Some(name) = self.names.get(path) {
+            details.push(("Edited", safe(&name.file_name())));
+        }
+        details.push((label, result));
+        for (title, value) in details {
             labels.resize(lines.len(), "");
             labels.push(title);
             lines.extend(wrap_line(value, usize::from(values.width)));
@@ -291,10 +296,14 @@ impl App {
             f,
             input,
             &self.editor,
-            self.panel.is_none() && self.help.is_none(),
+            self.panel.is_none() && self.help.is_none() && self.filename.is_none(),
         );
         if let Some(help) = &mut self.help {
             help.draw(f);
+            return;
+        }
+        if let Some(panel) = &mut self.filename {
+            panel.draw(f);
             return;
         }
         if let Some(panel) = &mut self.panel {
@@ -327,7 +336,7 @@ fn padded(mut text: String, width: usize) -> String {
     text
 }
 
-fn draw_input(f: &mut Frame, area: Rect, e: &Editor, focused: bool) {
+pub(super) fn draw_input(f: &mut Frame, area: Rect, e: &Editor, focused: bool) {
     let col = u16::try_from(e.prefix().width())
         .unwrap_or(u16::MAX)
         .saturating_add(2);
@@ -337,6 +346,6 @@ fn draw_input(f: &mut Frame, area: Rect, e: &Editor, focused: bool) {
         area,
     );
     if focused && area.width > 0 && area.height > 0 {
-        f.set_cursor_position((col.saturating_sub(offset), area.y));
+        f.set_cursor_position((area.x.saturating_add(col.saturating_sub(offset)), area.y));
     }
 }

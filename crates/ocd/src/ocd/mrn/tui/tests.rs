@@ -550,3 +550,91 @@ fn completed_plan_stays_read_only_until_a_fresh_scan() {
     assert!(child.join("Other.txt").exists());
     assert!(matches!(app.enter().unwrap(), Action::Apply));
 }
+
+fn filename_key(app: &mut App, c: char, modifiers: super::KeyModifiers) {
+    let key = super::KeyEvent::new(super::KeyCode::Char(c), modifiers);
+    assert!(matches!(app.input(Event::Key(key)).unwrap(), Action::Stay));
+}
+
+fn draft_filename(app: &mut App, text: &str) {
+    press(app, super::KeyCode::F(5));
+    assert!(screen(app).contains("Edit filename"));
+    filename_key(app, 'u', super::KeyModifiers::CONTROL);
+    app.input(Event::Paste(text.into())).unwrap();
+}
+
+#[test]
+fn corrected_input_participates_in_patterns_and_numbering_without_intermediate_moves() {
+    use super::KeyCode::{Enter, F};
+    let (dir, mut app) = app("p '{A}-{N}' '{sng}_{1}',s l");
+    fs::write(dir.path().join("Zulu-3.txt"), "other").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    draft_filename(&mut app, "Trip-2.jpg");
+    press(&mut app, Enter);
+    assert!(matches!(app.enter().unwrap(), Action::Stay));
+    ready(&mut app);
+    assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "1_trip.jpg");
+    assert_eq!(app.pair(&dir.path().join("Zulu-3.txt")).1, "2_zulu.txt");
+    assert!(dir.path().join("Example.txt").exists());
+    assert!(!dir.path().join("Trip-2.jpg").exists());
+    press(&mut app, F(3));
+    assert!(screen(&mut app).contains("Edited      Trip-2.jpg"));
+}
+
+#[test]
+fn filename_only_edits_support_readline_and_reset() {
+    use super::{
+        KeyCode::{Enter, F},
+        KeyModifiers as M,
+    };
+    let (dir, mut app) = app("");
+    ready(&mut app);
+    draft_filename(&mut app, "éclair.txt");
+    filename_key(&mut app, 'b', M::ALT);
+    filename_key(&mut app, 'k', M::CONTROL);
+    filename_key(&mut app, 'y', M::CONTROL);
+    filename_key(&mut app, 'a', M::CONTROL);
+    filename_key(&mut app, 'd', M::CONTROL);
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "clair.txt");
+    assert!(matches!(app.enter().unwrap(), Action::Apply));
+    press(&mut app, F(5));
+    assert!(screen(&mut app).contains("clair.txt"));
+    filename_key(&mut app, 'r', M::CONTROL);
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert!(app.names.is_empty());
+    assert!(matches!(app.enter().unwrap(), Action::Stay));
+}
+
+#[test]
+fn invalid_filename_and_cancel_never_change_the_plan() {
+    use super::KeyCode::{Enter, Esc};
+    let (_dir, mut app) = app("s u");
+    ready(&mut app);
+    let revision = app.revision;
+    draft_filename(&mut app, "../bad");
+    press(&mut app, Enter);
+    assert!(screen(&mut app).contains("ERROR"));
+    press(&mut app, Esc);
+    assert_eq!(app.revision, revision);
+    assert!(app.names.is_empty());
+}
+
+#[test]
+fn filename_collision_blocks_execution_and_rescan_discards_corrections() {
+    let (dir, mut app) = app("");
+    fs::write(dir.path().join("Occupied.txt"), "other").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    draft_filename(&mut app, "Occupied.txt");
+    press(&mut app, super::KeyCode::Enter);
+    ready(&mut app);
+    assert!(app.diagnostic().is_some());
+    assert!(matches!(app.enter().unwrap(), Action::Stay));
+    app.refresh(true);
+    ready(&mut app);
+    assert!(app.names.is_empty());
+}

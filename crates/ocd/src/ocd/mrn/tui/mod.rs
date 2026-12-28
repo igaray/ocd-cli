@@ -1,6 +1,7 @@
 //! MRN editor. The worker computes previews but never executes them.
 mod diagnostic;
 mod editor;
+mod filename;
 mod help;
 mod options;
 mod preview;
@@ -105,6 +106,8 @@ enum Dialog {
 
 struct App {
     launch: MassRenameArgs,
+    names: filename::Names,
+    filename: Option<filename::Filename>,
     help: Option<help::Help>,
     panel: Option<options::Panel>,
     saved_panel: Option<options::Panel>,
@@ -129,6 +132,8 @@ impl App {
     fn new(c: &MassRenameArgs) -> Self {
         let mut app = Self {
             launch: c.clone(),
+            names: filename::Names::default(),
+            filename: None,
             help: None,
             panel: None,
             saved_panel: None,
@@ -161,12 +166,14 @@ impl App {
         self.message = None;
         self.revision = self.revision.wrapping_add(1);
         if rescan {
+            self.names = filename::Names::default();
             self.last_good = None;
             self.sources = None;
             self.selected = 0;
             self.scan = self.revision;
         }
         let job = Request {
+            names: self.names.clone(),
             config: self.config.clone(),
             text: self.editor.text.clone(),
             revision: self.revision,
@@ -245,6 +252,10 @@ impl App {
         if help::handle(&mut self.help, &event) {
             return Ok(Action::Stay);
         }
+        if self.filename.is_some() {
+            self.filename_input(event);
+            return Ok(Action::Stay);
+        }
         if let Some(panel) = &mut self.panel {
             match panel.input(event, &self.launch) {
                 options::Outcome::Edit => {}
@@ -279,6 +290,7 @@ impl App {
                         .min(self.files().len().saturating_sub(1));
                 }
                 KeyCode::Esc => return Ok(Action::Quit),
+                KeyCode::F(5) => self.open_filename(),
                 KeyCode::F(3) => self.dialog = Some(Dialog::Paths),
                 KeyCode::F(4) => {
                     self.panel =
