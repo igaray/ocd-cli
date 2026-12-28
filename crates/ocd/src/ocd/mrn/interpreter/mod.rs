@@ -8,6 +8,7 @@ use crate::ocd::output::Output;
 use crate::ocd::plan::Plan;
 use anyhow::Result;
 use chrono::NaiveDate;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 mod dates;
 pub use dates::Dates;
@@ -76,7 +77,19 @@ impl Interpreter<'_> {
         root: &Path,
         program: &Program,
         files: Vec<PathBuf>,
+        dates: Dates,
+    ) -> Result<Plan> {
+        self.evaluate_with_names(root, program, files, dates, &HashMap::new())
+    }
+
+    /// Corrections seed the working name, never the physical source or collection order.
+    pub(super) fn evaluate_with_names(
+        &mut self,
+        root: &Path,
+        program: &Program,
+        files: Vec<PathBuf>,
         mut dates: Dates,
+        names: &HashMap<PathBuf, Name>,
     ) -> Result<Plan> {
         // Preserve MRN's validation before prompts, but never require a UTF-8
         // basename for a standalone date sort.
@@ -88,7 +101,15 @@ impl Interpreter<'_> {
         let mut working = Vec::with_capacity(files.len());
         for source in files {
             working.push(WorkingFile {
-                name: (!date_only).then(|| Name::of(&source)).transpose()?,
+                name: match names.get(&source) {
+                    Some(name) => Some(name.clone()),
+                    None if date_only
+                        || (program.instructions().is_empty() && !names.is_empty()) =>
+                    {
+                        None
+                    }
+                    None => Some(Name::of(&source)?),
+                },
                 folder: None,
                 digest: None,
                 source,

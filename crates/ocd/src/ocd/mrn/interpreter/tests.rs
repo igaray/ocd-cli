@@ -354,3 +354,32 @@ fn date_sort_does_not_turn_intermediate_text_into_a_path() {
     let error = evaluate(&mut script, "i 0 '../20240229/',tss p", &["photo.jpg"]).unwrap_err();
     assert!(error.to_string().contains("not a plain file name"));
 }
+
+#[test]
+fn corrected_name_precedes_patterns_but_preserves_physical_source() {
+    let original = std::path::PathBuf::from("exception.txt");
+    let names = std::collections::HashMap::from([(
+        original.clone(),
+        super::Name::of(std::path::Path::new("Trip-42.jpg")).unwrap(),
+    )]);
+    let program = super::super::parse_program("p '{A}-{N}' '{2} {1}',s l u").unwrap();
+    let output = crate::ocd::output::Output::new(crate::ocd::options::Verbosity::Silent);
+    let mut effects = super::SystemEffects::default();
+    let plan = super::Interpreter {
+        output: &output,
+        effects: &mut effects,
+    }
+    .evaluate_with_names(
+        std::path::Path::new("."),
+        &program,
+        vec![original.clone()],
+        super::Dates::default(),
+        &names,
+    )
+    .unwrap();
+    assert_eq!(
+        plan.changes.get(&original).unwrap().destination,
+        std::path::Path::new("42_trip.jpg")
+    );
+    assert_eq!(plan.changes.len(), 1);
+}
