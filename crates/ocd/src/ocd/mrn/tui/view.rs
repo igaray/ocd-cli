@@ -102,25 +102,6 @@ impl App {
     }
 
     fn dialog(&self, f: &mut Frame, area: Rect, dialog: &Dialog) {
-        let (title, text) = match dialog {
-            Dialog::Error => (
-                "Error",
-                self.diagnostic()
-                    .unwrap_or_default()
-                    .lines()
-                    .map(safe)
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            ),
-            Dialog::Paths => {
-                let Some(path) = self.files().get(self.selected) else {
-                    return;
-                };
-                let (a, b, _) = self.pair(path);
-                let label = self.last_good.as_ref().map_or("Final", |_| "Last valid");
-                ("Paths", format!("Original: {a}\n{label}: {b}"))
-            }
-        };
         let [_, middle, _] = Layout::vertical([
             Constraint::Fill(1),
             Constraint::Length(area.height.min(14)),
@@ -133,13 +114,46 @@ impl App {
             Constraint::Fill(1),
         ])
         .areas(middle);
+        let title = match dialog {
+            Dialog::Paths => "Paths",
+            Dialog::Error => "Error",
+        };
+        let block = Block::bordered().title(title);
+        let inner = block.inner(box_area);
         f.render_widget(Clear, box_area);
-        f.render_widget(
-            Paragraph::new(text)
-                .block(Block::bordered().title(title))
-                .wrap(Wrap { trim: false }),
-            box_area,
-        );
+        f.render_widget(block, box_area);
+        match dialog {
+            Dialog::Paths => self.paths(f, inner),
+            Dialog::Error => {
+                let text = self
+                    .diagnostic()
+                    .unwrap_or_default()
+                    .lines()
+                    .map(safe)
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), inner);
+            }
+        }
+    }
+
+    fn paths(&self, f: &mut Frame, area: Rect) {
+        let Some(path) = self.files().get(self.selected) else {
+            return;
+        };
+        let (original, result, _) = self.pair(path);
+        let label = self.last_good.as_ref().map_or("Final:", |_| "Last valid:");
+        let [titles, values] =
+            Layout::horizontal([Constraint::Length(12), Constraint::Min(1)]).areas(area);
+        let mut labels = Vec::new();
+        let mut lines = Vec::new();
+        for (title, value) in [("Original:", original), (label, result)] {
+            labels.resize(lines.len(), "");
+            labels.push(title);
+            lines.extend(wrap_path(value, usize::from(values.width)));
+        }
+        f.render_widget(Paragraph::new(labels.join("\n")), titles);
+        f.render_widget(Paragraph::new(lines), values);
     }
 
     fn evaluation(&self) -> (Span<'static>, String) {
@@ -253,6 +267,25 @@ impl App {
         }
         draw_input(f, input, &self.editor);
     }
+}
+
+// Keep wrapped path fragments in the value column, even across wide graphemes.
+fn wrap_path(value: String, width: usize) -> Vec<Line<'static>> {
+    let span = Span::raw(value);
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let mut used = 0usize;
+    for g in span.styled_graphemes(Style::default()) {
+        let cells = g.symbol.width();
+        if used > 0 && used.saturating_add(cells) > width {
+            lines.push(Line::from(std::mem::take(&mut line)));
+            used = 0;
+        }
+        line.push_str(g.symbol);
+        used = used.saturating_add(cells);
+    }
+    lines.push(Line::from(line));
+    lines
 }
 
 fn padded(mut text: String, width: usize) -> String {

@@ -192,3 +192,34 @@ fn f1_without_an_error_does_not_change_the_editor_or_close_paths() {
     app.input(key(super::KeyCode::F(1))).unwrap();
     assert!(matches!(app.dialog, Some(super::Dialog::Paths)));
 }
+
+fn screen(app: &mut App) -> String {
+    let backend = ratatui::backend::TestBackend::new(100, 20);
+    let mut terminal = ratatui::Terminal::new(backend).unwrap();
+    terminal.draw(|f| app.render(f)).unwrap();
+    terminal
+        .backend()
+        .buffer()
+        .content()
+        .chunks(100)
+        .map(|row| {
+            row.iter()
+                .map(ratatui::buffer::Cell::symbol)
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn path_dialog_aligns_current_and_retained_names() {
+    let (_dir, mut app) = app("s u");
+    ready(&mut app);
+    app.dialog = Some(super::Dialog::Paths);
+    let shown = screen(&mut app);
+    assert!(shown.contains("Original:   Example.txt"));
+    assert!(shown.contains("Final:      EXAMPLE.txt"));
+    app.edit(Event::Paste(",r".into()));
+    ready(&mut app);
+    assert!(screen(&mut app).contains("Last valid: EXAMPLE.txt"));
+}
