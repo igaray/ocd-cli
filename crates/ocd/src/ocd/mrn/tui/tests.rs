@@ -115,14 +115,14 @@ fn fixed_fields_stay_put_and_errors_use_a_dialog() {
     assert!(pending.contains("STATUS: CHECKING"));
     ready(&mut app);
     let valid = bar(&app);
-    assert!(valid.contains("STATUS: READY    CHANGES: 1"));
+    assert!(valid.starts_with("STATUS: READY    CHANGES: 1    FILE "));
     app.edit(Event::Paste(",r".into()));
     ready(&mut app);
     let invalid = bar(&app);
     assert!(invalid.contains("STATUS: ERROR"));
     assert!(!invalid.contains("CHANGES:"));
     assert!(!invalid.contains("too early"));
-    for field in ["MODE:", "SORT:", "STATUS:"] {
+    for field in ["FILE", "SORT:", "STATUS:"] {
         assert_eq!(pending.find(field), valid.find(field));
         assert_eq!(valid.find(field), invalid.find(field));
     }

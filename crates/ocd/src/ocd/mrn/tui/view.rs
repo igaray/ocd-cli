@@ -178,8 +178,9 @@ impl App {
         // Only the filter and root share spare columns. An edit must never
         // move any field, including when the count or state disappears.
         let gap = if width < 92 { "" } else { " " };
-        let fixed = format!("MODE:{gap}{mode:<4} ");
-        let options = format!("{flags} SORT:{gap}{:<8} STATUS:{gap}", c.ordering.label());
+        let fixed = "STATUS: ";
+        let mode = format!(" {mode:<4} ");
+        let options = format!("{flags} SORT:{gap}{:<8}", c.ordering.label());
         let count_width = self
             .files()
             .len()
@@ -190,6 +191,7 @@ impl App {
         let state_width = 9_usize;
         let reserved = fixed
             .width()
+            .saturating_add(mode.width())
             .saturating_add(options.width())
             .saturating_add(state_width)
             .saturating_add(count_width);
@@ -212,12 +214,13 @@ impl App {
         let root_width = spare.saturating_sub(filter_width).saturating_sub(1);
         let root = fit(&safe(&c.traversal.dir.display().to_string()), root_width);
         let mut line = Line::from(fixed);
-        line.push_span(padded(filter, filter_width));
-        line.push_span(options);
         let padding = state_width.saturating_sub(state.width());
         line.push_span(state);
         line.push_span(" ".repeat(padding));
         line.push_span(padded(changes, count_width));
+        line.push_span(mode);
+        line.push_span(padded(filter, filter_width));
+        line.push_span(options);
         line.push_span(
             " ".repeat(
                 width

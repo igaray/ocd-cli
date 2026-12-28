@@ -18,7 +18,7 @@ This is a breaking change: scripts must use `ocd mrn --noui 's l'`.
 > 1  20240229 Summer Trip.jpg      2024-02-29/summer_trip.jpg
   2  notes.jpg                     notes.jpg
 
-MODE: FILE FILTER: *.jpg              SORT: EXT ↑    STATUS: READY    CHANGES: 1         ./photos
+STATUS: READY    CHANGES: 1    FILE FILTER: *.jpg                  SORT: EXT ↑         ./photos
 › tss p,p '{D} {X}' '{2}',s l u▏                                 
 ```
 - two file listing panels side by side
