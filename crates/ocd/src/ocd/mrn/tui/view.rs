@@ -99,7 +99,7 @@ impl App {
             );
             let b = fit(&b, usize::from(right.width).saturating_sub(2));
             let (mark, style) = if i == self.selected {
-                ("›", Style::new().bg(Color::DarkGray).white())
+                ("›", Style::new().bg(Color::DarkGray))
             } else {
                 (" ", Style::new())
             };
@@ -117,18 +117,15 @@ impl App {
         f.render_widget(Paragraph::new(finals), right);
     }
 
-    fn status(&self) -> (String, Color) {
+    fn status(&self) -> Line<'static> {
         if let Some(msg) = &self.message {
-            return (safe(msg), Color::Yellow);
+            return safe(msg).into();
         }
         if self.detail {
-            return ("Details · Esc back".into(), Color::Cyan);
+            return "Details · Esc back".into();
         }
         if let Some((label, _)) = self.scope.as_ref().and_then(super::Scope::field) {
-            return (
-                format!("{label} · Tab next · Enter set · Esc discard"),
-                Color::Yellow,
-            );
+            return format!("{label} · Tab next · Enter set · Esc discard").into();
         }
         let retained = if self.last_good.is_some() {
             " · last valid preview"
@@ -136,30 +133,31 @@ impl App {
             ""
         };
         let Some(p) = &self.preview else {
-            return (format!("Checking…{retained}"), Color::Yellow);
+            return format!("Checking…{retained}").into();
         };
         if let Some(e) = &p.error {
-            return (
-                format!("Blocked{retained} · F2 · {}", safe(&e.replace('\n', " "))),
-                Color::LightRed,
-            );
+            return Line::from(vec![
+                Span::raw("ERROR").red(),
+                Span::raw(format!(
+                    " · {}{retained} · F2 details",
+                    safe(&e.replace('\n', " "))
+                )),
+            ]);
         }
         let n = p.plan.as_ref().map_or(0, |p| p.changes.len());
         let action = if n == 0 {
-            "No changes"
+            "No changes".to_owned()
         } else if self.config.dry_run {
-            "Ready · Enter dry run"
+            format!("Ready · Enter dry run {n}")
         } else {
-            "Ready · Enter apply"
+            format!("Ready · Enter apply {n}")
         };
-        (
-            format!(
-                "{action} {n}{}{}",
-                if self.config.git { " · git" } else { "" },
-                if self.config.undo { " · undo" } else { "" }
-            ),
-            Color::Cyan,
+        format!(
+            "{action}{}{}",
+            if self.config.git { " · git" } else { "" },
+            if self.config.undo { " · undo" } else { "" }
         )
+        .into()
     }
 
     pub(super) fn render(&mut self, f: &mut Frame) {
@@ -171,22 +169,27 @@ impl App {
         ])
         .areas(area);
         self.rows(f, rows);
-        let (status, color) = self.status();
+        let mut status = self.status();
         self.visible = rows.height > 0 && status.width() <= usize::from(area.width);
         let c = &self.config;
-        let label = if self.visible || color != Color::Cyan {
-            format!(
-                "{status:32} · {} files · {} · {:?} · {} · {} · ^F scope · ^R refresh · Esc quit",
+        if !self.visible
+            && self.preview.as_ref().is_some_and(|p| p.error.is_none())
+            && self.scope.is_none()
+            && self.message.is_none()
+            && !self.detail
+        {
+            status = "Resize to review".into();
+        } else {
+            status.push_span(format!(
+                " · {} files · {} · {:?} · {} · {} · ^F scope · ^R refresh · Esc quit",
                 self.files().len(),
                 safe(&c.traversal.dir.display().to_string()),
                 c.mode,
                 safe(c.glob.as_deref().unwrap_or("*")),
                 c.ordering.label()
-            )
-        } else {
-            "Resize to review".into()
-        };
-        f.render_widget(Paragraph::new(label).fg(color).bg(Color::Black), bar);
+            ));
+        }
+        f.render_widget(status, bar);
         let editor = self
             .scope
             .as_ref()
