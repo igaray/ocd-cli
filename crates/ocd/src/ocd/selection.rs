@@ -34,11 +34,11 @@ pub struct Traversal {
 
     /// Recurse into subdirectories without a depth limit.
     #[arg(short = 'r', long)]
-    pub(super) recurse: bool,
+    recurse: bool,
 
     /// Limit traversal to N levels below the root (1 = immediate children).
     #[arg(long, value_name = "N", conflicts_with = "recurse")]
-    pub(super) max_depth: Option<NonZeroUsize>,
+    max_depth: Option<NonZeroUsize>,
 }
 
 impl Traversal {

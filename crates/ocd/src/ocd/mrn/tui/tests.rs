@@ -82,7 +82,6 @@ fn pending_and_invalid_edits_keep_last_valid_names_without_authorizing_them() {
         assert_retained(&mut app);
         ready(&mut app);
         assert_retained(&mut app);
-        app.detail = false;
     }
     app.edit(Event::Paste(" s,s l".into()));
     ready(&mut app);
@@ -103,4 +102,61 @@ fn invalid_or_unsafe_results_never_replace_a_valid_preview_across_edits() {
     ready(&mut app);
     assert!(app.last_good.is_none());
     assert!(!app.pair(app.files().first().unwrap()).2);
+}
+
+fn bar(app: &App) -> String {
+    app.status(110).unwrap().to_string()
+}
+
+#[test]
+fn fixed_fields_stay_put_and_errors_use_a_dialog() {
+    let (_dir, mut app) = app("s l");
+    let pending = bar(&app);
+    assert!(pending.contains("STATUS: CHECKING"));
+    ready(&mut app);
+    let valid = bar(&app);
+    assert!(valid.contains("STATUS: READY    CHANGES: 1"));
+    app.edit(Event::Paste(",r".into()));
+    ready(&mut app);
+    let invalid = bar(&app);
+    assert!(invalid.contains("STATUS: ERROR"));
+    assert!(!invalid.contains("CHANGES:"));
+    assert!(!invalid.contains("too early"));
+    for field in ["MODE:", "SORT:", "STATUS:"] {
+        assert_eq!(pending.find(field), valid.find(field));
+        assert_eq!(valid.find(field), invalid.find(field));
+    }
+}
+
+#[test]
+fn question_mark_opens_the_error_dialog() {
+    let (_dir, mut app) = app("s l,r");
+    ready(&mut app);
+    app.input(Event::Key(super::KeyEvent::new(
+        super::KeyCode::Char('?'),
+        super::KeyModifiers::NONE,
+    )))
+    .unwrap();
+    assert!(matches!(app.dialog, Some(super::Dialog::Error)));
+}
+
+#[test]
+fn optional_slots_and_root_are_independent_of_the_change_count() {
+    let (_dir, mut app) = app("s t");
+    ready(&mut app);
+    app.config.traversal.dir = "/long/root/abcdefghijklmnopqrstuvwxyz".into();
+    let plain = bar(&app);
+    assert!(!plain.contains("FILTER:"));
+    assert!(!plain.contains("CHANGES:"));
+    assert!(plain.ends_with("xyz"));
+    app.config.glob = Some("*.txt".into());
+    app.config.git = true;
+    app.config.undo = true;
+    app.config.dry_run = true;
+    let enabled = bar(&app);
+    assert!(enabled.contains("FILTER: *.txt"));
+    assert!(enabled.contains("GIT UNDO DRY"));
+    assert_eq!(plain.find("SORT: EXT ↑"), enabled.find("SORT: EXT ↑"));
+    assert!(app.status(80).is_some());
+    assert!(app.status(40).is_none());
 }

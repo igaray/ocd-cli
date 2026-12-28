@@ -47,7 +47,15 @@ pub struct SortOptions {
 
 impl SortOptions {
     pub(super) fn label(&self) -> String {
-        format!("{:?} {}", self.sort, if self.reverse { '↓' } else { '↑' })
+        let name = match self.sort {
+            SortBy::Extension => "EXT",
+            SortBy::Name => "NAME",
+            SortBy::Path => "PATH",
+            SortBy::Size => "SIZE",
+            SortBy::Created => "CREATE",
+            SortBy::Modified => "MOD",
+        };
+        format!("{name} {}", if self.reverse { '↓' } else { '↑' })
     }
 }
 

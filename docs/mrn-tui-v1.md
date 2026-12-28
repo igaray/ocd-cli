@@ -18,7 +18,7 @@ This is a breaking change: scripts must use `ocd mrn --noui 's l'`.
 > 1  20240229 Summer Trip.jpg      2024-02-29/summer_trip.jpg
   2  notes.jpg                     notes.jpg
 
-./photos · files · *.jpg · extension ↑ · 2 files · 1 change · Ready
+MODE: FILE FILTER: *.jpg              SORT: EXT ↑    STATUS: READY    CHANGES: 1         ./photos
 › tss p,p '{D} {X}' '{2}',s l u▏                                 
 ```
 - two file listing panels side by side
@@ -28,15 +28,13 @@ This is a breaking change: scripts must use `ocd mrn --noui 's l'`.
 - Use relative paths, not just basenames. 
 - Focus starts and stays in the single-line program. 
 - Printable keys insert text.
-- Enter accepts scope only; Esc discards it. 
 - Up/Down inspect rows without moving the caret; 
-- F2 shows the full pair and any error.
+- F2 shows the full pair. Press `?` on ERROR for a diagnostic dialog.
 - Esc closes a detail view first, otherwise cancels. 
 - Restore the terminal on every exit.
-- Ctrl-F edits the glob, root, mode and recursion. 
 - Ctrl-R rescans. 
 - Neither typing nor scrolling adds files.
-- Show the action Enter would take, including dry-run, Git and undo flags.
+- Reserve borderless fields for mode, filter, Git, undo, dry run, sort, status and changes. Right-align the root, preserving the path tail.
 - If the terminal cannot show the action and current state, disable apply.
 - Reject multiline paste; paste and key repeats can never apply.
 
@@ -45,13 +43,12 @@ This is a breaking change: scripts must use `ocd mrn --noui 's l'`.
 Every edit immediately invalidates the previous result. Evaluate the whole
 program from original inputs. Ignore late results even after delete/retype.
 Keep random draws stable for unchanged generators per source; navigation
-never reevaluates. Show syntax errors inline and mark conflicts, including
-those off screen. No writes during preview.
+never reevaluates. Show ERROR for invalid rules or conflicts, including off-screen conflicts. No writes during preview.
 
 | State | Enter |
 |---|---|
 | Empty, unchanged, scanning or evaluating | Do nothing; never queue apply |
-| Invalid, failed or unsafe | Show the first problem; never skip a file |
+| Invalid, failed or unsafe | No action; `?` opens the diagnostic |
 | `o` in program | Block apply and suggest `--batch` |
 | Ready with changes | Apply the displayed plan once, or finish a dry run |
 
@@ -63,6 +60,8 @@ review. Use the normal executor and journal; report partial failures after
 restoring the terminal. `--silent` affects the report, not the screen.
 
 ## Future
+
+- Redesign the scope editor. For now use the CLI selection options.
 - Integrated reorder (`o`); use `--batch` for now.
 - Interactive sort panel, per-file exclusions and selection persistence.
 - Per-instruction trace, date provenance, highlighted differences and help.

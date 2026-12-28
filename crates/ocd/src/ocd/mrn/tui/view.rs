@@ -1,10 +1,11 @@
-use super::{App, editor::Editor};
+use super::{App, Dialog, editor::Editor};
+use crate::ocd::options::Mode;
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::{Style, Stylize},
     text::{Line, Span},
-    widgets::{Paragraph, Wrap},
+    widgets::{Block, Clear, Paragraph, Wrap},
 };
 use std::path::{Path, PathBuf};
 use unicode_width::UnicodeWidthStr;
@@ -69,22 +70,6 @@ impl App {
     }
 
     fn rows(&self, f: &mut Frame, area: Rect) {
-        if self.detail {
-            let mut text = self
-                .preview
-                .as_ref()
-                .and_then(|p| p.error.as_ref())
-                .map_or_else(String::new, |s| {
-                    s.lines().map(safe).collect::<Vec<_>>().join("\n")
-                });
-            if let Some(path) = self.files().get(self.selected) {
-                let (a, b, _) = self.pair(path);
-                let label = self.last_good.as_ref().map_or("Final", |_| "Last valid");
-                text = format!("Original: {a}\n{label}: {b}\n\n{text}");
-            }
-            f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), area);
-            return;
-        }
         let [left, right] = Layout::horizontal([Constraint::Percentage(50); 2]).areas(area);
         let height = usize::from(area.height);
         let start = self.selected.saturating_add(1).saturating_sub(height);
@@ -116,47 +101,132 @@ impl App {
         f.render_widget(Paragraph::new(finals), right);
     }
 
-    fn status(&self) -> Line<'static> {
-        if let Some(msg) = &self.message {
-            return safe(msg).into();
-        }
-        if self.detail {
-            return "Details · Esc back".into();
-        }
-        if let Some((label, _)) = self.scope.as_ref().and_then(super::Scope::field) {
-            return format!("{label} · Tab next · Enter set · Esc discard").into();
-        }
-        let retained = if self.last_good.is_some() {
-            " · last valid preview"
+    fn dialog(&self, f: &mut Frame, area: Rect, dialog: &Dialog) {
+        let (title, text) = match dialog {
+            Dialog::Error => (
+                "Error",
+                self.diagnostic()
+                    .unwrap_or_default()
+                    .lines()
+                    .map(safe)
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ),
+            Dialog::Paths => {
+                let Some(path) = self.files().get(self.selected) else {
+                    return;
+                };
+                let (a, b, _) = self.pair(path);
+                let label = self.last_good.as_ref().map_or("Final", |_| "Last valid");
+                ("Paths", format!("Original: {a}\n{label}: {b}"))
+            }
+        };
+        let [_, middle, _] = Layout::vertical([
+            Constraint::Fill(1),
+            Constraint::Length(area.height.min(14)),
+            Constraint::Fill(1),
+        ])
+        .areas(area);
+        let [_, box_area, _] = Layout::horizontal([
+            Constraint::Fill(1),
+            Constraint::Length(area.width.min(90)),
+            Constraint::Fill(1),
+        ])
+        .areas(middle);
+        f.render_widget(Clear, box_area);
+        f.render_widget(
+            Paragraph::new(text)
+                .block(Block::bordered().title(title))
+                .wrap(Wrap { trim: false }),
+            box_area,
+        );
+    }
+
+    fn evaluation(&self) -> (Span<'static>, String) {
+        let (state, count) = if self.diagnostic().is_some() {
+            (Span::raw("ERROR").red(), 0)
+        } else if let Some(p) = &self.preview {
+            (
+                Span::raw("READY"),
+                p.plan.as_ref().map_or(0, |p| p.changes.len()),
+            )
         } else {
-            ""
+            (Span::raw("CHECKING"), 0)
         };
-        let Some(p) = &self.preview else {
-            return format!("Checking…{retained}").into();
-        };
-        if let Some(e) = &p.error {
-            return Line::from(vec![
-                Span::raw("ERROR").red(),
-                Span::raw(format!(
-                    " · {}{retained} · F2 details",
-                    safe(&e.replace('\n', " "))
-                )),
-            ]);
-        }
-        let n = p.plan.as_ref().map_or(0, |p| p.changes.len());
-        let action = if n == 0 {
-            "No changes".to_owned()
-        } else if self.config.dry_run {
-            format!("Ready · Enter dry run {n}")
+        let changes = if count == 0 {
+            String::new()
         } else {
-            format!("Ready · Enter apply {n}")
+            format!("CHANGES: {count}")
         };
-        format!(
-            "{action}{}{}",
-            if self.config.git { " · git" } else { "" },
-            if self.config.undo { " · undo" } else { "" }
-        )
-        .into()
+        (state, changes)
+    }
+
+    pub(super) fn status(&self, width: usize) -> Option<Line<'static>> {
+        let c = &self.config;
+        let mode = match c.mode {
+            Mode::Files => "FILE",
+            Mode::Directories => "DIR",
+            Mode::All => "ALL",
+        };
+        let flags = format!(
+            "{} {} {}",
+            if c.git { "GIT" } else { "   " },
+            if c.undo { "UNDO" } else { "    " },
+            if c.dry_run { "DRY" } else { "   " }
+        );
+        let (state, changes) = self.evaluation();
+        // Only the filter and root share spare columns. An edit must never
+        // move any field, including when the count or state disappears.
+        let gap = if width < 92 { "" } else { " " };
+        let fixed = format!("MODE:{gap}{mode:<4} ");
+        let options = format!("{flags} SORT:{gap}{:<8} STATUS:{gap}", c.ordering.label());
+        let count_width = self
+            .files()
+            .len()
+            .to_string()
+            .len()
+            .max(4)
+            .saturating_add(9);
+        let state_width = 9_usize;
+        let reserved = fixed
+            .width()
+            .saturating_add(options.width())
+            .saturating_add(state_width)
+            .saturating_add(count_width);
+        let spare = width.checked_sub(reserved)?;
+        if spare < 4 {
+            return None;
+        }
+        let filter_width = spare.saturating_sub(if width < 92 { 3 } else { 7 }).min(18);
+        let filter = match &c.glob {
+            Some(glob) if filter_width >= 10 => format!(
+                "FILTER:{gap}{}",
+                fit(
+                    &safe(glob),
+                    filter_width.saturating_sub(8).saturating_sub(gap.len())
+                )
+            ),
+            Some(_) => return None,
+            None => String::new(),
+        };
+        let root_width = spare.saturating_sub(filter_width).saturating_sub(1);
+        let root = fit(&safe(&c.traversal.dir.display().to_string()), root_width);
+        let mut line = Line::from(fixed);
+        line.push_span(padded(filter, filter_width));
+        line.push_span(options);
+        let padding = state_width.saturating_sub(state.width());
+        line.push_span(state);
+        line.push_span(" ".repeat(padding));
+        line.push_span(padded(changes, count_width));
+        line.push_span(
+            " ".repeat(
+                width
+                    .saturating_sub(line.width())
+                    .saturating_sub(root.width()),
+            ),
+        );
+        line.push_span(root);
+        Some(line)
     }
 
     pub(super) fn render(&mut self, f: &mut Frame) {
@@ -168,34 +238,23 @@ impl App {
         ])
         .areas(area);
         self.rows(f, rows);
-        let mut status = self.status();
-        self.visible = rows.height > 0 && status.width() <= usize::from(area.width);
-        let c = &self.config;
-        if !self.visible
-            && self.preview.as_ref().is_some_and(|p| p.error.is_none())
-            && self.scope.is_none()
-            && self.message.is_none()
-            && !self.detail
-        {
-            status = "Resize to review".into();
+        let status = self.status(usize::from(bar.width));
+        self.visible = rows.height > 0 && status.is_some();
+        if self.visible {
+            f.render_widget(status.unwrap_or_default(), bar);
         } else {
-            status.push_span(format!(
-                " · {} files · {} · {:?} · {} · {} · ^F scope · ^R refresh · Esc quit",
-                self.files().len(),
-                safe(&c.traversal.dir.display().to_string()),
-                c.mode,
-                safe(c.glob.as_deref().unwrap_or("*")),
-                c.ordering.label()
-            ));
+            f.render_widget("Resize to review", bar);
         }
-        f.render_widget(status, bar);
-        let editor = self
-            .scope
-            .as_ref()
-            .and_then(super::Scope::field)
-            .map_or(&self.editor, |(_, e)| e);
-        draw_input(f, input, editor);
+        if let Some(dialog) = &self.dialog {
+            self.dialog(f, rows, dialog);
+        }
+        draw_input(f, input, &self.editor);
     }
+}
+
+fn padded(mut text: String, width: usize) -> String {
+    text.push_str(&" ".repeat(width.saturating_sub(text.width())));
+    text
 }
 
 fn draw_input(f: &mut Frame, area: Rect, e: &Editor) {

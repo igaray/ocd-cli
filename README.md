@@ -72,9 +72,12 @@ Options:
 Enter applies the ready plan immediately (or finishes a dry run). Esc cancels.
 Even with `--yes`, the editor waits for Enter.
 
-- Up/Down inspect rows; F2 shows full paths and errors.
-- Ctrl-F edits scope. Tab cycles glob, root, mode and recursion. Enter accepts
-  the scope only; Esc discards it. Ctrl-R rescans.
+- Up/Down inspect rows; F2 shows full paths. Press `?` on ERROR for the
+  diagnostic. Esc closes a dialog. The last valid preview stays visible
+  during CHECKING or ERROR but cannot be applied.
+- Set the root, mode and glob at launch. Ctrl-R rescans the same selection.
+  The status bar reserves positions for GIT, UNDO and DRY. CHANGES counts
+  planned operations and is blank when there are none.
 - **Scripts and redirected streams:** add `--noui` for the original batch
   workflow. Use `--batch` instead for interactive reorder (`o`).
   Both require a program. Only `--yes` skips batch confirmation.

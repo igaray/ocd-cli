@@ -11,7 +11,7 @@ use crossterm::{
     event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
     execute,
 };
-use editor::{Editor, Scope};
+use editor::Editor;
 use preview::{Preview, Request, Worker};
 use std::{
     io::{self, IsTerminal},
@@ -85,10 +85,14 @@ enum Action {
     Quit,
     Apply,
 }
+enum Dialog {
+    Paths,
+    Error,
+}
+
 struct App {
     config: MassRenameArgs,
     editor: Editor,
-    scope: Option<Scope>,
     worker: Worker,
     revision: u64,
     scan: u64,
@@ -98,7 +102,7 @@ struct App {
     last_good: Option<Plan>,
     preview: Option<Preview>,
     message: Option<String>,
-    detail: bool,
+    dialog: Option<Dialog>,
     visible: bool,
 }
 
@@ -107,7 +111,6 @@ impl App {
         let mut app = Self {
             config: c.clone(),
             editor: Editor::new(c.input.clone().unwrap_or_default()),
-            scope: None,
             worker: Worker::start(),
             revision: 0,
             scan: 0,
@@ -116,7 +119,7 @@ impl App {
             last_good: None,
             preview: None,
             message: None,
-            detail: false,
+            dialog: None,
             visible: false,
         };
         app.refresh(true);
@@ -161,35 +164,23 @@ impl App {
         Ok(true)
     }
 
+    fn diagnostic(&self) -> Option<&str> {
+        self.message
+            .as_deref()
+            .or_else(|| self.preview.as_ref()?.error.as_deref())
+    }
+
     fn input(&mut self, event: Event) -> Result<Action> {
-        if self.detail && matches!(event, Event::Paste(_)) {
+        if self.dialog.is_some() && matches!(event, Event::Paste(_)) {
             return Ok(Action::Stay);
         }
         if let Event::Key(k) = event {
             if ctrl(k, 'c') {
                 return Ok(Action::Quit);
             }
-            if self.detail {
-                self.detail = false;
+            if self.dialog.take().is_some() {
                 return Ok(Action::Stay);
             }
-            if k.code == KeyCode::Esc {
-                self.message = None;
-                return Ok(self.scope.take().map_or(Action::Quit, |_| Action::Stay));
-            }
-        }
-        if let Some(scope) = &mut self.scope {
-            match scope.handle(event, &mut self.config) {
-                Ok(true) => {
-                    self.scope = None;
-                    self.refresh(true);
-                }
-                Ok(false) => self.message = None,
-                Err(e) => self.message = Some(e.to_string()),
-            }
-            return Ok(Action::Stay);
-        }
-        if let Event::Key(k) = event {
             match k.code {
                 KeyCode::Enter => return self.enter(),
                 KeyCode::Up => self.selected = self.selected.saturating_sub(1),
@@ -199,12 +190,12 @@ impl App {
                         .saturating_add(1)
                         .min(self.files().len().saturating_sub(1));
                 }
-                KeyCode::F(2) => self.detail = true,
-                _ if ctrl(k, 'r') => self.refresh(true),
-                _ if ctrl(k, 'f') => {
-                    self.message = None;
-                    self.scope = Some(Scope::new(&self.config));
+                KeyCode::Esc => return Ok(Action::Quit),
+                KeyCode::F(2) => self.dialog = Some(Dialog::Paths),
+                KeyCode::Char('?') if self.diagnostic().is_some() => {
+                    self.dialog = Some(Dialog::Error);
                 }
+                _ if ctrl(k, 'r') => self.refresh(true),
                 _ => self.edit(event),
             }
         } else if matches!(event, Event::Paste(_)) {
@@ -229,7 +220,6 @@ impl App {
             return Ok(Action::Stay);
         };
         if p.error.is_some() {
-            self.detail = true;
             return Ok(Action::Stay);
         }
         let Some(plan) = p.plan.as_ref().filter(|p| !p.changes.is_empty()) else {
