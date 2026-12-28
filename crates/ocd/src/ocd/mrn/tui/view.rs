@@ -5,7 +5,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, BorderType, Clear, Paragraph},
 };
 use std::path::{Path, PathBuf};
 use unicode_width::UnicodeWidthStr;
@@ -118,7 +118,9 @@ impl App {
             Dialog::Paths => "Paths",
             Dialog::Error => "Error",
         };
-        let block = Block::bordered().title(title);
+        let block = Block::bordered()
+            .border_type(BorderType::Rounded)
+            .title(title);
         let inner = block.inner(box_area);
         f.render_widget(Clear, box_area);
         f.render_widget(block, box_area);

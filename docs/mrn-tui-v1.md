@@ -61,7 +61,7 @@ restoring the terminal. `--silent` affects the report, not the screen.
 
 ## F3 Options
 
-One centered panel with plain Ratatui borders (78 x 22 minimum), with three text fields and
+One centered panel with rounded Ratatui borders (78 x 22 minimum), with three text fields and
 six groups. Only the focused group has a border. Reverse video marks focus;
 (*) selects one option, [x] toggles an independent flag. Dimmed controls
 retain draft values but are skipped during navigation.

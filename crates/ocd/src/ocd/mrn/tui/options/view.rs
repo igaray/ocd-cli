@@ -4,7 +4,7 @@ use ratatui::{
     layout::Rect,
     style::{Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, BorderType, Clear, Paragraph},
 };
 use unicode_width::UnicodeWidthStr;
 
@@ -38,7 +38,9 @@ impl Panel {
         );
         f.render_widget(Clear, area);
         f.render_widget(
-            Block::bordered().title(Line::from(" Options ").centered().bold()),
+            Block::bordered()
+                .border_type(BorderType::Rounded)
+                .title(Line::from(" Options ").centered().bold()),
             area,
         );
         for (row, field, label, editor) in [
@@ -182,7 +184,7 @@ impl Panel {
         let active =
             self.focus == field || (field == Field::Traversal && self.focus == Field::Depth);
         if active {
-            f.render_widget(Block::bordered(), area);
+            f.render_widget(Block::bordered().border_type(BorderType::Rounded), area);
         }
         let enabled = self.enabled(field);
         let heading = style(enabled, false).bold();
