@@ -63,7 +63,8 @@ fn unchanged_random_draw_survives_edit_and_multiline_paste_is_blocked() {
     ready(&mut app);
     let (_, second, _) = app.pair(app.files().first().unwrap());
     assert_eq!(first, second);
-    app.edit(Event::Paste("s l\n".into()));
+    app.edit(Event::Paste("s l\ns u\n".into()));
+    assert!(app.diagnostic().is_some());
     assert!(matches!(app.enter().unwrap(), Action::Stay));
 }
 
@@ -159,4 +160,19 @@ fn optional_slots_and_root_are_independent_of_the_change_count() {
     assert_eq!(plain.find("SORT: EXT ↑"), enabled.find("SORT: EXT ↑"));
     assert!(app.status(80).is_some());
     assert!(app.status(40).is_none());
+}
+
+#[test]
+fn paste_strips_one_line_ending_without_submitting_or_trimming_spaces() {
+    for ending in ["\n", "\r", "\r\n"] {
+        let (_dir, mut app) = app("");
+        let action = app.input(Event::Paste(format!("s l {ending}"))).unwrap();
+        assert!(matches!(action, Action::Stay));
+        assert_eq!(app.editor.text, "s l ");
+        ready(&mut app);
+        assert!(app.diagnostic().is_none());
+        app.edit(Event::Paste(format!("s u{ending}{ending}")));
+        assert!(app.diagnostic().is_some());
+        assert_eq!(app.editor.text, "s l ");
+    }
 }

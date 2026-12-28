@@ -36,7 +36,7 @@ STATUS: READY    CHANGES: 1    FILE FILTER: *.jpg                  SORT: EXT ↑
 - Neither typing nor scrolling adds files.
 - Reserve borderless fields for mode, filter, Git, undo, dry run, sort, status and changes. Right-align the root, preserving the path tail.
 - If the terminal cannot show the action and current state, disable apply.
-- Reject multiline paste; paste and key repeats can never apply.
+- Ignore one trailing line ending on paste. Reject multiline paste; paste and key repeats can never apply.
 
 ## When Enter is safe
 

@@ -29,7 +29,7 @@ impl Editor {
     }
     pub fn edit(&mut self, event: Event) -> Result<bool> {
         let insert = match event {
-            Event::Paste(text) => text,
+            Event::Paste(text) => paste_text(&text).to_owned(),
             Event::Key(k) => match k.code {
                 KeyCode::Char(c)
                     if !k
@@ -60,6 +60,9 @@ impl Editor {
             },
             _ => return Ok(false),
         };
+        if insert.is_empty() {
+            return Ok(false);
+        }
         if insert.chars().any(char::is_control) {
             bail!("Paste one line only; edit to resume");
         }
@@ -67,4 +70,10 @@ impl Editor {
         self.cursor = self.cursor.saturating_add(insert.len());
         Ok(true)
     }
+}
+
+// Drop one copied line ending, never whitespace or additional lines.
+fn paste_text(text: &str) -> &str {
+    let text = text.strip_suffix('\n').unwrap_or(text);
+    text.strip_suffix('\r').unwrap_or(text)
 }
