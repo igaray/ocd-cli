@@ -64,7 +64,7 @@ TODO:
   - [ ] FEAT add interactive mode with RATATUI
     - https://github.com/igaray/ocd-cli/issues/48
     - mrn program input field
-    - [x] F3 options panel with glob, selection, sorting, execution and output
+    - [x] F4 options panel with glob, selection, sorting, execution and output
     - interactive preview of buffer modification
     - view filename buffer state for every instruction
     - decouple the engine from the ui, use a channel to inform events and allow ui to decide on presentation.

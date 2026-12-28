@@ -130,14 +130,14 @@ fn fixed_fields_stay_put_and_errors_use_a_dialog() {
 }
 
 #[test]
-fn f1_opens_the_error_dialog_and_question_mark_is_text() {
+fn f2_opens_the_error_dialog_and_question_mark_is_text() {
     let (_dir, mut app) = app("s l,r");
     ready(&mut app);
     app.input(key(super::KeyCode::Char('?'))).unwrap();
     assert_eq!(app.editor.text, "s l,r?");
     ready(&mut app);
+    app.input(key(super::KeyCode::F(3))).unwrap();
     app.input(key(super::KeyCode::F(2))).unwrap();
-    app.input(key(super::KeyCode::F(1))).unwrap();
     assert!(matches!(app.dialog, Some(super::Dialog::Error)));
 }
 
@@ -182,14 +182,14 @@ fn key(code: super::KeyCode) -> Event {
 }
 
 #[test]
-fn f1_without_an_error_does_not_change_the_editor_or_close_paths() {
+fn f2_without_an_error_does_not_change_the_editor_or_close_paths() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    app.input(key(super::KeyCode::F(1))).unwrap();
+    app.input(key(super::KeyCode::F(2))).unwrap();
     assert!(app.dialog.is_none());
     assert_eq!(app.editor.text, "s l");
+    app.input(key(super::KeyCode::F(3))).unwrap();
     app.input(key(super::KeyCode::F(2))).unwrap();
-    app.input(key(super::KeyCode::F(1))).unwrap();
     assert!(matches!(app.dialog, Some(super::Dialog::Paths)));
 }
 
@@ -228,7 +228,7 @@ fn path_dialog_aligns_current_and_retained_names() {
 fn error_dialog_points_to_missing_operand_without_byte_offsets() {
     let (_dir, mut app) = app("s l,r");
     ready(&mut app);
-    app.input(key(super::KeyCode::F(1))).unwrap();
+    app.input(key(super::KeyCode::F(2))).unwrap();
     let shown = screen(&mut app);
     assert!(shown.contains("the rules end too early"));
     assert!(!shown.contains("rules:1:"));
@@ -242,7 +242,7 @@ fn error_dialog_points_to_missing_operand_without_byte_offsets() {
 fn long_eof_diagnostic_routes_the_pointer_back_to_the_label() {
     let (_dir, mut app) = app(&format!("{}r", "s l,".repeat(50)));
     ready(&mut app);
-    app.input(key(super::KeyCode::F(1))).unwrap();
+    app.input(key(super::KeyCode::F(2))).unwrap();
     let shown = screen(&mut app);
     assert!(shown.contains("│…"));
     assert!(shown.contains(",r │"));
@@ -291,7 +291,7 @@ fn panel_closes_without_altering_program_or_preview() {
     ready(&mut app);
     press(&mut app, Left);
     let revision = app.revision;
-    press(&mut app, F(3));
+    press(&mut app, F(4));
     let shown = screen(&mut app);
     assert!(shown.contains("╭─────────────────────╮"));
     assert!(!shown.contains("Directory    ["));
@@ -312,7 +312,7 @@ fn disabling_dry_run_and_enabling_undo_keeps_the_reviewed_plan() {
     ready(&mut app);
     let original = app.pair(app.files().first().unwrap());
     let revision = app.revision;
-    press(&mut app, F(3));
+    press(&mut app, F(4));
     press(&mut app, Char('e'));
     for code in [Char(' '), Down, Down, Char(' '), Enter] {
         press(&mut app, code);
@@ -329,13 +329,13 @@ fn invalid_filter_stays_in_draft_and_disabled_controls_are_skipped() {
     use super::KeyCode::{BackTab, Char, Enter, Esc, F};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    for code in [F(3), BackTab, BackTab, Char('['), Enter] {
+    for code in [F(4), BackTab, BackTab, Char('['), Enter] {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("ERROR"));
     assert!(app.config.glob.is_none());
     press(&mut app, Esc);
-    press(&mut app, F(3));
+    press(&mut app, F(4));
     press(&mut app, BackTab);
     press(&mut app, BackTab);
     app.input(Event::Paste("*.txt".into())).unwrap();
@@ -352,13 +352,13 @@ fn reset_is_a_draft_until_accepted_and_restores_launch_options() {
     use super::KeyCode::{BackTab, Char, Enter, Esc, F};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    press(&mut app, F(3));
+    press(&mut app, F(4));
     press(&mut app, Char('e'));
     press(&mut app, Char(' '));
     press(&mut app, Enter);
     assert!(app.config.dry_run);
     for action in [Esc, Enter] {
-        for code in [F(3), BackTab, BackTab, BackTab, BackTab, Char(' ')] {
+        for code in [F(4), BackTab, BackTab, BackTab, BackTab, Char(' ')] {
             press(&mut app, code);
         }
         assert!(app.config.dry_run);
@@ -372,7 +372,7 @@ fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
     use super::KeyCode::{Down, Enter, F, Up};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    press(&mut app, F(3));
+    press(&mut app, F(4));
     press(&mut app, super::KeyCode::BackTab);
     app.input(Event::Paste(".txt,JPG".into())).unwrap();
     tabs(&mut app, 1);
@@ -389,7 +389,7 @@ fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
     ready(&mut app);
     assert_eq!(app.config.extensions, Vec::<String>::new());
     assert_eq!(app.config.traversal.max_depth.unwrap().get(), 2);
-    press(&mut app, F(3));
+    press(&mut app, F(4));
     press(&mut app, Up);
     press(&mut app, Enter);
     ready(&mut app);
@@ -402,7 +402,7 @@ fn letters_are_literal_in_fields_and_jump_to_groups_elsewhere() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
     for code in [
-        F(3),
+        F(4),
         BackTab,
         Char('s'),
         Char('t'),
@@ -426,7 +426,7 @@ fn enter_accepts_even_when_reset_has_focus() {
     use super::KeyCode::{Char, Enter, F, Right, Tab};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    for code in [F(3), Char('e'), Char(' '), Char('p'), Tab, Right, Enter] {
+    for code in [F(4), Char('e'), Char(' '), Char('p'), Tab, Right, Enter] {
         press(&mut app, code);
     }
     assert!(app.panel.is_none());

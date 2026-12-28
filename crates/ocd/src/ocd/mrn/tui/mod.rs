@@ -240,10 +240,10 @@ impl App {
             return Ok(Action::Stay);
         }
         if let Event::Key(k) = event {
-            if k.code == KeyCode::F(1) && self.diagnostic().is_some() {
+            if k.code == KeyCode::F(2) && self.diagnostic().is_some() {
                 self.dialog = Some(Dialog::Error);
             }
-            if k.code == KeyCode::F(1) {
+            if k.code == KeyCode::F(2) {
                 return Ok(Action::Stay);
             }
             if self.dialog.take().is_some() {
@@ -259,8 +259,8 @@ impl App {
                         .min(self.files().len().saturating_sub(1));
                 }
                 KeyCode::Esc => return Ok(Action::Quit),
-                KeyCode::F(2) => self.dialog = Some(Dialog::Paths),
-                KeyCode::F(3) => {
+                KeyCode::F(3) => self.dialog = Some(Dialog::Paths),
+                KeyCode::F(4) => {
                     self.panel =
                         Some(self.saved_panel.as_ref().map_or_else(
                             || options::Panel::new(&self.config),
