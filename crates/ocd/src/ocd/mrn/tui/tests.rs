@@ -292,7 +292,6 @@ fn panel_closes_without_altering_program_or_preview() {
     press(&mut app, Left);
     let revision = app.revision;
     press(&mut app, F(3));
-    tabs(&mut app, 3);
     let shown = screen(&mut app);
     assert!(shown.contains("╭─────────────────────╮"));
     assert!(shown.contains("(*) Files"));
@@ -312,7 +311,7 @@ fn disabling_dry_run_and_enabling_undo_keeps_the_reviewed_plan() {
     let original = app.pair(app.files().first().unwrap());
     let revision = app.revision;
     press(&mut app, F(3));
-    tabs(&mut app, 5);
+    press(&mut app, Char('e'));
     for code in [Char(' '), Down, Down, Char(' '), Enter] {
         press(&mut app, code);
     }
@@ -325,17 +324,18 @@ fn disabling_dry_run_and_enabling_undo_keeps_the_reviewed_plan() {
 
 #[test]
 fn invalid_filter_stays_in_draft_and_disabled_controls_are_skipped() {
-    use super::KeyCode::{Char, Enter, Esc, F, Tab};
+    use super::KeyCode::{BackTab, Char, Enter, Esc, F};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    for code in [F(3), Tab, Char('['), Enter] {
+    for code in [F(3), BackTab, BackTab, Char('['), Enter] {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("ERROR"));
     assert!(app.config.glob.is_none());
     press(&mut app, Esc);
     press(&mut app, F(3));
-    press(&mut app, Tab);
+    press(&mut app, BackTab);
+    press(&mut app, BackTab);
     app.input(Event::Paste("*.txt".into())).unwrap();
     tabs(&mut app, 3);
     press(&mut app, Char(' '));
@@ -351,12 +351,12 @@ fn reset_is_a_draft_until_accepted_and_restores_launch_options() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
     press(&mut app, F(3));
-    tabs(&mut app, 5);
+    press(&mut app, Char('e'));
     press(&mut app, Char(' '));
     press(&mut app, Enter);
     assert!(app.config.dry_run);
     for action in [Esc, Enter] {
-        for code in [F(3), BackTab, Enter] {
+        for code in [F(3), BackTab, BackTab, BackTab, BackTab, Enter] {
             press(&mut app, code);
         }
         assert!(app.config.dry_run);
@@ -371,7 +371,7 @@ fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
     press(&mut app, F(3));
-    tabs(&mut app, 2);
+    press(&mut app, super::KeyCode::BackTab);
     app.input(Event::Paste(".txt,JPG".into())).unwrap();
     tabs(&mut app, 1);
     press(&mut app, Down);
@@ -388,9 +388,33 @@ fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
     assert_eq!(app.config.extensions, Vec::<String>::new());
     assert_eq!(app.config.traversal.max_depth.unwrap().get(), 2);
     press(&mut app, F(3));
-    tabs(&mut app, 2);
     press(&mut app, Up);
     press(&mut app, Enter);
     ready(&mut app);
     assert_eq!(app.config.extensions, ["txt", "JPG"]);
+}
+
+#[test]
+fn letters_are_literal_in_fields_and_jump_to_groups_elsewhere() {
+    use super::KeyCode::{BackTab, Char, Enter, F, Tab};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    for code in [
+        F(3),
+        BackTab,
+        Char('s'),
+        Char('t'),
+        Char('e'),
+        Char('r'),
+        Char('o'),
+        Char('p'),
+        Tab,
+        Char('E'),
+        Char(' '),
+        Enter,
+    ] {
+        press(&mut app, code);
+    }
+    assert_eq!(app.config.extensions, ["sterop"]);
+    assert!(app.config.dry_run);
 }

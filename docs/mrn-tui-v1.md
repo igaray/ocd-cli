@@ -87,7 +87,8 @@ SORT                     ORDERING                   OUTPUT
                       OK          CANCEL        RESET
 ```
 
-Alt plus the red letter focuses an enabled group without changing settings:
+Focus starts on SELECTION. Outside text fields, type a red letter to focus
+its group. Alt+letter also works from text fields. Neither changes settings:
 S Selection, T Traversal, E Execution, R Sort (also B), O Ordering, P Output.
 
 Tab and Shift-Tab move between fields and groups; Left/Right change groups

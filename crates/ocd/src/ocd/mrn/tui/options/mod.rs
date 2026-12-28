@@ -113,7 +113,7 @@ impl Panel {
             extensions: Editor::new(config.extensions.join(",")),
             traversal,
             depth: Editor::new(t.max_depth.map_or_else(|| "3".into(), |n| n.to_string())),
-            focus: Field::Directory,
+            focus: Field::Selection,
             check_row: 0,
             error: None,
             fits: true,
@@ -124,7 +124,7 @@ impl Panel {
     // to discovery (e.g. extensions while selecting directories).
     pub(super) fn reopen(&self) -> Self {
         Self {
-            focus: Field::Directory,
+            focus: Field::Selection,
             check_row: 0,
             error: None,
             ..self.clone()
@@ -223,6 +223,9 @@ impl Panel {
             KeyCode::Left | KeyCode::Right => self.horizontal(code == KeyCode::Left),
             KeyCode::Up | KeyCode::Down => self.step(code == KeyCode::Up),
             KeyCode::Char(' ') => self.toggle(),
+            KeyCode::Char(c) if super::KeyModifiers::SHIFT.contains(key.modifiers) => {
+                self.accelerate(c);
+            }
             _ => {}
         }
     }

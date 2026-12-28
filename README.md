@@ -77,8 +77,9 @@ Even with `--yes`, the editor waits for Enter.
   during CHECKING or ERROR but cannot be applied.
 - **F3 opens Options** for selection, traversal, sorting, execution and output.
   Tab/Shift-Tab move between groups, arrows select items, Space toggles a
-  checkbox and Ctrl-U clears a text field. Alt plus the red letter focuses
-  a group (S Selection, T Traversal, E Execution, R Sort, O Ordering, P Output). Enter accepts the draft; Esc
+  checkbox and Ctrl-U clears a text field. Focus starts on Selection. Press the red letter to focus
+  a group (S Selection, T Traversal, E Execution, R Sort, O Ordering, P Output).
+  Inside a text field, letters type normally; Alt+letter still jumps to a group. Enter accepts the draft; Esc
   cancels. Reset restores launch settings in the draft only.
 - To go from preview to execution, open F3, turn off Dry run, enable Undo
   script and press Enter. **Accepting options never executes the plan.**
