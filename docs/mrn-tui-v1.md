@@ -84,7 +84,7 @@ Sort by                  Ordering                   Output
 ( ) Created                                         ( ) Debug
 ( ) Modified
 
-                  [   OK   ]    [ Cancel ]    [ Reset  ]
+                      OK          CANCEL        RESET
 ```
 
 Tab and Shift-Tab move between fields and groups; Left/Right change groups

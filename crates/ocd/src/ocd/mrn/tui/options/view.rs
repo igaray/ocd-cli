@@ -60,9 +60,9 @@ impl Panel {
             );
         }
         for (x, field, label) in [
-            (18, Field::Ok, "[   OK   ]"),
-            (33, Field::Cancel, "[ Cancel ]"),
-            (48, Field::Reset, "[ Reset  ]"),
+            (18, Field::Ok, "    OK    "),
+            (33, Field::Cancel, "  CANCEL  "),
+            (48, Field::Reset, "  RESET   "),
         ] {
             f.render_widget(
                 Span::styled(label, style(true, self.focus == field)),
