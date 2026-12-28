@@ -149,8 +149,7 @@ impl Session {
         if job.text.trim().is_empty() {
             return Ok(());
         }
-        let program = parse_program(&job.text)
-            .map_err(|d| anyhow!("{} (byte {})", d.message, d.span.start))?;
+        let program = parse_program(&job.text).map_err(|d| anyhow!(d.render(&job.text, false)))?;
         validate(c, &program)?;
         if program.instructions().contains(&Instruction::Reorder) {
             bail!("Interactive reorder requires mrn --batch");

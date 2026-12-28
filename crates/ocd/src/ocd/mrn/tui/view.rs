@@ -129,7 +129,7 @@ impl App {
                     .diagnostic()
                     .unwrap_or_default()
                     .lines()
-                    .map(safe)
+                    .map(|line| line.replace(char::is_control, "�"))
                     .collect::<Vec<_>>()
                     .join("\n");
                 f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), inner);

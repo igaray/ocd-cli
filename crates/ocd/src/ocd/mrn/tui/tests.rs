@@ -223,3 +223,16 @@ fn path_dialog_aligns_current_and_retained_names() {
     ready(&mut app);
     assert!(screen(&mut app).contains("Last valid: EXAMPLE.txt"));
 }
+
+#[test]
+fn error_dialog_points_to_missing_operand_without_byte_offsets() {
+    let (_dir, mut app) = app("s l,r");
+    ready(&mut app);
+    app.input(key(super::KeyCode::F(1))).unwrap();
+    let shown = screen(&mut app);
+    assert!(shown.contains("the rules end too early"));
+    assert!(shown.contains("rules:1:6"));
+    assert!(shown.contains("1 │ s l,r"));
+    assert!(shown.contains("╰─ expected text"));
+    assert!(!shown.contains("(byte"));
+}
