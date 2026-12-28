@@ -24,8 +24,6 @@ TODO:
     - [x] bug: fix multiple periods in filename
       - https://github.com/igaray/ocd-cli/issues/33
 - MRN
-  - [ ] FEAT make index show i / total
-  - [ ] FEAT allow index ranges in interactive reordering
   - [x] FEAT immediate invalid index error detection and retry in interactive reordering
   - [x] BUG correct padding in interactive reorder when index > 10 and field is only one character
   - [ ] BUG `ocd mrn --dry-run --git "p '_{X}' '{1}'"` produces:
@@ -56,19 +54,13 @@ TODO:
   - [x] review output wrt verbosity levels
     - https://github.com/igaray/ocd-cli/issues/31
   - [x] FEAT prettier interactive reorder
-    - use ariadne for showing each field index
+    - F5 displays stable indexes below selectable tokens.
   - [ ] FEAT prettier table output
     - https://github.com/igaray/ocd-cli/issues/28
   - [x] FEAT progress bar while renaming in the MRN editor
     - https://github.com/igaray/ocd-cli/issues/29
-  - [ ] FEAT add interactive mode with RATATUI
-    - https://github.com/igaray/ocd-cli/issues/48
-    - mrn program input field
-    - [x] F4 options panel with glob, selection, sorting, execution and output
-    - interactive preview of buffer modification
-    - view filename buffer state for every instruction
-    - decouple the engine from the ui, use a channel to inform events and allow ui to decide on presentation.
-    - implement a tracing subscriber that captures logs when in tui mode and prints them in a separate tab
+  - [ ] Finish manual review of the [MRN terminal interface](docs/mrn-tui.md) ([#48](https://github.com/igaray/ocd-cli/issues/48)).
+    - [Pending work and validation](docs/mrn-tui.md#pending-work)
 - ID3 fixer
   - https://github.com/igaray/ocd-cli/issues/51
 - Elephant Mode

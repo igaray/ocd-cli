@@ -286,14 +286,10 @@ Implement independently and only with an accepted UX scope.
 
 - **#28 Table output:** first try improving the existing formatted plan output;
   add a dependency only if variable-width/terminal behavior requires it.
-- **#29 Progress bar:** add only for execution, where work can be slow; avoid a
-  bar for dry-run planning unless measurements justify it.
-- **#48 Ratatui mode:** first editor and live preview under manual testing (see `docs/mrn-tui-v1.md`). Future work includes
-  per-instruction preview. Keep the rename engine UI-agnostic.
-- **F5 Edit filename:** stage per-source corrections before the shared program.
-  Keep one original-to-final move and journal entry per changed source. F5 now supports
-  moving individual stem tokens or editing their stable index list, with
-  omissions and repetitions. The `o` instruction and batch prompts were removed.
+- **#29 Progress bar:** implemented during real TUI execution only.
+- **#48 Ratatui mode:** implemented and under manual testing. See the
+  [MRN terminal interface](docs/mrn-tui.md) for current behavior and the
+  [consolidated backlog](docs/mrn-tui.md#pending-work).
 
 ## Phase 7 — Decisions and structural work
 

@@ -1,281 +1,394 @@
-# MRN: Edit the Program, See the Final Names
+# MRN terminal interface
 
-**Background proposal, not a release checklist.** See the [first-release
-design](mrn-tui-v1.md) for the current scope. The sketches below include
-future features and alternatives. The F4 Options panel supersedes the separate
-scope and sort panels and the proposed F3 trace binding.
+[Phase 6 · #48](https://github.com/igaray/ocd-cli/issues/48) — implemented on
+`phase-6-tui`, under manual testing. This document describes the current
+editor. [Pending work](#pending-work) collects the remaining proposals and
+validation tasks.
 
-## The Shortest Useful Session
+**The two panels are the review.** Type a program, inspect the final paths
+and press Enter to apply exactly that plan. There is no separate review
+screen or confirmation prompt. To try the editor without writing files:
 
-Run `ocd mrn`. Start typing immediately. No file selection, focus change,
-rule picker, preview command or separate review screen. The two panels *are*
-the review. The bottom line is the same program you'd pass to the CLI,
-without the shell's outer quotes.
-
-```text
-mrn  ./  files  *  Name ↑                 3 in scope · 2 changes · 0 conflicts
-  # │ Original                        │   Final
-> 1 │ Hello World.TXT                 │ ~ hello_world.TXT
-  2 │ My Notes.md                     │ ~ my_notes.md
-  3 │ archive.zip                     │ = archive.zip
-    │                                 │
-Ready   Enter rename 2 · ↑↓ inspect · ^F scope · F1 help · Esc quit
-mrn › s l,r s u▏
+```sh
+ocd mrn --dry-run -d ./photos -r
 ```
 
-Type `s l`: see `hello world.TXT`. Type `,r`: the previous result stays in
-place but the heading changes to `Previous · s l` and the status reads
-`Expected another rule · cannot apply`. Finish with ` s u`: see `hello_world.TXT`
-without pressing Enter. Press **Enter** to rename both files immediately.
-There is no confirmation dialog or follow-up CLI prompt.
+Type `s l` to lowercase stems. Add `,r`: the last valid names stay on
+screen, but ERROR blocks execution. Finish with ` s u` to replace spaces
+with underscores. No Enter is needed to refresh the preview.
 
-Count key presses **after launch**, not characters rendered. Targets:
+```text
+› 1 Hello World.TXT                  │ hello_world.TXT
+  2 My Notes.txt                     │ my_notes.txt
+  3 archive.zip                      │ archive.zip
+                                     │
+STATUS: READY    CHANGES: 2    FILE                  DRY SORT: EXT ↑    ./photos
+› s l,r s u
+```
 
-| Task | Keys | Count |
-| --- | --- | ---: |
-| Preview lowercase | `s l` | 3 |
-| Apply lowercase | `s l` Enter | 4 |
-| Apply lowercase and spaces to underscores | `s l,r s u` Enter | 10 |
-| Change the last `r s u` to `r s d` | Backspace `d` | 2 |
-| See the first conflict from anywhere in the list | F4 | 1 |
-| Abandon an edit from the main screen | Esc | 1 |
-
-With a ready, prefilled program, applying takes just **one key**: Enter.
-
-## What Other Renamers Teach Us
-
-Based on published usage and keymaps, not hands-on timing tests.
-
-| Tool | Observed interaction | Decision for MRN |
-| --- | --- | --- |
-| [regname](https://terminaltrove.com/regname/) · [upstream](https://github.com/linkdd/regname) | Tab between Match and Rename; Enter renames matches; Ctrl-C cancels. | Keep its immediate keyboard workflow. MRN already expresses both operands in one line. Keep Enter to apply without requiring Tab. |
-| [Renux](https://terminaltrove.com/renux/) · [upstream](https://github.com/andrianllmm/renux) | Preview transformations, exclude individual files, undo/redo; dry run can bypass the TUI. | Make exceptions cheap without changing the program. Distinguish editing text from undoing actual filesystem operations. |
-| [renametui](https://github.com/n8henrie/renametui) | Live before/after, matched spans, arrow scrolling, blocking conflicts and separate confirmation. | Borrow synchronized inspection and conflict gating. Highlight the net change, since multiple instructions can undo one another. Show errors inline rather than requiring dialog dismissal. |
-| [goren](https://github.com/mikelexp/goren) | Files → Rules → Preview, letter shortcuts and rule parameter dialogs. | Offer discoverable shortcuts, but use the program as the rule stack. A separate panel and modal for each rule cost space and keys. |
-
-## When the Interface Opens
-
-**MRN always opens the TUI unless explicitly passed `--noui`.** Supplying a
-program prefills the editor; it never opts out of the UI. This changes existing
-invocations: add `--noui` to scripts, aliases and pipelines that rely on batch
-behavior. No automatic fallback when input or output is redirected.
+## Launch and batch compatibility
 
 | Invocation | Behavior |
 | --- | --- |
-| `ocd mrn`, `ocd mrn -d photos -r` | Open with an empty editor and the requested discovery options. |
-| `ocd mrn 's l,r s u' '*.TXT'` | Open with program and glob prefilled; cursor at end. Invalid programs are editable. |
-| `ocd mrn --glob '*.TXT'` | Proposed named alternative for a glob without a program. Reject two glob sources. |
-| `ocd mrn --dry-run 's l'` | Preview-only UI; Enter finishes with a dry-run report, never a write. |
-| `ocd mrn --noui 's l,r s u' '*.TXT'` | Existing batch behavior, including the usual confirmation unless `--yes` is passed. |
-| `ocd mrn --noui --dry-run 's l'` | Batch dry run without opening the UI. |
+| `ocd mrn` | Open the editor with an empty program. |
+| `ocd mrn -d photos -r 's l'` | Select recursively and prefill the program with the caret at the end. Even invalid programs are editable. |
+| `ocd mrn 's l' '*.TXT'` | Prefill the program and positional glob. |
+| `ocd mrn --dry-run 's l'` | Start with Dry run enabled. Enter finishes a ready preview without writes while this option is on. |
+| `ocd mrn --noui 's l'` | Run in batch mode, with normal confirmation unless `--yes` is supplied. |
+| `ocd mrn --batch --dry-run 's l'` | Run a batch dry run. |
 
-Without a usable terminal, fail before execution and suggest `ocd mrn --noui
-'s l'`. Batch mode requires a program. In the UI, `--yes` never auto-applies
-and `--silent` affects the report, not the interactive display. Keep `--git`,
-`--undo` and dry-run state visible. Restore the terminal before emitting the
-normal report.
+Scripts must explicitly use **one** of `--noui` or `--batch`. Both require
+a program and are now equivalent. Without either flag, nonterminal stdin
+or stdout produces an error, not an automatic batch run. In the TUI,
+`--yes` never authorizes execution and `--silent` affects reporting, not
+the display. The former `o` instruction and its prompts have been removed;
+use [F5](#f5-edit-filename-and-reorder) for individual exceptions instead.
 
-## One Editor, One Synchronized List
+The TUI uses the [MRN language](../README.md) without the shell's outer
+quotes. Standalone `ocd tss` is unchanged. In MRN, `tss` is a files-only
+instruction: `tss p,d 0 9,s l u` maps `20240229 Summer Trip.jpg` to
+`2024-02-29/summer_trip.jpg`. A missing date skips only that instruction.
+Previewing creates no folders and never sorts rows by their destinations.
 
-- Pin a right-aligned, one-based `#` column to the left of Original. Size it
-  for the largest index, independent of the viewport. Count all included
-  inputs, even unchanged ones. Excluded rows show `–`; renumber on scope or
-  inclusion changes, never on scrolling or program edits. This is the input
-  position, not a generated value with a custom start, step or padding.
-- Keep every discovered row in selected collection order, including unchanged names. The
-  right panel never sorts or scrolls independently. Anchor the inspected row
-  by source path, not row number. Show relative paths when parents matter.
-- `~` changed, `=` unchanged, `!` problem, `…` pending, `–` excluded. Use
-  color as reinforcement only. Emphasize differing spans on both sides;
-  prioritize the changed region and extension when clipping. Escape control
-  characters and distinguish display escapes from literal text.
-- Up/Down and PageUp/PageDown inspect rows without moving the text caret.
-  F2 expands the selected pair to wrapped full paths and any error. F4 and
-  Shift-F4 cycle problems, including ones off screen. No automatic jumping
-  while typing. At narrow widths stack each original/final pair. Never hide
-  the editor, current validity or Enter action; disable apply if too small
-  to show them safely.
-- Left/Right, Home/End, Backspace/Delete edit normally. Ctrl-A/E go to
-  start/end, Ctrl-U clears to the left, Ctrl-W deletes the preceding word.
-  Respect grapheme boundaries and terminal cell widths, including when mapping
-  parser byte spans to underlines. Printable keys, including `q`, `?`, space
-  and commas, always type text in the editor.
-- F1 toggles a compact rule reference with examples, narrowed by the current
-  instruction. Show the current argument hint without opening help. Tab on a
-  unique mnemonic completes it; on an exact parameterized rule it can insert
-  a template (`r` Tab → `r '▏' ''`, Tab to the replacement). Ambiguous prefixes
-  show choices without changing the program. No automatic commas or quotes
-  during ordinary typing. Use language-aware boundaries: commas also occur
-  inside patterns such as `{sng10+2,3}`.
-- Paste is one edit, never a series of commands. Reject multiline programs
-  with a hint; pasted newlines must never trigger execution. Esc closes
-  the innermost overlay first, otherwise exits without writing. Ctrl-C cancels
-  before execution. No discard dialog for an unapplied draft.
+## Main editor
 
-### Change Scope Without Starting Over
+Original and final paths are relative to the selected root. Rows stay
+aligned in collection order, including unchanged inputs. The one-based
+index counts sources, not successful matches or generated sequence numbers.
+The separator spans the full list height. Long paths clip from the left
+to retain the basename. Control characters are escaped.
 
-Ctrl-F opens a small scope editor with the glob focused. Tab reaches root,
-mode and recursion; Enter accepts, Esc restores the previous scope. Explain
-when a glob supersedes recursion. Use the same discovery rules as batch MRN.
-Keep the program and caret. Never apply a partly discovered list. A failed
-scan leaves the draft editable; zero matches is not a successful rename.
+Unselected changes are green. The selected source and unchanged result
+are white on black; a selected changed result is white on green. Other
+text uses terminal defaults. The borderless status row reserves space for
+state, change count, mode, filter, Git, undo, dry run, sort and direction.
+The root is right-aligned, keeping its tail visible. ERROR is red.
 
-Ctrl-X toggles exclusion of the inspected source in place. Keep it visible,
-count it separately and recompute from the remaining inputs, including
-sequence numbering. An excluded file still occupies its path. Preserve
-exclusions by exact source within the same root; clear on root change.
-Ctrl-R explicitly refreshes discovery. Ordinary typing does not rescan or
-silently add new files to a reviewed batch.
+| Key | Action |
+| --- | --- |
+| Printable characters, including `?` and `q` | Insert into the program. |
+| Left/Right, Home/End, Backspace/Delete | Move or edit the caret without splitting a UTF-8 character. |
+| Up/Down | Inspect rows without moving the program caret. |
+| F1 | Toggle MRN help. |
+| F2 | Show the current diagnostic, if any. |
+| F3 | Inspect the selected paths. |
+| F4 | Edit options and browse directories. |
+| F5 | Correct or reorder the selected input filename. |
+| Ctrl-R | Rescan the collection, clearing per-file corrections. |
+| Enter | Apply a ready plan or finish a dry run. |
+| Esc | Close the innermost panel, or leave the editor. |
+| Ctrl-C | Quit before execution, including from a panel. |
 
-### Change Collection Order
+Bracketed paste is one edit. A single trailing LF, CR or CRLF is stripped;
+other control characters and multiline input are rejected. Pasting or
+holding Enter cannot submit a plan. A screen too small to review disables
+execution and displays a resize message.
 
-Open a Midnight Commander-style sort panel from the synchronized list. Show
-the active criterion and direction in the list header. Column shortcuts can
-select a criterion or reverse it, but must use the same settings as the panel
-and the batch CLI.
+### F1 Help
 
-```text
-┌────────────────── Sort order ───────────────────┐
-│ Criterion                 Comparison           │
-│ ( ) Name                  [x] Natural sorting  │
-│ (•) Extension             [ ] Case sensitive   │
-│ ( ) Path                  [x] Folders first    │
-│ ( ) Size                  [ ] Reverse order    │
-│ ( ) Modified                                   │
-│ ( ) Created                                    │
-│ Extension → Name · Ascending · Folders first   │
-│        [ Apply ]   [ Reset ]   [ Cancel ]      │
-└────────────────────────────────────────────────┘
-```
+The scrollable reference covers instructions, case and separator operands,
+match patterns, captures, generators, date folders and F5 editing. Use
+Up/Down, Page Up/Down, Space to page forward, or Home/End. F1 or Esc
+returns to the same draft, including when opened inside Options.
 
-- Reset restores the defaults above. Cancel discards edits. Apply changes
-  the input collection, never just the display. Sort siblings at every level;
-  keep subtrees together and parents before children even in reverse. Keep
-  unavailable timestamps last. For images, Created uses TSS date inference.
-- Invalidate readiness immediately. Reevaluate from original paths, recompute
-  match-local numbering and preflight, and replace both panels atomically.
-  Ignore stale results. Keep exclusions and selection keyed by source.
-- A sort change alone must not reroll random values, invalidate fresh hashes
-  or discard compatible reorder answers. Test these across repeated sorts,
-  including off-screen rows. Commit only the newly reviewed plan.
-- With `--noui`, reject programs containing `o` before discovery.
+### F2 Diagnostic
 
-### Preview Date Folders
+F2 does nothing without an error. For invalid rules it shows the relevant
+part of the program, a pointer, an explanation and any available help.
+The excerpt accounts for display widths and clips long rules around the
+error. The TUI omits the CLI's source header, line numbers and offsets.
+Planning failures and conflicts also appear here, even for off-screen rows.
 
-For a program containing `tss`, show both original and final paths relative
-to the selected root, including directory changes. For example,
-`tss p,d 0 9,s l u` maps `20240229 Summer Trip.jpg` to
-`2024-02-29/summer_trip.jpg` in one row. Never reorder by destination.
-Show the winning source and folder in the inspector. A missing date skips
-only that step. Directory conflicts and incompatible selection modes block
-execution. Never create folders while evaluating the preview.
+### F3 Paths
 
-### Understand a Long Program
-
-Final names are always the default, even with the caret in an earlier rule.
-F3 opens a trace for the inspected source, not a third permanent pane:
+Inspect unclipped relative paths with aligned labels and wrapped values.
+An Edited row appears only for a staged correction. Last valid identifies
+a retained result rather than a current final path.
 
 ```text
-    Hello World.TXT
-1   s l      hello world.TXT
-2   r s u     hello_world.TXT
+Original    odd.jpg
+Edited      Trip-7.jpg
+Final       7 Trip.jpg
 ```
 
-Use the same batch context, not a one-file rerun that could change counters.
-Esc returns to the same caret. A trace is never an executable prefix.
+## F4 Options
 
-## Live Preview Contract
+One centered panel replaces separate scope and sort dialogs. It needs at
+least 78 × 22 cells. Directory is a selector; Filter and Extensions are
+text fields. A rounded border identifies the active group, reverse video
+marks focus and disabled controls are dimmed. This example shows a
+recursive dry run, not the launch defaults.
 
-Every text-changing key immediately starts interpretation of the **whole**
-program against the original inputs. No debounce before parsing, no Enter to
-refresh, no transformation of the previous preview. Navigation and resize
-only redraw. A valid prefix is a real program: show it immediately even if
-another key might extend it. Don't invent a valid prefix for invalid text.
+```text
+Directory    ./testdata
+Filter
+Extensions   jpg,jpeg,png
 
-| Current state | Right panel and feedback | Enter from editor |
-| --- | --- | --- |
-| Empty | Mirror originals, show a short example | No action |
-| Incomplete or invalid | Clearly labeled, dim previous result for the same scope, else `—`. Underline the span and show one concise hint. | Stay in editor; never use previous result |
-| Evaluating or checking | Current results as available; `…` elsewhere, progress count | No action; never queue execution |
-| Evaluation error or unsafe plan | Show computed names where available, mark affected rows and explain why | Reveal first problem, no writes |
-| Valid with no changes | Originals, `Nothing to rename` | No action |
-| Ready | Current final names, total changes and scope | Execute immediately, or finish dry run |
+SELECTION                TRAVERSAL                  EXECUTION
+(*) Files                ( ) Current directory      [x] Dry run
+( ) Directories          (*) Recursive              [ ] Git
+( ) All                  ( ) Depth  3               [ ] Undo script
 
-For example, `A.txt` and `a.txt` on a case-sensitive filesystem with `s l`
-produce one change but an occupied destination. Show `a.txt` on the right,
-mark the source and occupant, and block the whole batch. Never silently skip
-conflicts. A collision is not a syntax error.
+SORT                     ORDERING                   OUTPUT
+(*) Extension            [ ] Reverse                ( ) Silent
+( ) Name                 [x] Directories first      (*) Normal
+( ) Path                 [x] Natural sorting        ( ) Summary
+( ) Size                 [ ] Case sensitive         ( ) Detailed
+( ) Created                                         ( ) Debug
+( ) Modified
 
-### Keep the Screen Responsive and Trustworthy
+                            OK             RESET
+```
 
-1. Treat program, ordered scope, exclusions and resolved inputs as one
-   revision. Any relevant edit immediately invalidates readiness.
-   Discard late results for older revisions, even if the text matches again.
-2. Publish cheap results by the next redraw. For expensive work, supersede
-   obsolete requests, bound outstanding work and keep accepting keystrokes.
-   Don't defer final names just because filesystem checks are still pending.
-   Preserve batch ordering even when only a viewport is visible.
-3. Keep sequence generation in selected collection order as defined by the shared
-   engine. Reuse random draws for unchanged generator occurrences per source
-   within the session. Scrolling, editing a later rule or applying must not
-   reroll names. Cache hashes by original file identity and freshness, not
-   transformed name. Read only when required; report failures inline.
-4. `o` must never launch a prompt on a keypress. Treat unanswered reorder
-   instructions as **needs input**. Enter there opens a labeled field-order
-   editor, not execution. Show the intermediate name, numbered fields and
-   `current / total`. Retry bad answers in place; preserve prior answers.
-   Offer one explicit shortcut to reuse an order on compatible remaining
-   rows, showing the affected count. Reuse answers only for the same source,
-   instruction and ordered input fields. Esc returns to the program; unresolved
-   rows block apply. Preserve batch field semantics. If deferred, explicitly
-   block `o` with a batch-mode hint rather than ignoring it.
+### Directory browser
 
-### Commit Exactly What Was Reviewed
+Options opens on Directory. Enter opens the folder browser without
+changing the process working directory. It lists directories, including
+hidden ones, but does not descend through directory symlink entries.
 
-The preview includes unchanged rows and diagnostics; it is not itself the
-executable plan. Ask the shared engine for a checked plan for this revision.
-A fresh Enter in the editor freezes and immediately executes the displayed
-ready plan, subject to the final checks below. No confirmation or batch
-prompt. Ignore repeat events and further submissions once execution begins.
-Never reparse or regenerate names on Enter.
+| Key | Browser action |
+| --- | --- |
+| Up/Down, Page Up/Down, Home/End | Highlight a directory. |
+| Enter / Right | Open the highlighted folder. Enter on `.` selects the current folder. |
+| Left / Backspace | Go to the parent, highlighting the folder just left. |
+| Space | Select the highlighted folder without descending. |
+| Esc | Return to Options without changing the draft directory. |
 
-Recheck source freshness and shared safety rules against the frozen plan
-immediately before writing. If inputs changed or a destination appeared,
-stop, explain the affected paths and require a refreshed preview and another
-Enter. Don't expand scope during this check. Rechecking reduces
-races; it does not make a multi-file rename atomic.
+Selection returns focus to OK. Enter accepts Options and loads the
+preview; another, separate Enter in the main editor is required to apply.
 
-Restore terminal state on every exit path. Run the normal executor once,
-report actual completions and failures, and honor Git and journal-based undo.
-A partial failure is not a rollback. Never create an undo script merely for
-previewing, cancelling or doing nothing. No independent TUI rename logic.
+### Keys and validation
 
-## How to Evaluate the Design After Refactoring
+Tab/Shift-Tab cycle through enabled fields, groups and buttons. Left/Right
+move between adjacent groups or within text. Up/Down change radio choices
+or move among checkboxes. Space toggles a checkbox. Ctrl-U clears the
+active text field. Depth opens a positive-integer editor.
 
-- Replay the key counts above. Compare every ready preview with batch MRN on
-  the same inputs and fixed generator values, including the README examples.
-- Try `s l` → `s l,r` → Enter → ` s u`, rapid delete/retype, slow hashes finishing
-  out of order, scope changes during a scan, and pasted newlines.
-  No stale revision can authorize a write.
-- Test off-screen conflicts, excluded occupants, renumbering, duplicate
-  basenames, an externally created destination just before execution, Git
-  failure partway through, and cancellation with `--undo`.
-- Exercise 80×24, narrow terminals, wide and combining characters, long paths,
-  resize, redirected streams and terminal restoration on error.
-- Proposed performance targets, not measurements: on a documented reference
-  machine, p95 edit-to-visible-result under 50 ms for `s l,r s u` on 1,000 cached
-  names; on 100,000 names or cold hashes, echo edits and mark pending within
-  50 ms. Measure time to complete safety checks separately.
-- Verify the index across scrolling, exclusions and scope changes. Test
-  prefilled and empty launches, redirected streams and explicit `--noui`.
+Outside text fields, type a red mnemonic to focus a group without changing
+it: **S** Selection, **T** Traversal, **E** Execution, **R** Sort (also B),
+**O** Ordering, **P** Output. Alt+letter also works from text fields.
+A radio group has one Tab stop. Inactive controls retain their draft values.
 
-## Delivery Scope
+Except on Directory, Enter accepts the draft, even when RESET has focus.
+Space activates the focused button. RESET restores the launch configuration
+in the draft, not factory defaults. Esc discards the draft. Invalid paths,
+globs, extensions or depths keep the panel open with the offending control
+focused. Program incompatibilities such as `tss` with Directories appear
+in the main preview.
 
-**First usable slice:** default TUI, prefilled programs, explicit `--noui`,
-indexed synchronized panels, live diagnostics, scope editing, Enter to apply,
-dry run and batch parity. Gate unsupported instructions explicitly.
+### Effect on the preview
 
-**Next:** individual exclusions, templates, instruction trace and integrated
-reorder. Defer persistent history, a file browser, custom keymaps, a visual
-rule builder and filesystem undo/redo inside the UI. Reassess shortcuts with
-real editing sessions rather than adding more modes by default.
+- **Selection:** changing root, mode, glob, extensions or traversal rescans.
+  A glob supersedes traversal. Extensions apply only to Files. The program
+  and caret survive, but a new scan clears manual corrections.
+- **Sort and ordering:** reorder the existing snapshot, recompute sequence
+  numbers and keep source-specific corrections and random draws. Siblings
+  sort within their parents; subtrees stay together even in reverse.
+  Missing dates sort last. Created uses date inference for images.
+  Directories first and Natural sorting invert `--mix-dirs` and `--lexical`.
+- **Execution:** Git, Undo script and Dry run recheck the reviewed plan
+  without regenerating destinations. Turning off Dry run does not execute.
+- **Output:** changes affect the report only. Cancel or an unchanged draft
+  leaves the preview alone.
+
+## F5 Edit filename and reorder
+
+Open the selected input basename, including its extension, in a single-line
+editor. Enter stages a correction; Esc discards this draft. Ctrl-R inside
+the panel restores the original name; Enter then removes the correction.
+F3 includes an Edited row when applicable. After DONE, rescan before editing.
+
+- Ctrl-A/E: start/end. Ctrl-B/F: back/forward one character.
+- Ctrl-H/D: delete before/at the cursor. Alt-B/F: previous/next word.
+- Ctrl-U/K: cut to start/end. Ctrl-W: cut the preceding whitespace-delimited
+  word. Alt-D: cut through the next word. Ctrl-Y: paste the last cut.
+- Home, End, arrows, Backspace, Delete and single-line paste also work.
+
+Below Edit filename, Reorder shows the stem as selectable tokens with
+stable one-based indexes below them. Each alphanumeric run and each
+individual separator (including spaces shown as ␠) is a token. Keep the
+extension separate. Tab cycles filename → tokens → indexes; Shift-Tab
+reverses. Left/Right focus, Home/End jump, Ctrl-Left/Right shift one
+place and Ctrl-Shift-Left/Right move to the corresponding edge.
+
+The index editor accepts whitespace-separated indexes with omissions and
+repetitions. Concatenate exactly, without adding separators. Token moves
+rewrite the indexes and both methods update the filename live. Invalid or
+empty orders keep the last valid result but block OK. Editing the filename
+directly rebuilds the tokens. Enter activates OK from any area.
+
+Corrections belong to original source paths, not row numbers. They survive
+program edits and sorting, but a rescan (including scope changes) clears them.
+Selection, ordering, file reads and undo use the original files. A corrected
+name seeds the interpreter before the first instruction. For example, edit
+`odd.jpg` to `Trip-7.jpg` and run `p '{A}-{N}' '{2} {1}'`: only the move
+from `odd.jpg` to `7 Trip.jpg` is planned. No intermediate file is written.
+
+```text
+╭────────────── Edit filename ──────────────╮
+│ › Trip-07.jpg                            │
+╰──────────────────────────────────────────╯
+╭───────────────── Reorder ────────────────╮
+│ Trip   -   07                            │
+│  1     2   3                             │
+│                                          │
+│ › 1 2 3                                  │
+╰──────────────────────────────────────────╯
+                     OK
+```
+
+For this example, `3 2 1` gives `07-Trip.jpg`; `3 1 1` gives
+`07TripTrip.jpg`. Shift-Tab cycles backwards. The focused token and its
+index are highlighted together. Both text fields support the editing
+bindings above. The panel requires 24 × 11 cells. A correction must be
+a single filename, not a path. An empty main program can apply corrections
+alone.
+
+## Preview, execution and safety
+
+The preview worker reads and computes; it never executes. Each program
+edit invalidates readiness immediately. The worker coalesces requests
+and the editor ignores earlier revisions, even after deleting and retyping
+the same text. Navigation and resize only redraw. Evaluation starts with
+the original ordered snapshot plus corrections, never the previous result.
+
+Random draws are tied to the source, instruction position, occurrence and
+range within a scan. A digest is cached for the original file within one
+evaluation. A retained preview is display-only. An off-screen collision,
+occupied target, unsafe directory or failed lookup can block the whole plan.
+
+| State | Enter in the main editor |
+| --- | --- |
+| CHECKING | No action. Enter is never queued. |
+| ERROR | No action. Inspect the problem with F2. |
+| READY without changes | No action. |
+| READY with changes | Recheck and apply once, or finish a dry run. |
+| DONE | No action. The completed comparison is read-only. |
+
+A fresh Enter rechecks source metadata, shared preflight and applicable
+undo constraints without expanding the selection or regenerating names.
+A stale plan requires a refresh and another review. These checks reduce
+races; they do not make the operation atomic.
+
+The shared executor records completed moves and newly created directories
+in the journal. On failure, execution stops; there is no automatic rollback.
+With undo enabled, the script covers recorded effects even after a partial
+failure. Preview, cancellation and dry runs do not create undo scripts.
+The terminal is restored before reporting results or errors.
+
+During real execution a progress bar replaces the status line, leaving the
+reviewed paths and program visible. It counts journaled moves, not directory
+creation or unchanged rows. For example:
+
+```text
+APPLYING 12/24   50% ████████████████████────────────────────
+```
+
+### Continue with another folder
+
+After a successful rename, DONE keeps the completed comparison on screen.
+Enter cannot repeat it. Use F4 then Enter to browse to another folder,
+Space to select and Enter to accept Options. Review the new preview before
+pressing Enter to apply. The program and settings carry over. Ctrl-R or
+editing the program rescans the current folder. Esc exits. Dry runs still
+finish immediately. With undo enabled, move the previous `undo.sh` out of
+the working directory before the next run; OCD never overwrites it.
+
+## Design references
+
+The original proposal compared published workflows, not benchmark results.
+[regname](https://github.com/linkdd/regname) informed immediate keyboard
+operation, [Renux](https://github.com/andrianllmm/renux) per-file exceptions,
+[renametui](https://github.com/n8henrie/renametui) synchronized review and
+conflict checks, and [goren](https://github.com/mikelexp/goren) the decision
+to keep a single program rather than a dialog per instruction.
+
+## Pending work
+
+- [Program editing, completion and contextual help](#program-editing-completion-and-contextual-help)
+- [Scope, exclusions and selection persistence](#scope-exclusions-and-selection-persistence)
+- [Inspection, navigation and conflict details](#inspection-navigation-and-conflict-details)
+- [Reorder conveniences](#reorder-conveniences)
+- [Copy command, history and presets](#copy-command-history-and-presets)
+- [Preview responsiveness and caching](#preview-responsiveness-and-caching)
+- [Deferred interface ideas](#deferred-interface-ideas)
+- [Validation and performance targets](#validation-and-performance-targets)
+
+These are proposals and follow-up checks, not current shortcuts or release
+commitments. The directory browser, execution progress and per-file reorder
+are already implemented.
+
+### Program editing, completion and contextual help
+
+Extend Readline shortcuts to the main program and make cursor movement and
+deletion grapheme-aware. Consider argument hints, contextual F1 help,
+mnemonic completion and templates with Tab stops. Show ambiguous choices
+without modifying text. Respect quoted commas and generators such as
+`{sng10+2,3}`; never insert punctuation during ordinary typing.
+
+### Scope, exclusions and selection persistence
+
+Consider a named `--glob` for launching without a positional program; reject
+two glob sources. Add directory completion, filter history and optional sort
+shortcuts using the same F4 settings. Anchor the inspected row by source
+across sorting and refresh. Allow individual exclusions without hiding rows:
+recompute numbering for included sources, but treat excluded paths as
+occupied. Track exclusions by exact source within a root and clear them
+on root changes.
+
+### Inspection, navigation and conflict details
+
+Add main-list paging, current/total position, accessible non-color change
+markers, highlighted differences and a stacked narrow layout. Mark affected
+rows and let users cycle through off-screen conflicts without moving focus
+while typing. Consider clearer previous-result labels, inline hints and
+empty/no-change feedback without adding permanent screen clutter.
+
+Show the winning date source and a per-instruction trace for the inspected
+file. Use the original batch context so counters and random values agree
+with the reviewed plan. A trace must never become an executable prefix.
+
+### Reorder conveniences
+
+Consider index ranges and a position indicator for long token lists.
+Keep reorder local to a single file; the old collection-wide prompt and
+automatic reuse of permutations are not planned.
+
+### Copy command, history and presets
+
+Export a shell-quoted equivalent batch command for reproducible programs
+and options. Explain when F5 corrections, exclusions or random values cannot
+be reproduced by that command. Consider saved presets, program history
+and undo/redo for text edits separately from filesystem undo.
+
+### Preview responsiveness and caching
+
+Investigate cancellation of superseded work, bounded queues, early display
+of computed names while safety checks finish, and progress for slow preview
+work. None of these should enable Enter before validation completes. Reuse
+hashes across compatible evaluations only with reliable source identity
+and freshness checks.
+
+### Deferred interface ideas
+
+Custom keymaps, a visual rule builder, a general file browser beyond the
+directory selector, and in-UI filesystem undo/redo are outside the current
+scope. A separate log view was proposed; there is no commitment to add a
+tracing subscriber or event system.
+
+### Validation and performance targets
+
+- Compare ready previews against batch MRN with fixed generator values,
+  including README examples. Check that a prefilled ready program needs
+  only Enter and that typing `s l,r s u` then Enter takes ten keystrokes.
+- Stress rapid delete/retype, stale hash results, scope changes during
+  scans, pasted newlines and late changes to sources or destinations.
+- Exercise duplicate basenames, off-screen conflicts, exclusions and
+  renumbering, partial Git failure, cancellation with undo and repeated
+  folder sessions. Verify that only completed effects are journaled.
+- Check 80 × 24 and narrow terminals, resize, long paths, wide and combining
+  characters, redirected streams and terminal restoration on failure.
+- On a documented reference machine, measure p95 edit-to-visible-result
+  for `s l,r s u` on 1,000 cached names. Target under 50 ms. For 100,000
+  names or cold hashes, target input echo and pending state within 50 ms.
+  Measure completed safety checks separately. These are targets, not results.
