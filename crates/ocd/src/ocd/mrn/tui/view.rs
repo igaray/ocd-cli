@@ -2,7 +2,7 @@ use super::{App, editor::Editor};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::{Color, Style, Stylize},
+    style::{Style, Stylize},
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
 };
@@ -98,19 +98,20 @@ impl App {
                 usize::from(left.width).saturating_sub(width.saturating_add(3)),
             );
             let b = fit(&b, usize::from(right.width).saturating_sub(2));
-            let (mark, style) = if i == self.selected {
-                ("›", Style::new().bg(Color::DarkGray))
-            } else {
-                (" ", Style::new())
+            let (mark, original, result) = match (i == self.selected, changed) {
+                (true, _) => (
+                    "›",
+                    Style::new().black().on_white(),
+                    Style::new().white().on_green(),
+                ),
+                (false, true) => (" ", Style::new(), Style::new().green()),
+                (false, false) => (" ", Style::new(), Style::new()),
             };
             originals.push(Line::styled(
                 format!("{mark} {:>width$} {a}", i.saturating_add(1)),
-                style,
+                original,
             ));
-            finals.push(Line::from(vec![
-                Span::styled("│ ", style),
-                Span::styled(b, if changed { style.green() } else { style }),
-            ]));
+            finals.push(Line::from(vec![Span::raw("│ "), Span::styled(b, result)]));
         }
         finals.resize_with(height, || Line::from("│"));
         f.render_widget(Paragraph::new(originals), left);
