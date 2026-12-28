@@ -90,14 +90,17 @@ SORT                     ORDERING                   OUTPUT
                             OK             RESET
 ```
 
-Focus starts on SELECTION. Outside text fields, type a red letter to focus
+Focus starts on Directory.
+  Enter opens the directory browser. Use Up/Down to highlight folders,
+  Enter to descend, Left to go up, Space to select or Esc to go back.
+  Selecting a folder focuses OK; press Enter to update the preview. Outside text fields, type a red letter to focus
 its group. Alt+letter also works from text fields. Neither changes settings:
 S Selection, T Traversal, E Execution, R Sort (also B), O Ordering, P Output.
 
 Tab and Shift-Tab move between fields and groups; Left/Right change groups
 in the same row. Up/Down select a radio option or navigate checkboxes.
 Space toggles the focused checkbox. Ctrl-U clears the current text field.
-Enter always accepts (OK). Esc abandons the draft. Focus RESET and press Space to reset.
+Outside Directory, Enter accepts (OK). Esc abandons the draft. Focus RESET and press Space to reset.
 Reset restores the launch configuration, not factory defaults. It does
 not close the panel. The main editor keeps its text and caret.
 
@@ -119,6 +122,6 @@ names. Output changes affect the final report only.
 - Per-file exclusions and selection persistence.
 - Per-instruction trace, date provenance, highlighted differences and contextual help.
 - Templates, completion, history and reusable reorder answers across files.
-- Custom keymaps, file browser and in-UI filesystem undo.
+- Custom keymaps and in-UI filesystem undo.
 
 See the [original interaction proposal](mrn-tui.md) for sketches and test ideas.

@@ -81,9 +81,12 @@ line becomes a progress bar counting completed changes. Dry runs skip it.
   during CHECKING or ERROR but cannot be applied.
 - **F4 opens Options** for selection, traversal, sorting, execution and output.
   Tab/Shift-Tab move between groups, arrows select items, Space toggles a
-  checkbox and Ctrl-U clears a text field. Focus starts on Selection. Press the red letter to focus
+  checkbox and Ctrl-U clears a text field. Focus starts on Directory.
+  Enter opens the directory browser. Use Up/Down to highlight folders,
+  Enter to descend, Left to go up, Space to select or Esc to go back.
+  Selecting a folder focuses OK; press Enter to update the preview. Press the red letter to focus
   a group (S Selection, T Traversal, E Execution, R Sort, O Ordering, P Output).
-  Inside a text field, letters type normally; Alt+letter still jumps to a group. Enter always
+  Inside a text field, letters type normally; Alt+letter still jumps to a group. Outside Directory, Enter
   accepts the draft; Esc cancels. Focus RESET and press Space to restore
   launch settings in the draft only.
 - To go from preview to execution, open F4, turn off Dry run, enable Undo

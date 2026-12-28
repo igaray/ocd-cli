@@ -1,4 +1,5 @@
 //! A transactional draft. Editing a field never launches discovery or execution.
+mod browser;
 mod view;
 use super::{Editor, Event, KeyCode, MassRenameArgs, Speaker, ctrl};
 use crate::ocd::{
@@ -83,7 +84,7 @@ pub(super) enum Outcome {
 #[derive(Clone)]
 pub(super) struct Panel {
     draft: MassRenameArgs,
-    directory: Editor,
+    browser: Option<browser::Browser>,
     filter: Editor,
     extensions: Editor,
     depth: Editor,
@@ -106,12 +107,12 @@ impl Panel {
         };
         Self {
             draft: config.clone(),
-            directory: Editor::new(t.dir.display().to_string()),
+            browser: None,
             filter: Editor::new(config.glob.clone().unwrap_or_default()),
             extensions: Editor::new(config.extensions.join(",")),
             traversal,
             depth: Editor::new(t.max_depth.map_or_else(|| "3".into(), |n| n.to_string())),
-            focus: Field::Selection,
+            focus: Field::Directory,
             check_row: 0,
             error: None,
             fits: true,
@@ -122,7 +123,7 @@ impl Panel {
     // to discovery (e.g. extensions while selecting directories).
     pub(super) fn reopen(&self) -> Self {
         Self {
-            focus: Field::Selection,
+            focus: Field::Directory,
             check_row: 0,
             error: None,
             ..self.clone()
@@ -152,7 +153,6 @@ impl Panel {
 
     const fn editor(&mut self) -> Option<&mut Editor> {
         match self.focus {
-            Field::Directory => Some(&mut self.directory),
             Field::Filter => Some(&mut self.filter),
             Field::Extensions => Some(&mut self.extensions),
             Field::Depth => Some(&mut self.depth),
@@ -161,6 +161,10 @@ impl Panel {
     }
 
     pub(super) fn input(&mut self, ev: Event, launch: &MassRenameArgs) -> Outcome {
+        if self.browser.is_some() {
+            self.browse(ev);
+            return Outcome::Edit;
+        }
         if let Event::Key(key) = ev {
             if key.code == KeyCode::Esc {
                 return Outcome::Cancel;
@@ -173,9 +177,12 @@ impl Panel {
                 KeyCode::Char(c) if key.modifiers.contains(super::KeyModifiers::ALT) => {
                     self.accelerate(c);
                 }
-                KeyCode::Enter => return self.accept(),
+                KeyCode::Enter => return self.enter(),
                 KeyCode::Char(' ') if self.focus == Field::Ok => return self.accept(),
-                KeyCode::Char(' ') if self.focus == Field::Reset => *self = Self::new(launch),
+                KeyCode::Char(' ') if self.focus == Field::Reset => {
+                    *self = Self::new(launch);
+                    self.focus = Field::Ok;
+                }
                 KeyCode::Tab | KeyCode::BackTab => self.tab(key.code == KeyCode::BackTab),
                 _ => self.navigate(key),
             }
@@ -183,6 +190,35 @@ impl Panel {
             self.edit(ev);
         }
         Outcome::Edit
+    }
+
+    fn enter(&mut self) -> Outcome {
+        if self.focus != Field::Directory {
+            return self.accept();
+        }
+        match browser::Browser::open(&self.draft.traversal.dir) {
+            Ok(browser) => self.browser = Some(browser),
+            Err(error) => self.error = Some(error.to_string()),
+        }
+        Outcome::Edit
+    }
+
+    fn browse(&mut self, event: Event) {
+        let (Some(browser), Event::Key(key)) = (&mut self.browser, event) else {
+            return;
+        };
+        if !self.fits && key.code != KeyCode::Esc {
+            return;
+        }
+        match browser.input(key.code) {
+            browser::Choice::Stay => {}
+            browser::Choice::Cancel => self.browser = None,
+            browser::Choice::Select(dir) => {
+                self.draft.traversal.dir = dir;
+                self.browser = None;
+                self.focus = Field::Ok;
+            }
+        }
     }
 
     fn accelerate(&mut self, c: char) {
@@ -302,9 +338,6 @@ impl Panel {
     fn validate(&mut self) -> Result<MassRenameArgs> {
         let mut c = self.draft.clone();
         self.focus = Field::Directory;
-        if self.directory.text != c.traversal.dir.to_string_lossy() {
-            c.traversal.dir = (&self.directory.text).into();
-        }
         if !c.traversal.dir.is_dir() {
             bail!("Directory does not exist or is not a directory");
         }
@@ -383,9 +416,6 @@ mod tests {
         panel.accelerate('t');
         assert_eq!(panel.focus, Field::Traversal);
         assert_eq!(panel.draft.ordering, config.ordering);
-        assert_eq!(
-            panel.directory.text,
-            config.traversal.dir.display().to_string()
-        );
+        assert_eq!(panel.draft.traversal.dir, config.traversal.dir);
     }
 }

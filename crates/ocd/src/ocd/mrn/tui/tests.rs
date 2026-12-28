@@ -293,7 +293,7 @@ fn panel_closes_without_altering_program_or_preview() {
     let revision = app.revision;
     press(&mut app, F(4));
     let shown = screen(&mut app);
-    assert!(shown.contains("╭─────────────────────╮"));
+    assert!(shown.contains("Directory"));
     assert!(!shown.contains("Directory    ["));
     assert!(shown.contains("( ) Depth  3"));
     assert!(shown.contains("(*) Files"));
@@ -326,18 +326,17 @@ fn disabling_dry_run_and_enabling_undo_keeps_the_reviewed_plan() {
 
 #[test]
 fn invalid_filter_stays_in_draft_and_disabled_controls_are_skipped() {
-    use super::KeyCode::{BackTab, Char, Enter, Esc, F};
+    use super::KeyCode::{Char, Enter, Esc, F, Tab};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    for code in [F(4), BackTab, BackTab, Char('['), Enter] {
+    for code in [F(4), Tab, Char('['), Enter] {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("ERROR"));
     assert!(app.config.glob.is_none());
     press(&mut app, Esc);
     press(&mut app, F(4));
-    press(&mut app, BackTab);
-    press(&mut app, BackTab);
+    press(&mut app, Tab);
     app.input(Event::Paste("*.txt".into())).unwrap();
     tabs(&mut app, 3);
     press(&mut app, Char(' '));
@@ -358,7 +357,7 @@ fn reset_is_a_draft_until_accepted_and_restores_launch_options() {
     press(&mut app, Enter);
     assert!(app.config.dry_run);
     for action in [Esc, Enter] {
-        for code in [F(4), BackTab, BackTab, BackTab, BackTab, Char(' ')] {
+        for code in [F(4), BackTab, Char(' ')] {
             press(&mut app, code);
         }
         assert!(app.config.dry_run);
@@ -373,7 +372,7 @@ fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
     press(&mut app, F(4));
-    press(&mut app, super::KeyCode::BackTab);
+    tabs(&mut app, 2);
     app.input(Event::Paste(".txt,JPG".into())).unwrap();
     tabs(&mut app, 1);
     press(&mut app, Down);
@@ -390,6 +389,7 @@ fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
     assert_eq!(app.config.extensions, Vec::<String>::new());
     assert_eq!(app.config.traversal.max_depth.unwrap().get(), 2);
     press(&mut app, F(4));
+    tabs(&mut app, 2);
     press(&mut app, Up);
     press(&mut app, Enter);
     ready(&mut app);
@@ -398,12 +398,13 @@ fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
 
 #[test]
 fn letters_are_literal_in_fields_and_jump_to_groups_elsewhere() {
-    use super::KeyCode::{BackTab, Char, Enter, F, Tab};
+    use super::KeyCode::{Char, Enter, F, Tab};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
     for code in [
         F(4),
-        BackTab,
+        Tab,
+        Tab,
         Char('s'),
         Char('t'),
         Char('e'),
@@ -497,4 +498,29 @@ fn execution_replaces_only_the_status_row() {
             }
         }
     }
+}
+
+#[test]
+fn directory_selection_is_a_draft_until_accepted() {
+    use super::KeyCode::{Char, End, Enter, Esc, F, Left};
+    let (dir, mut app) = app("s l");
+    ready(&mut app);
+    let child = dir.path().join("Next");
+    std::fs::create_dir(&child).unwrap();
+    std::fs::write(child.join("Second.txt"), "test").unwrap();
+    for code in [F(4), Enter, End, Enter, Left, Char(' ')] {
+        press(&mut app, code);
+    }
+    assert!(screen(&mut app).contains("Next"));
+    press(&mut app, Esc);
+    assert_eq!(app.config.traversal.dir, dir.path());
+    for code in [F(4), Enter, Esc, Enter, End, Enter, Enter] {
+        press(&mut app, code);
+    }
+    assert_eq!(app.config.traversal.dir, dir.path());
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert_eq!(app.config.traversal.dir, child);
+    assert!(screen(&mut app).contains("Second.txt"));
+    assert!(child.join("Second.txt").exists());
 }

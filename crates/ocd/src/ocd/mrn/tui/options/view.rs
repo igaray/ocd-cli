@@ -36,6 +36,10 @@ impl Panel {
             78,
             22,
         );
+        if let Some(browser) = &mut self.browser {
+            browser.draw(f, area);
+            return;
+        }
         f.render_widget(Clear, area);
         f.render_widget(
             Block::bordered()
@@ -43,8 +47,23 @@ impl Panel {
                 .title(Line::from(" Options ").centered().bold()),
             area,
         );
+        let directory = super::super::view::fit(
+            &self
+                .draft
+                .traversal
+                .dir
+                .to_string_lossy()
+                .replace(char::is_control, "?"),
+            61,
+        );
+        f.render_widget(
+            Span::styled(
+                format!("Directory    {directory}"),
+                style(true, self.focus == Field::Directory),
+            ),
+            region(area, 2, 1, 74, 1),
+        );
         for (row, field, label, editor) in [
-            (1, Field::Directory, "Directory", &self.directory),
             (2, Field::Filter, "Filter", &self.filter),
             (3, Field::Extensions, "Extensions", &self.extensions),
         ] {
