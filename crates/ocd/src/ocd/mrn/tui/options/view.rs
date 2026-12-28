@@ -76,16 +76,9 @@ impl Panel {
     fn input_box(&self, f: &mut Frame, area: Rect, field: Field, editor: &Editor) {
         let active = self.focus == field;
         let enabled = self.enabled(field);
-        let bracket = style(enabled, active);
-        f.render_widget(Span::styled("[", bracket), area);
-        f.render_widget(
-            Span::styled("]", bracket),
-            region(area, area.width.saturating_sub(1), 0, 1, 1),
-        );
-        let inner = region(area, 1, 0, area.width.saturating_sub(2), 1);
         let cursor = u16::try_from(editor.prefix().width()).unwrap_or(u16::MAX);
         let offset = if active {
-            cursor.saturating_sub(inner.width.saturating_sub(1))
+            cursor.saturating_sub(area.width.saturating_sub(1))
         } else {
             0
         };
@@ -93,13 +86,10 @@ impl Panel {
             Paragraph::new(editor.text.replace(char::is_control, "?"))
                 .style(style(enabled, false))
                 .scroll((0, offset)),
-            inner,
+            area,
         );
         if active {
-            f.set_cursor_position((
-                inner.x.saturating_add(cursor.saturating_sub(offset)),
-                inner.y,
-            ));
+            f.set_cursor_position((area.x.saturating_add(cursor.saturating_sub(offset)), area.y));
         }
     }
 

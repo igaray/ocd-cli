@@ -294,6 +294,8 @@ fn panel_closes_without_altering_program_or_preview() {
     press(&mut app, F(3));
     let shown = screen(&mut app);
     assert!(shown.contains("╭─────────────────────╮"));
+    assert!(!shown.contains("Directory    ["));
+    assert!(shown.contains("( ) Depth  3"));
     assert!(shown.contains("(*) Files"));
     assert!(shown.contains("[x] Natural sorting"));
     press(&mut app, Esc);

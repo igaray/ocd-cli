@@ -67,14 +67,14 @@ six groups. Only the focused group has a border. Reverse video marks focus;
 retain draft values but are skipped during navigation.
 
 ```text
-Directory    [./testdata                                               ]
-Filter       [                                                         ]
-Extensions   [jpg,jpeg,png                                             ]
+Directory    ./testdata
+Filter
+Extensions   jpg,jpeg,png
 
 SELECTION                TRAVERSAL                  EXECUTION
 (*) Files                ( ) Current directory      [x] Dry run
 ( ) Directories          (*) Recursive              [ ] Git
-( ) All                  ( ) Depth  [3         ]    [ ] Undo script
+( ) All                  ( ) Depth  3               [ ] Undo script
 
 SORT                     ORDERING                   OUTPUT
 (*) Extension            [ ] Reverse                ( ) Silent
