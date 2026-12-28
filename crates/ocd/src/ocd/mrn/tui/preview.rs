@@ -1,5 +1,6 @@
 //! A single reader owns the ordered snapshot. Only the UI can authorize a write.
 use super::super::{
+    diagnostics::Diagnostic,
     discover,
     interpreter::{Dates, Effects, Interpreter, SystemEffects},
     parse_program,
@@ -8,7 +9,7 @@ use super::super::{
 };
 use super::{MassRenameArgs, Plan};
 use crate::ocd::{execution, options::Verbosity, output::Output, preflight};
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, bail};
 use std::{
     collections::HashMap,
     ops::RangeInclusive,
@@ -70,10 +71,15 @@ pub(super) fn check(plan: &Plan, c: &MassRenameArgs) -> Result<()> {
     Ok(())
 }
 
+pub(super) enum Problem {
+    Rules(Diagnostic),
+    Message(String),
+}
+
 pub(super) struct Preview {
     pub snapshot: Option<Arc<Snapshot>>,
     pub plan: Option<Plan>,
-    pub error: Option<String>,
+    pub error: Option<Problem>,
 }
 
 pub(super) struct Request {
@@ -108,7 +114,7 @@ fn work(rx: &mpsc::Receiver<Request>, tx: &mpsc::Sender<(u64, Preview)>) {
             error: None,
         };
         if let Err(e) = session.evaluate(&job, &mut preview) {
-            preview.error = Some(format!("{e:#}"));
+            preview.error = Some(Problem::Message(format!("{e:#}")));
         }
         if tx.send((job.revision, preview)).is_err() {
             break;
@@ -149,7 +155,13 @@ impl Session {
         if job.text.trim().is_empty() {
             return Ok(());
         }
-        let program = parse_program(&job.text).map_err(|d| anyhow!(d.render(&job.text, false)))?;
+        let program = match parse_program(&job.text) {
+            Ok(program) => program,
+            Err(diagnostic) => {
+                result.error = Some(Problem::Rules(diagnostic));
+                return Ok(());
+            }
+        };
         validate(c, &program)?;
         if program.instructions().contains(&Instruction::Reorder) {
             bail!("Interactive reorder requires mrn --batch");

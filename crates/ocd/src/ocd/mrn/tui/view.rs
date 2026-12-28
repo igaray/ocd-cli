@@ -5,7 +5,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph, Wrap},
+    widgets::{Block, Clear, Paragraph},
 };
 use std::path::{Path, PathBuf};
 use unicode_width::UnicodeWidthStr;
@@ -125,14 +125,9 @@ impl App {
         match dialog {
             Dialog::Paths => self.paths(f, inner),
             Dialog::Error => {
-                let text = self
-                    .diagnostic()
-                    .unwrap_or_default()
-                    .lines()
-                    .map(|line| line.replace(char::is_control, "�"))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), inner);
+                if let Some(problem) = self.diagnostic() {
+                    problem.draw(f, inner, &self.editor.text);
+                }
             }
         }
     }

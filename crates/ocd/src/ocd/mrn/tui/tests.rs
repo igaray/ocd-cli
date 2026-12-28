@@ -231,8 +231,22 @@ fn error_dialog_points_to_missing_operand_without_byte_offsets() {
     app.input(key(super::KeyCode::F(1))).unwrap();
     let shown = screen(&mut app);
     assert!(shown.contains("the rules end too early"));
-    assert!(shown.contains("rules:1:6"));
-    assert!(shown.contains("1 │ s l,r"));
+    assert!(!shown.contains("rules:1:"));
+    assert!(!shown.contains("1 │"));
+    assert!(shown.contains("│s l,r"));
     assert!(shown.contains("╰─ expected text"));
     assert!(!shown.contains("(byte"));
+}
+
+#[test]
+fn long_eof_diagnostic_routes_the_pointer_back_to_the_label() {
+    let (_dir, mut app) = app(&format!("{}r", "s l,".repeat(50)));
+    ready(&mut app);
+    app.input(key(super::KeyCode::F(1))).unwrap();
+    let shown = screen(&mut app);
+    assert!(shown.contains("│…"));
+    assert!(shown.contains(",r │"));
+    assert!(shown.contains(&format!("│{}││", " ".repeat(87))));
+    assert!(shown.contains(&format!("│╭{}╯│", "─".repeat(86))));
+    assert!(shown.contains("│╰─ expected text"));
 }

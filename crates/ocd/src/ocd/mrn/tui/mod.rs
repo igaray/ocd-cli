@@ -1,4 +1,5 @@
 //! MRN editor. The worker computes previews but never executes them.
+mod diagnostic;
 mod editor;
 mod preview;
 #[cfg(test)]
@@ -12,7 +13,7 @@ use crossterm::{
     execute,
 };
 use editor::Editor;
-use preview::{Preview, Request, Worker};
+use preview::{Preview, Problem, Request, Worker};
 use std::{
     io::{self, IsTerminal},
     sync::mpsc::TryRecvError,
@@ -101,7 +102,7 @@ struct App {
     // Display only. Enter can only use the current revision's checked preview.
     last_good: Option<Plan>,
     preview: Option<Preview>,
-    message: Option<String>,
+    message: Option<Problem>,
     dialog: Option<Dialog>,
     visible: bool,
 }
@@ -164,10 +165,10 @@ impl App {
         Ok(true)
     }
 
-    fn diagnostic(&self) -> Option<&str> {
+    fn diagnostic(&self) -> Option<&Problem> {
         self.message
-            .as_deref()
-            .or_else(|| self.preview.as_ref()?.error.as_deref())
+            .as_ref()
+            .or_else(|| self.preview.as_ref()?.error.as_ref())
     }
 
     fn input(&mut self, event: Event) -> Result<Action> {
@@ -210,7 +211,7 @@ impl App {
     fn edit(&mut self, event: Event) {
         match self.editor.edit(event) {
             Ok(true) => self.refresh(false),
-            Err(e) => self.message = Some(e.to_string()),
+            Err(e) => self.message = Some(Problem::Message(e.to_string())),
             Ok(false) => {}
         }
     }
@@ -233,7 +234,7 @@ impl App {
             .check()
             .and_then(|()| preview::check(plan, &self.config))
         {
-            p.error = Some(format!("{e:#} · Ctrl-R refresh"));
+            p.error = Some(Problem::Message(format!("{e:#} · Ctrl-R refresh")));
             return Ok(Action::Stay);
         }
         Ok(Action::Apply)
