@@ -59,7 +59,7 @@ TODO:
     - use ariadne for showing each field index
   - [ ] FEAT prettier table output
     - https://github.com/igaray/ocd-cli/issues/28
-  - [ ] FEAT progress bar while renaming
+  - [x] FEAT progress bar while renaming in the MRN editor
     - https://github.com/igaray/ocd-cli/issues/29
   - [ ] FEAT add interactive mode with RATATUI
     - https://github.com/igaray/ocd-cli/issues/48

@@ -70,7 +70,8 @@ Options:
 **MRN now opens a terminal editor by default.** Start with
 `ocd mrn --dry-run -d ./photos 's l u'` or omit the program to type it live.
 Enter applies the ready plan immediately (or finishes a dry run). Esc cancels.
-Even with `--yes`, the editor waits for Enter.
+Even with `--yes`, the editor waits for Enter. During execution the status
+line becomes a progress bar counting completed changes. Dry runs skip it.
 
 - **F1 opens the MRN reference**, including match patterns, captures and
   generators. Scroll with arrows or Page Up/Down, jump with Home/End and

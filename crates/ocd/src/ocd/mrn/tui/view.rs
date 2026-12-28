@@ -243,14 +243,39 @@ impl App {
         Some(line)
     }
 
-    pub(super) fn render(&mut self, f: &mut Frame) {
-        let area = f.area();
-        let [rows, bar, input] = Layout::vertical([
+    fn panes(area: Rect) -> [Rect; 3] {
+        Layout::vertical([
             Constraint::Min(0),
             Constraint::Length(1),
             Constraint::Length(1),
         ])
-        .areas(area);
+        .areas(area)
+    }
+
+    pub(super) fn render_progress(&self, f: &mut Frame, done: usize, total: usize) {
+        let [rows, bar, input] = Self::panes(f.area());
+        self.rows(f, rows);
+        let percent = done
+            .saturating_mul(100)
+            .checked_div(total)
+            .unwrap_or_default();
+        let label = format!("APPLYING {done}/{total}  {percent:>3}% ");
+        let width = usize::from(bar.width).saturating_sub(label.len());
+        let filled = done
+            .saturating_mul(width)
+            .checked_div(total)
+            .unwrap_or_default();
+        let line = Line::from(vec![
+            Span::raw(label),
+            Span::raw("█".repeat(filled)),
+            Span::raw("─".repeat(width.saturating_sub(filled))),
+        ]);
+        f.render_widget(line, bar);
+        draw_input(f, input, &self.editor, false);
+    }
+
+    pub(super) fn render(&mut self, f: &mut Frame) {
+        let [rows, bar, input] = Self::panes(f.area());
         self.rows(f, rows);
         let status = self.status(usize::from(bar.width));
         self.visible = rows.height > 0 && status.is_some();

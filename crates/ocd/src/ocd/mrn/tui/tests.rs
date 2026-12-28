@@ -467,3 +467,34 @@ fn help_returns_to_the_options_draft() {
     assert!(screen(&mut app).contains("[x] Dry run"));
     assert!(!app.config.dry_run);
 }
+
+#[test]
+fn execution_replaces_only_the_status_row() {
+    let (_dir, mut app) = app("s u");
+    ready(&mut app);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
+    terminal.draw(|f| app.render(f)).unwrap();
+    let before = terminal.backend().buffer().clone();
+    for (done, label) in [(0, "0/2    0%"), (1, "1/2   50%"), (2, "2/2  100%")] {
+        terminal.draw(|f| app.render_progress(f, done, 2)).unwrap();
+        let after = terminal.backend().buffer();
+        for (i, (old, new)) in before
+            .content()
+            .chunks(80)
+            .zip(after.content().chunks(80))
+            .enumerate()
+        {
+            if i == 22 {
+                let line = new
+                    .iter()
+                    .map(ratatui::buffer::Cell::symbol)
+                    .collect::<String>();
+                assert!(line.starts_with(&format!("APPLYING {label}")));
+                assert_eq!(line.contains('█'), done > 0);
+                assert_eq!(line.contains('─'), done < 2);
+            } else {
+                assert_eq!(old, new);
+            }
+        }
+    }
+}

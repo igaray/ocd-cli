@@ -7,7 +7,8 @@ mod preview;
 #[cfg(test)]
 mod tests;
 mod view;
-use super::{Execution, MassRenameArgs, Output, Speaker, carry_out};
+use super::{MassRenameArgs, Output, Speaker};
+use crate::ocd::execution;
 use crate::ocd::plan::Plan;
 use anyhow::{Context, Result, bail};
 use crossterm::{
@@ -19,7 +20,7 @@ use preview::{Preview, Problem, Request, Worker};
 use std::{
     io::{self, IsTerminal},
     sync::mpsc::TryRecvError,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 struct Restore;
@@ -35,25 +36,28 @@ pub(super) fn run(config: &MassRenameArgs) -> Result<()> {
         bail!("MRN requires a terminal; use ocd mrn --noui 's l' for batch processing");
     }
     let mut app = App::new(config);
-    let Some(plan) = session(&mut app)? else {
+    let outcome = {
+        let _restore = Restore;
+        let mut terminal = ratatui::try_init()?;
+        execute!(io::stdout(), event::EnableBracketedPaste)?;
+        session(&mut app, &mut terminal)?
+    };
+    let Some(outcome) = outcome else {
         return Ok(());
     };
-    let config = &app.config;
-    carry_out(
-        &plan,
-        &Output::new(config.verbosity()),
-        Execution {
-            dry_run: config.dry_run,
-            undo: config.undo,
-            yes: true,
-        },
-    )
+    let output = Output::new(app.config.verbosity());
+    output.plan(app.reviewed_plan()?);
+    if let Some(result) = outcome.execution {
+        result.report(&output)?;
+    }
+    Ok(())
 }
 
-fn session(app: &mut App) -> Result<Option<Plan>> {
-    let _restore = Restore;
-    let mut terminal = ratatui::try_init()?;
-    execute!(io::stdout(), event::EnableBracketedPaste)?;
+struct Review {
+    execution: Option<execution::Outcome>,
+}
+
+fn session(app: &mut App, terminal: &mut ratatui::DefaultTerminal) -> Result<Option<Review>> {
     let mut dirty = true;
     loop {
         if app.preview.is_none() && !event::poll(Duration::ZERO)? {
@@ -78,7 +82,7 @@ fn session(app: &mut App) -> Result<Option<Plan>> {
         }
         match app.input(ev)? {
             Action::Quit => return Ok(None),
-            Action::Apply => return Ok(app.preview.take().and_then(|p| p.plan)),
+            Action::Apply => return app.apply(terminal).map(Some),
             Action::Stay => dirty = true,
         }
     }
@@ -288,6 +292,33 @@ impl App {
             Err(e) => self.message = Some(Problem::Message(e.to_string())),
             Ok(false) => {}
         }
+    }
+
+    fn reviewed_plan(&self) -> Result<&Plan> {
+        self.preview
+            .as_ref()
+            .and_then(|p| p.plan.as_ref())
+            .context("missing reviewed plan")
+    }
+
+    // The event loop is finished. No further input can edit or resubmit the plan.
+    fn apply(&self, terminal: &mut ratatui::DefaultTerminal) -> Result<Review> {
+        let plan = self.reviewed_plan()?;
+        if self.config.dry_run {
+            return Ok(Review { execution: None });
+        }
+        let total = plan.changes.len();
+        let mut last = Instant::now();
+        let execution = execution::execute_checked(plan, self.config.undo, |done| {
+            if done == 0 || done == total || last.elapsed() >= Duration::from_millis(33) {
+                terminal.draw(|frame| self.render_progress(frame, done, total))?;
+                last = Instant::now();
+            }
+            Ok(())
+        });
+        Ok(Review {
+            execution: Some(execution),
+        })
     }
 
     fn enter(&mut self) -> Result<Action> {

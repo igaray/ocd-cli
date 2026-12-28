@@ -58,7 +58,9 @@ Only a fresh Enter in the main editor authorizes a ready plan. No second
 confirmation; `--yes` never auto-applies. Recheck source freshness and shared
 preflight without regenerating names. If stale, require refresh and another
 review. Use the normal executor and journal; report partial failures after
-restoring the terminal. `--silent` affects the report, not the screen.
+restoring the terminal. During real execution, replace the status line with a
+progress bar. Count journaled moves, not directory creation or unchanged rows.
+Keep the reviewed paths and program visible. `--silent` affects the report, not the screen.
 
 ## F4 Options
 
@@ -117,6 +119,6 @@ names. Output changes affect the final report only.
 - Per-file exclusions and selection persistence.
 - Per-instruction trace, date provenance, highlighted differences and contextual help.
 - Templates, completion, history and reusable reorder answers across files.
-- Execution progress, custom keymaps, file browser and in-UI filesystem undo.
+- Custom keymaps, file browser and in-UI filesystem undo.
 
 See the [original interaction proposal](mrn-tui.md) for sketches and test ideas.

@@ -46,22 +46,47 @@ pub fn carry_out(plan: &Plan, output: &Output, options: Execution) -> Result<()>
     if !(options.yes || user_confirm()) {
         return Ok(());
     }
+    execute_checked(plan, options.undo, |_| Ok(())).report(output)
+}
+
+/// Only call after preflight, undo checks and approval. Publish the journal
+/// even on partial failure, before any terminal reporting can fail.
+pub(super) fn execute_checked(
+    plan: &Plan,
+    undo: bool,
+    progress: impl FnMut(usize) -> Result<()>,
+) -> Outcome {
     let mut journal = Journal::default();
-    let executed = plan.execute(&mut journal);
-    if !options.undo || journal.is_empty() {
-        return executed;
-    }
-    output.creating_undo_script();
-    let written = journal
-        .undo_script(plan.uses_git())
-        .and_then(|script| write_undo_script(&script));
-    match (executed, written) {
-        (Ok(()), written) => written,
-        (Err(error), Ok(())) => Err(error),
-        (Err(error), Err(undo_error)) => {
-            // The execution failure is the one to report; do not lose the other.
-            Output::warning(&undo_error);
-            Err(error)
+    let executed = plan.execute_with_progress(&mut journal, progress);
+    let written = (undo && !journal.is_empty()).then(|| {
+        journal
+            .undo_script(plan.uses_git())
+            .and_then(|script| write_undo_script(&script))
+    });
+    Outcome { executed, written }
+}
+
+/// Defer messages until the TUI has restored the terminal.
+pub(super) struct Outcome {
+    executed: Result<()>,
+    written: Option<Result<()>>,
+}
+
+impl Outcome {
+    pub(super) fn report(self, output: &Output) -> Result<()> {
+        let Self { executed, written } = self;
+        let Some(written) = written else {
+            return executed;
+        };
+        output.creating_undo_script();
+        match (executed, written) {
+            (Ok(()), written) => written,
+            (Err(error), Ok(())) => Err(error),
+            (Err(error), Err(undo_error)) => {
+                // The execution failure is the one to report; do not lose the other.
+                Output::warning(&undo_error);
+                Err(error)
+            }
         }
     }
 }
