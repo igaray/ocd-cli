@@ -12,7 +12,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
-enum SortBy {
+pub(super) enum SortBy {
     #[default]
     Extension,
     Name,
@@ -22,7 +22,7 @@ enum SortBy {
     Created,
 }
 
-#[derive(Args, Clone, Debug, Default)]
+#[derive(Args, Clone, Debug, Default, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "independent CLI sort modifiers"
@@ -30,19 +30,19 @@ enum SortBy {
 pub struct SortOptions {
     /// Sort siblings before planning. Created uses TSS dates for images.
     #[arg(long, value_enum, default_value_t)]
-    sort: SortBy,
+    pub(super) sort: SortBy,
     /// Reverse sibling order, keeping parents first and missing dates last.
     #[arg(long)]
-    reverse: bool,
+    pub(super) reverse: bool,
     /// Mix directories and files instead of grouping directories first.
     #[arg(long)]
-    mix_dirs: bool,
+    pub(super) mix_dirs: bool,
     /// Compare digits as text rather than numeric runs.
     #[arg(long)]
-    lexical: bool,
+    pub(super) lexical: bool,
     /// Preserve case when comparing names and extensions.
     #[arg(long)]
-    case_sensitive: bool,
+    pub(super) case_sensitive: bool,
 }
 
 impl SortOptions {

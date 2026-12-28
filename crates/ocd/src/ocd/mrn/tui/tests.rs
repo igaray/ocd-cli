@@ -250,3 +250,26 @@ fn long_eof_diagnostic_routes_the_pointer_back_to_the_label() {
     assert!(shown.contains(&format!("│╭{}╯│", "─".repeat(86))));
     assert!(shown.contains("│╰─ expected text"));
 }
+
+#[test]
+fn sorting_preserves_the_collection_and_random_draws_by_source() {
+    let (dir, mut app) = app("p '{X}' '{1}-{rng}-{sng}'");
+    ready(&mut app);
+    fs::write(dir.path().join("Other.txt"), "second").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    let first = app.files().first().unwrap().clone();
+    let before = app.pair(&first).1;
+    fs::write(dir.path().join("NotSelected.txt"), "third").unwrap();
+    app.config.ordering.reverse = true;
+    app.refresh(false);
+    ready(&mut app);
+    assert_eq!(app.files().len(), 2);
+    assert_eq!(app.files().last(), Some(&first));
+    let after = app.pair(&first).1;
+    assert_ne!(before, after);
+    assert_eq!(
+        before.rsplit_once('-').unwrap().0,
+        after.rsplit_once('-').unwrap().0
+    );
+}

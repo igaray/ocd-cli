@@ -3,11 +3,12 @@ use super::super::{
     diagnostics::Diagnostic,
     discover,
     interpreter::{Dates, Effects, Interpreter, SystemEffects},
-    parse_program,
+    order, parse_program,
     program::Instruction,
     root, validate,
 };
 use super::{MassRenameArgs, Plan};
+use crate::ocd::ordering::SortOptions;
 use crate::ocd::{execution, options::Verbosity, output::Output, preflight};
 use anyhow::{Context, Result, bail};
 use std::{
@@ -18,7 +19,7 @@ use std::{
     time::SystemTime,
 };
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct Stamp {
     modified: SystemTime,
     size: u64,
@@ -125,14 +126,18 @@ fn work(rx: &mpsc::Receiver<Request>, tx: &mpsc::Sender<(u64, Preview)>) {
 #[derive(Default)]
 struct Session {
     snapshot: Option<(u64, Arc<Snapshot>)>,
+    ordering: SortOptions,
     effects: PreviewEffects,
 }
 
 impl Session {
-    fn evaluate(&mut self, job: &Request, result: &mut Preview) -> Result<()> {
+    fn collection(
+        &mut self,
+        job: &Request,
+        output: &Output,
+        dates: &mut Dates,
+    ) -> Result<Arc<Snapshot>> {
         let c = &job.config;
-        let output = Output::new(Verbosity::Silent);
-        let mut dates = Dates::default();
         if self
             .snapshot
             .as_ref()
@@ -142,15 +147,67 @@ impl Session {
             let files = discover(
                 c,
                 &mut Interpreter {
-                    output: &output,
+                    output,
                     effects: &mut self.effects,
                 },
-                &mut dates,
+                dates,
             )?;
             let stamps = files.iter().map(|p| stamp(p)).collect::<Result<_>>()?;
             self.snapshot = Some((job.scope, Arc::new(Snapshot { files, stamps })));
+            self.ordering = c.ordering.clone();
         }
         let (_, snapshot) = self.snapshot.as_ref().context("missing file list")?;
+        if self.ordering == c.ordering {
+            return Ok(snapshot.clone());
+        }
+        // Reorder only the original selection. Carry freshness data and random
+        // draw identities along with each source, not its new row number.
+        let files = order(
+            c,
+            &snapshot.files,
+            &mut Interpreter {
+                output,
+                effects: &mut self.effects,
+            },
+            dates,
+        )?;
+        let positions: HashMap<_, _> = snapshot
+            .files
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (p, i))
+            .collect();
+        let indices = files
+            .iter()
+            .map(|p| {
+                positions
+                    .get(p)
+                    .copied()
+                    .context("unknown source after sort")
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let stamps = indices
+            .iter()
+            .map(|&i| {
+                snapshot
+                    .stamps
+                    .get(i)
+                    .cloned()
+                    .context("missing source stamp")
+            })
+            .collect::<Result<_>>()?;
+        self.effects.ids = indices.iter().map(|&i| self.effects.id(i)).collect();
+        let reordered = Arc::new(Snapshot { files, stamps });
+        self.snapshot = Some((job.scope, reordered.clone()));
+        self.ordering = c.ordering.clone();
+        Ok(reordered)
+    }
+
+    fn evaluate(&mut self, job: &Request, result: &mut Preview) -> Result<()> {
+        let c = &job.config;
+        let output = Output::new(Verbosity::Silent);
+        let mut dates = Dates::default();
+        let snapshot = self.collection(job, &output, &mut dates)?;
         result.snapshot = Some(snapshot.clone());
         if job.text.trim().is_empty() {
             return Ok(());
@@ -179,18 +236,24 @@ impl Session {
     }
 }
 
-// Collection indices are immutable until the next scan.
+// Key each draw by instruction, original collection index, occurrence and range.
 type DrawKey = ((usize, usize, usize), RangeInclusive<usize>);
 #[derive(Default)]
 struct PreviewEffects {
     system: SystemEffects,
+    ids: Vec<usize>,
     position: (usize, usize, usize),
     draws: HashMap<DrawKey, usize>,
 }
 
+impl PreviewEffects {
+    fn id(&self, index: usize) -> usize {
+        self.ids.get(index).copied().unwrap_or(index)
+    }
+}
 impl Effects for PreviewEffects {
     fn begin_file(&mut self, step: usize, file: usize) {
-        self.position = (step, file, 0);
+        self.position = (step, self.id(file), 0);
     }
     fn random(&mut self, range: RangeInclusive<usize>) -> usize {
         self.position.2 = self.position.2.saturating_add(1);

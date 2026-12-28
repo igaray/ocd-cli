@@ -100,9 +100,18 @@ fn discover(
         follow_file_links: false,
     }
     .entries(&config.traversal)?;
+    order(config, &files, interpreter, dates)
+}
+
+fn order(
+    config: &MassRenameArgs,
+    files: &[PathBuf],
+    interpreter: &mut Interpreter<'_>,
+    dates: &mut interpreter::Dates,
+) -> Result<Vec<PathBuf>> {
     config
         .ordering
-        .ordered(&files, config.mode, &IMAGE_EXTENSIONS, |path| {
+        .ordered(files, config.mode, &IMAGE_EXTENSIONS, |path| {
             Ok(dates
                 .find(interpreter, path, &DEFAULT_SOURCES, None, None)?
                 .map(|(_, day)| day))
