@@ -3,22 +3,10 @@ use ratatui::{
     Frame,
     layout::Rect,
     style::{Style, Stylize},
-    symbols::border,
     text::{Line, Span},
     widgets::{Block, Clear, Paragraph},
 };
 use unicode_width::UnicodeWidthStr;
-
-const ASCII: border::Set = border::Set {
-    top_left: "+",
-    top_right: "+",
-    bottom_left: "+",
-    bottom_right: "+",
-    vertical_left: "|",
-    vertical_right: "|",
-    horizontal_top: "-",
-    horizontal_bottom: "-",
-};
 
 fn region(area: Rect, x: u16, y: u16, w: u16, h: u16) -> Rect {
     Rect::new(area.x.saturating_add(x), area.y.saturating_add(y), w, h).intersection(area)
@@ -50,9 +38,7 @@ impl Panel {
         );
         f.render_widget(Clear, area);
         f.render_widget(
-            Block::bordered()
-                .border_set(ASCII)
-                .title(Line::from(" Options ").centered().bold()),
+            Block::bordered().title(Line::from(" Options ").centered().bold()),
             area,
         );
         for (row, field, label, editor) in [
@@ -196,7 +182,7 @@ impl Panel {
         let active =
             self.focus == field || (field == Field::Traversal && self.focus == Field::Depth);
         if active {
-            f.render_widget(Block::bordered().border_set(ASCII), area);
+            f.render_widget(Block::bordered(), area);
         }
         let enabled = self.enabled(field);
         let heading = style(enabled, false).bold();
