@@ -1,21 +1,18 @@
+use super::super::view::panel_block;
 use super::{Filename, Focus, draw_input};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::{Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear},
+    widgets::{Block, Clear},
 };
 use unicode_width::UnicodeWidthStr;
 
 fn border(title: &'static str, active: bool) -> Block<'static> {
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .title(Line::from(title).centered());
+    let block = panel_block(title);
     if active {
-        block
-            .border_style(Style::new().bold())
-            .title_style(Style::new().bold())
+        block.border_style(Style::new().bold())
     } else {
         block
     }
@@ -41,10 +38,10 @@ impl Filename {
         let [name, reorder, error, ok] =
             Layout::vertical([3, 6, 1, 1].map(Constraint::Length)).areas(area);
         let active = self.focus == Focus::Filename;
-        let block = border(" Edit filename ", active);
+        let block = border("Edit filename", active);
         draw_input(f, block.inner(name), &self.editor, active);
         f.render_widget(block, name);
-        let block = border(" Reorder ", !active);
+        let block = border("Reorder", !active);
         let [tokens, _, indexes] =
             Layout::vertical([2, 1, 1].map(Constraint::Length)).areas(block.inner(reorder));
         f.render_widget(block, reorder);

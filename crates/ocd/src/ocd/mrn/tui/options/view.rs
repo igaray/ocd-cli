@@ -1,3 +1,4 @@
+use super::super::view::panel_block;
 use super::{DEPTHS, Editor, Field, LEVELS, MODES, Panel, SORTS};
 use ratatui::{
     Frame,
@@ -41,12 +42,7 @@ impl Panel {
             return;
         }
         f.render_widget(Clear, area);
-        f.render_widget(
-            Block::bordered()
-                .border_type(BorderType::Rounded)
-                .title(Line::from(" Options ").centered().bold()),
-            area,
-        );
+        f.render_widget(panel_block("Options"), area);
         let directory = super::super::view::fit(
             &self
                 .draft

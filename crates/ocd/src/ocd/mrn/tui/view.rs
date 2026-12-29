@@ -10,6 +10,12 @@ use ratatui::{
 use std::path::{Path, PathBuf};
 use unicode_width::UnicodeWidthStr;
 
+pub(super) fn panel_block(title: &str) -> Block<'static> {
+    Block::bordered()
+        .border_type(BorderType::Rounded)
+        .title(Line::from(format!(" {title} ")).centered().bold())
+}
+
 // Keep the filename visible even when a deep parent path fills the pane.
 pub(super) fn fit(s: &str, width: usize) -> String {
     if s.width() <= width {
@@ -118,9 +124,7 @@ impl App {
             Dialog::Paths => "Paths",
             Dialog::Diagnostic => "Diagnostic",
         };
-        let block = Block::bordered()
-            .border_type(BorderType::Rounded)
-            .title(title);
+        let block = panel_block(title);
         let inner = block.inner(box_area);
         f.render_widget(Clear, box_area);
         f.render_widget(block, box_area);

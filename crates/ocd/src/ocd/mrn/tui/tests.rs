@@ -791,3 +791,16 @@ fn f5_keeps_directory_semantics_after_editing_and_resetting() {
     assert_eq!(app.pair(&source).1, "my.favorite.show");
     assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "example.mp4");
 }
+
+#[test]
+fn details_and_diagnostics_center_their_titles_in_the_border() {
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    for (key, title) in [(2, "Diagnostic"), (3, "Paths")] {
+        press(&mut app, super::KeyCode::F(key));
+        let shown = screen(&mut app);
+        let line = shown.lines().find(|row| row.contains(title)).unwrap();
+        let (left, right) = line.split_once(&format!(" {title} ")).unwrap();
+        assert!(left.chars().count().abs_diff(right.chars().count()) <= 1);
+    }
+}

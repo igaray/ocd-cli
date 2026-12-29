@@ -1,11 +1,12 @@
 //! Read-only, modal MRN language reference.
+use super::view::panel_block;
 use super::{Event, KeyCode, view::wrap_line};
 use ratatui::{
     Frame,
     layout::Rect,
     style::Stylize,
     text::Line,
-    widgets::{Block, BorderType, Clear, Paragraph},
+    widgets::{Clear, Paragraph},
 };
 
 const REFERENCE: &str = include_str!("help.txt");
@@ -45,9 +46,7 @@ impl Help {
             width,
             height,
         );
-        let block = Block::bordered()
-            .border_type(BorderType::Rounded)
-            .title(Line::from(" MRN Help ").centered().bold())
+        let block = panel_block("MRN Help")
             .title_bottom(Line::from(" Up/Down  PgUp/PgDn  Home/End  Esc close ").centered());
         let inner = block.inner(area);
         f.render_widget(Clear, area);

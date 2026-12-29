@@ -1,11 +1,12 @@
 //! Browse directories without changing the process working directory.
 use super::super::KeyCode;
+use super::super::view::panel_block;
 use ratatui::{
     Frame,
     layout::Rect,
     style::Stylize,
     text::Line,
-    widgets::{Block, BorderType, Clear, List, ListState},
+    widgets::{Clear, List, ListState},
 };
 use std::{
     fs, io,
@@ -101,12 +102,9 @@ impl Browser {
 
     pub(super) fn draw(&mut self, f: &mut Frame, area: Rect) {
         f.render_widget(Clear, area);
-        let block = Block::bordered()
-            .border_type(BorderType::Rounded)
-            .title(Line::from(" Select directory ").centered().bold())
-            .title_bottom(
-                Line::from(" Enter open   Left parent   Space select   Esc cancel ").centered(),
-            );
+        let block = panel_block("Select directory").title_bottom(
+            Line::from(" Enter open   Left parent   Space select   Esc cancel ").centered(),
+        );
         let inner = block.inner(area);
         f.render_widget(block, area);
         let [header, body, footer] = ratatui::layout::Layout::vertical([
