@@ -310,7 +310,7 @@ impl App {
         }
         if !self.visible {
             return Ok(
-                if matches!(event,Event::Key(key) if key.code==KeyCode::Esc) {
+                if matches!(event, Event::Key(key) if key.code == KeyCode::Esc) {
                     Action::Quit
                 } else {
                     Action::Stay
@@ -323,9 +323,15 @@ impl App {
             self.switch_panel(number);
             return Ok(Action::Stay);
         }
+        self.panel_input(event)
+    }
+
+    fn panel_input(&mut self, event: Event) -> Result<Action> {
         if let Some(help) = &mut self.help {
-            if !help.handle(&event) {
-                self.help = None;
+            match event {
+                Event::Key(key) if key.code == KeyCode::Esc => self.help = None,
+                Event::Key(key) if key.code == KeyCode::Enter || help.scroll(key) => {}
+                _ => self.edit(event),
             }
             return Ok(Action::Stay);
         }

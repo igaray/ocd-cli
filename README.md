@@ -81,10 +81,14 @@ editing the program rescans the current folder. Esc exits. Dry runs still
 finish immediately. With undo enabled, move the previous `undo.sh` out of
 the working directory before the next run; OCD never overwrites it.
 
+The editor needs at least 72 × 20 terminal cells. Resize to resume a
+suspended session, or use Esc or Ctrl-C to exit.
+
 - Press F1–F5 to switch panels directly without accepting pending edits.
 - **F5 opens the MRN reference**, including match patterns, captures and
-  generators. Scroll with arrows or Page Up/Down, jump with Home/End and
-  close with Esc or F5. Help also works inside Options.
+  generators. Scroll with Up/Down or Page Up/Down, jump with Ctrl-Home/End
+  and close with Esc or F5. You can edit the program while reading Help.
+  Enter cannot execute until you return to the main editor.
 - Up/Down inspect rows; F3 shows full paths. F2 shows the diagnostic
   or `valid program` after a successful check. Esc closes a dialog. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.

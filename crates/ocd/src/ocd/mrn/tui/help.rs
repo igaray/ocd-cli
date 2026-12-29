@@ -1,12 +1,11 @@
-//! Read-only, modal MRN language reference.
-use super::view::panel_block;
-use super::{Event, KeyCode, view::wrap_line};
+//! Fixed-width reference. Only scroll keys belong to Help, not the program.
+use super::{KeyCode, KeyEvent, KeyModifiers, layout, view::panel_block};
 use ratatui::{
     Frame,
     layout::Rect,
     style::Stylize,
     text::Line,
-    widgets::{Clear, Paragraph},
+    widgets::{Clear, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
 };
 
 const REFERENCE: &str = include_str!("help.txt");
@@ -15,64 +14,71 @@ const REFERENCE: &str = include_str!("help.txt");
 pub(super) struct Help {
     offset: usize,
     height: usize,
-    limit: usize,
 }
 
 impl Help {
-    pub(super) fn handle(&mut self, event: &Event) -> bool {
-        let Event::Key(key) = event else { return true };
+    pub(super) fn scroll(&mut self, key: KeyEvent) -> bool {
         let page = self.height.saturating_sub(1).max(1);
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         self.offset = match key.code {
-            KeyCode::Esc => return false,
             KeyCode::Up => self.offset.saturating_sub(1),
             KeyCode::Down => self.offset.saturating_add(1),
             KeyCode::PageUp => self.offset.saturating_sub(page),
-            KeyCode::PageDown | KeyCode::Char(' ') => self.offset.saturating_add(page),
-            KeyCode::Home => 0,
-            KeyCode::End => self.limit,
-            _ => self.offset,
-        }
-        .min(self.limit);
+            KeyCode::PageDown => self.offset.saturating_add(page),
+            KeyCode::Home if ctrl => 0,
+            KeyCode::End if ctrl => usize::MAX,
+            _ => return false,
+        };
         true
     }
 
     pub fn draw(&mut self, f: &mut Frame) {
-        let screen = f.area();
-        let width = screen.width.min(80);
-        let height = screen.height.min(36);
-        let area = Rect::new(
-            screen.width.saturating_sub(width) / 2,
-            screen.height.saturating_sub(height) / 2,
-            width,
-            height,
-        );
+        let area = layout::full(f.area());
         let block = panel_block("MRN Help")
-            .title_bottom(Line::from(" Up/Down  PgUp/PgDn  Home/End  Esc close ").centered());
+            .title_bottom(Line::from(" ↑↓  PgUp/PgDn  Ctrl-Home/End  Esc close ").centered());
         let inner = block.inner(area);
         f.render_widget(Clear, area);
         f.render_widget(block, area);
-        if inner.is_empty() {
-            return;
-        }
-        let mut lines = Vec::new();
-        for text in REFERENCE.lines() {
-            let heading =
-                !text.is_empty() && text.chars().all(|c| c.is_ascii_uppercase() || c == ' ');
-            let parts = wrap_line(text.to_owned(), usize::from(inner.width));
-            lines.extend(
-                parts
-                    .into_iter()
-                    .map(|line| if heading { line.bold() } else { line }),
-            );
-        }
+        let text = layout::help_text(inner);
         self.height = usize::from(inner.height);
-        self.limit = lines.len().saturating_sub(self.height);
-        self.offset = self.offset.min(self.limit);
-        let visible = lines
-            .into_iter()
+        let total = REFERENCE.lines().count();
+        self.offset = self.offset.min(total.saturating_sub(self.height));
+        let lines = REFERENCE
+            .lines()
             .skip(self.offset)
             .take(self.height)
+            .map(|s| {
+                let line = Line::from(s);
+                if !s.is_empty() && s.chars().all(|c| c.is_ascii_uppercase() || c == ' ') {
+                    line.bold()
+                } else {
+                    line
+                }
+            })
             .collect::<Vec<_>>();
-        f.render_widget(Paragraph::new(visible), inner);
+        f.render_widget(Paragraph::new(lines), text);
+        if total > self.height {
+            let mut state = ScrollbarState::new(total)
+                .viewport_content_length(self.height)
+                .position(self.offset);
+            let track = Rect {
+                y: inner.y,
+                height: inner.height,
+                ..area
+            };
+            f.render_stateful_widget(
+                Scrollbar::new(ScrollbarOrientation::VerticalRight),
+                track,
+                &mut state,
+            );
+        }
+    }
+}
+
+#[test]
+fn reference_fits_inside_the_minimum_screen_without_reflow() {
+    use unicode_width::UnicodeWidthStr;
+    for line in REFERENCE.lines() {
+        assert!(line.width() <= 68, "{line}");
     }
 }

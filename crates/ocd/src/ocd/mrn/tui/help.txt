@@ -1,24 +1,24 @@
 MRN INSTRUCTIONS
-Write a comma-separated program. Rules run left to right on the current
-stem (the name without its final extension). Use single quotes for text.
+Rules run left to right on the stem. Separate rules with commas.
+Quote text with single quotes. Only files set aside an extension.
 Example: s l,r s u,em 'jpg'    Summer Trip.JPG -> summer_trip.jpg
 
-s                  Sanitize: join ASCII letter/digit runs with spaces.
+s                  Join ASCII letter/digit runs with spaces.
 s CASE             Change case without splitting or joining words.
 s CASE JOIN        Split into words, change case, then join.
-r FROM TO          Replace every FROM with TO. Use '' to remove text.
+r FROM TO          Replace all FROM with TO. Use '' to remove text.
 i POS 'text'       Insert before POS. Use end to append.
 d START STOP       Delete from START up to but not including STOP.
-em 'ext'           Add or replace the file extension. Skip directories.
+em 'ext'           Set the file extension. Skip directories.
 er                 Remove the file extension. Skip directories.
 p 'match' 'new'    Match and rebuild the stem. See PATTERNS below.
 tss [SRC ...]      Assign a date folder. See DATE FOLDERS below.
 
 CASE AND SEPARATORS
-CASE    l lower    u upper    i invert    t title    s sentence    c camel
-JOIN    s space    d dash     p period    u underscore    n no separator
+CASE  l lower  u upper  i invert  t title  s sentence  c camel
+JOIN  s space  d dash  p period  u underscore  n no separator
 FROM and TO each accept quoted text or a separator other than n.
-A quoted letter is literal: r 'd' s replaces the letter d with a space.
+Quoted letters are literal: r 'd' s replaces d with a space.
 
 s l u              MyHTTPServer2.txt -> my_http_server_2.txt
 s c n              summer-trip.jpg -> summerTrip.jpg
@@ -28,39 +28,39 @@ d 0 4              001-Trip.jpg -> Trip.jpg
 
 Positions start at zero and count Unicode characters, not bytes.
 Numbers past the end stop at the end. STOP may also be end.
-Commas inside quoted strings are literal. Single quotes cannot be escaped.
+Quoted commas are literal. Single quotes cannot be escaped.
 
 PATTERNS
-p 'match' 'replacement' matches the entire current stem. Both arguments
-must be nonempty. A nonmatch skips just this rule and its generators.
+p 'match' 'replacement' matches the whole stem. Both patterns
+must be nonempty. A nonmatch skips this rule and its generators.
 Text outside braces is literal, including periods, stars and digits.
 Write {{ and }} for literal braces. Placeholder names ignore case.
 
 {A}    One or more ASCII letters
 {N}    One or more ASCII digits
 {X}    Any text, including an empty string
-{D}    Date, normalized to YYYY-MM-DD. Examples: 20240229, 2024-02-29,
+{D}    Date normalized to YYYY-MM-DD: 20240229, 2024-02-29,
        29 Feb 2024. An impossible matched date stops planning.
 
 Captures are numbered from 1, left to right. In the replacement, use
-{1}, {2}, ... to copy, repeat or reorder them. Omit a capture to drop it.
+{1}, {2}, ... to copy, repeat or reorder them. Omit one to drop it.
 p '{A}-{N}' '{2}_{1}'          Trip-007.jpg -> 007_Trip.jpg
-p '{D} {X}' '{2} {1}'          20240229 Trip.jpg -> Trip 2024-02-29.jpg
+p '{D} {X}' '{2} {1}'     20240229 Trip.jpg -> Trip 2024-02-29.jpg
 
 REPLACEMENT GENERATORS
-{sha}              SHA-256 of the original file, 64 lowercase hex digits.
+{sha}              Original SHA-256, 64 lowercase hex digits.
 {sng}              Sequence starting at 1, increasing by 1.
-{sng10+2,3}        Start at 10, step by 2, pad to 3 digits: 010, 012, 014.
+{sng10+2,3}        Start 10, step 2, pad to 3 digits: 010, 012, 014.
 {rng}              Random integer from 1 through 100, inclusive.
 {rng5-20,3}        Random from 005 through 020. Values can repeat.
 
-{sng[S][+T][,P]}   Optional start S, step T and zero-padding width P.
+{sng[S][+T][,P]}   Optional start S, step T and padding width P.
 {rng[E][,P]}       Optional upper bound E, starting at 1.
 {rngS-E[,P]}       Explicit lower and upper bounds.
-Omit the square brackets when typing. Padding is a minimum, at most 255.
+Omit the square brackets. Padding is a minimum, at most 255.
 Each p rule counts successful matches in collection order, including
 unchanged results. Counters do not restart when the folder changes.
-p '{X}' '{sng,4}-{1}'          Trip.jpg -> 0001-Trip.jpg (first match)
+p '{X}' '{sng,4}-{1}'     Trip.jpg -> 0001-Trip.jpg (first match)
 
 DATE FOLDERS
 tss                Try p, e, f in order. Files only.
@@ -69,24 +69,24 @@ p   Current filename, then parents, nearest first
 e   Original file's EXIF DateTimeOriginal
 f   Original creation date, excluding today in local time
 
-Use each source at most once per instruction. The first usable date sets
-a YYYY-MM-DD folder under the selected root. A miss keeps earlier edits.
+Use each source once at most. The first usable date sets a folder
+YYYY-MM-DD under the root. A miss keeps earlier edits.
 tss does not reorder files. Its position matters:
-tss p,d 0 9,s l u    20240229 Summer Trip.jpg -> 2024-02-29/summer_trip.jpg
+tss p,d 0 9,s l u    20240229 Trip.jpg -> 2024-02-29/trip.jpg
 
 EDIT ONE FILENAME
-F4 edits the selected basename before any rules run. Enter stages it;
-Esc cancels. Ctrl-R here in the filename editor restores the original.
-F3 shows the correction. Main-editor Ctrl-R or a scope change clears edits.
-Ctrl-A/E start/end    Ctrl-B/F back/forward    Alt-B/F previous/next word
-Ctrl-U/K cut to start/end    Ctrl-W cut previous word    Ctrl-Y paste cut
+F4 edits one basename before rules run. Enter stages the edit;
+Esc cancels. Ctrl-R in the filename editor restores the original.
+F3 shows the correction. Ctrl-R in the main editor clears edits.
+Ctrl-A/E start/end  Ctrl-B/F back/forward  Alt-B/F prev/next word
+Ctrl-U/K cut to start/end  Ctrl-W cut prev word  Ctrl-Y paste cut
 Ctrl-H/D delete before/at cursor    Alt-D cut through next word
 
 REORDER IN F4
-Tab: filename, tokens, indexes. Shift-Tab goes back. Enter stages, Esc cancels.
-Left/Right focus a token. Home/End focus first/last. Ctrl-Left/Right shift
-one place. Ctrl-Shift-Left/Right move to the start/end. Spaces appear as ␠.
-Type indexes separated by spaces. Omit or repeat any token. Files keep
-their extension separate. Directories use the entire name, including dots.
+Tab: filename, tokens, indexes. Shift-Tab reverses. Enter stages.
+Left/Right focus a token. Home/End jump. Ctrl-Left/Right shift one
+place. Ctrl-Shift-Left/Right move to either end. Spaces show as ␠.
+Separate indexes with spaces. Omit or repeat tokens. Files keep
+their extension separate. Directories use the whole name.
 Editing the filename itself resets the token numbers.
-Trip-07.jpg    1 2 3 = Trip-07.jpg    3 2 1 = 07-Trip.jpg    3 1 = 07Trip.jpg
+1 2 3 = Trip-07.jpg  3 2 1 = 07-Trip.jpg  3 1 = 07Trip.jpg

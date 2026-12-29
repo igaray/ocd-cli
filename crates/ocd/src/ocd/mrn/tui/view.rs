@@ -322,10 +322,8 @@ impl App {
             f,
             input,
             &self.editor,
-            self.panel.is_none()
-                && self.help.is_none()
-                && self.filename.is_none()
-                && self.dialog.is_none(),
+            self.help.is_some()
+                || (self.panel.is_none() && self.filename.is_none() && self.dialog.is_none()),
         );
         if let Some(help) = &mut self.help {
             help.draw(f);

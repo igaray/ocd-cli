@@ -42,3 +42,14 @@ pub(super) fn content(screen: Rect, lines: usize) -> Rect {
         .min(u16::try_from(lines).unwrap_or(u16::MAX).saturating_add(2));
     area
 }
+
+pub(super) fn help_text(inner: Rect) -> Rect {
+    let width = inner.width.min(72);
+    Rect {
+        x: inner
+            .x
+            .saturating_add(inner.width.saturating_sub(width) / 2),
+        width,
+        ..inner
+    }
+}

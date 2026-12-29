@@ -105,8 +105,13 @@ browser uses the full available panel area.
 
 The scrollable reference covers instructions, case and separator operands,
 match patterns, captures, generators, date folders and F4 editing. Use
-Up/Down, Page Up/Down, Space to page forward, or Home/End. F5 or Esc
-returns to the same draft, including when opened inside Options.
+Up/Down or Page Up/Down to scroll, Ctrl-Home/End to jump. The centered
+72-column reference never reflows. At minimum size the 68 columns inside
+the border still fit every line. A scrollbar shows your position.
+
+Type or paste to edit the main program while reading Help. Space inserts
+a space; Home/End move the caret. Enter never applies the plan here.
+F5 or Esc closes Help and returns to any suspended draft.
 
 ### F2 Diagnostics
 

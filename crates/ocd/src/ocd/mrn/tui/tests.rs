@@ -441,7 +441,7 @@ fn enter_accepts_even_when_reset_has_focus() {
 }
 
 #[test]
-fn help_scrolls_without_editing_or_applying_the_program() {
+fn help_allows_program_edits_without_applying() {
     use super::KeyCode::{End, Enter, Esc, F, Home, PageDown};
     let (_dir, mut app) = app("s u");
     ready(&mut app);
@@ -450,16 +450,28 @@ fn help_scrolls_without_editing_or_applying_the_program() {
     assert!(screen(&mut app).contains("MRN INSTRUCTIONS"));
     press(&mut app, PageDown);
     assert!(screen(&mut app).contains("PATTERNS"));
-    press(&mut app, End);
+    app.input(Event::Key(super::KeyEvent::new(
+        End,
+        super::KeyModifiers::CONTROL,
+    )))
+    .unwrap();
     assert!(screen(&mut app).contains("REORDER IN F4"));
-    press(&mut app, Home);
+    app.input(Event::Key(super::KeyEvent::new(
+        Home,
+        super::KeyModifiers::CONTROL,
+    )))
+    .unwrap();
     assert!(screen(&mut app).contains("MRN INSTRUCTIONS"));
     press(&mut app, Enter);
-    app.input(Event::Paste(",s l".into())).unwrap();
+    assert_eq!(app.revision, revision);
+    app.input(Event::Paste(",s".into())).unwrap();
+    press(&mut app, super::KeyCode::Char(' '));
+    press(&mut app, super::KeyCode::Char('l'));
+    assert!(screen(&mut app).contains("› s u,s l"));
     press(&mut app, Esc);
     assert!(app.help.is_none());
-    assert_eq!(app.editor.text, "s u");
-    assert_eq!(app.revision, revision);
+    assert_eq!(app.editor.text, "s u,s l");
+    assert_ne!(app.revision, revision);
 }
 
 #[test]
@@ -861,5 +873,29 @@ fn wide_dialogs_keep_their_anchors_and_fit_content() {
         if code != F(4) {
             assert!(shown.lines().nth(top + height - 1).unwrap().contains('╰'));
         }
+    }
+}
+
+#[test]
+fn help_centers_the_reference_and_keeps_both_bottom_rows() {
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    press(&mut app, super::KeyCode::F(5));
+    for (width, height, start) in [(72, 20, 2), (120, 40, 24)] {
+        let shown = sized(&mut app, width, height);
+        assert_eq!(
+            shown.lines().nth(3).unwrap().chars().position(|c| c == 'M'),
+            Some(start)
+        );
+        assert!(shown.lines().nth(2).unwrap().contains("MRN Help"));
+        assert!(
+            shown
+                .lines()
+                .rev()
+                .nth(1)
+                .unwrap()
+                .contains("STATUS: READY")
+        );
+        assert!(shown.lines().last().unwrap().contains("› s l"));
     }
 }
