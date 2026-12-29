@@ -138,7 +138,7 @@ fn f2_opens_the_error_dialog_and_question_mark_is_text() {
     ready(&mut app);
     app.input(key(super::KeyCode::F(3))).unwrap();
     app.input(key(super::KeyCode::F(2))).unwrap();
-    assert!(matches!(app.dialog, Some(super::Dialog::Error)));
+    assert!(matches!(app.dialog, Some(super::Dialog::Diagnostic)));
 }
 
 #[test]
@@ -182,15 +182,17 @@ fn key(code: super::KeyCode) -> Event {
 }
 
 #[test]
-fn f2_without_an_error_does_not_change_the_editor_or_close_paths() {
+fn f2_tracks_validation_and_opens_directly_from_paths() {
+    use super::KeyCode::F;
     let (_dir, mut app) = app("s l");
+    press(&mut app, F(2));
+    assert!(screen(&mut app).contains("checking program"));
     ready(&mut app);
-    app.input(key(super::KeyCode::F(2))).unwrap();
-    assert!(app.dialog.is_none());
+    assert!(screen(&mut app).contains("valid program"));
+    press(&mut app, F(3));
+    press(&mut app, F(2));
+    assert!(screen(&mut app).contains("valid program"));
     assert_eq!(app.editor.text, "s l");
-    app.input(key(super::KeyCode::F(3))).unwrap();
-    app.input(key(super::KeyCode::F(2))).unwrap();
-    assert!(matches!(app.dialog, Some(super::Dialog::Paths)));
 }
 
 fn screen(app: &mut App) -> String {
@@ -690,13 +692,13 @@ fn function_keys_switch_directly_between_panels() {
     ready(&mut app);
     for (number, title) in [
         (1, "MRN Help"),
-        (2, "Error"),
+        (2, "Diagnostic"),
         (3, "Paths"),
         (4, "Options"),
         (5, "Edit filename"),
         (1, "MRN Help"),
         (3, "Paths"),
-        (2, "Error"),
+        (2, "Diagnostic"),
         (4, "Options"),
     ] {
         press(&mut app, F(number));
@@ -721,7 +723,7 @@ fn switching_keeps_both_drafts_private_until_accepted() {
     for code in [F(4), Char('e'), Char(' '), F(3), F(5), F(2)] {
         press(&mut app, code);
     }
-    assert!(screen(&mut app).contains("Other.txt"));
+    assert!(screen(&mut app).contains("valid program"));
     press(&mut app, F(4));
     assert!(screen(&mut app).contains("[x] Dry run"));
     press(&mut app, Esc);

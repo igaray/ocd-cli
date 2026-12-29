@@ -85,8 +85,8 @@ the working directory before the next run; OCD never overwrites it.
 - **F1 opens the MRN reference**, including match patterns, captures and
   generators. Scroll with arrows or Page Up/Down, jump with Home/End and
   close with Esc or F1. Help also works inside Options.
-- Up/Down inspect rows; F3 shows full paths. Press F2 on ERROR for the
-  diagnostic. Esc closes a dialog. The last valid preview stays visible
+- Up/Down inspect rows; F3 shows full paths. F2 shows the diagnostic
+  or `valid program` after a successful check. Esc closes a dialog. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
 - **[F5 edits the selected filename](#manual-filename-corrections)** (including its extension) before the
   program runs. Enter stages the edit; Esc discards the draft. F3 shows

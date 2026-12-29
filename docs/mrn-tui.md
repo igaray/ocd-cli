@@ -70,7 +70,7 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | Left/Right, Home/End, Backspace/Delete | Move or edit the caret without splitting a UTF-8 character. |
 | Up/Down | Inspect rows without moving the program caret. |
 | F1 | Toggle MRN help. |
-| F2 | Show the current diagnostic, if any. |
+| F2 | Show the current diagnostic or validation status. |
 | F3 | Inspect the selected paths. |
 | F4 | Edit options and browse directories. |
 | F5 | Correct or reorder the selected input filename. |
@@ -85,7 +85,7 @@ holding Enter cannot submit a plan. A screen too small to review disables
 execution and displays a resize message.
 
 Press F1–F5 from any panel to switch directly. An unavailable target
-(for example F2 without an error) leaves the current panel open. Switching
+(for example F5 after DONE) leaves the current panel open. Switching
 does not accept, discard or execute edits. F4 and F5 retain their drafts,
 including browser position and token order. Esc closes the foreground
 panel and returns to any suspended draft. Accepting a scope change clears
@@ -100,7 +100,8 @@ returns to the same draft, including when opened inside Options.
 
 ### F2 Diagnostic
 
-F2 does nothing without an error. For invalid rules it shows the relevant
+F2 shows `checking program` while evaluation is pending, then `valid program`
+if the check succeeds. For invalid rules it shows the relevant
 part of the program, a pointer, an explanation and any available help.
 The excerpt accounts for display widths and clips long rules around the
 error. The TUI omits the CLI's source header, line numbers and offsets.

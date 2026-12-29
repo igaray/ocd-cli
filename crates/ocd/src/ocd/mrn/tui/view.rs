@@ -116,7 +116,7 @@ impl App {
         .areas(middle);
         let title = match dialog {
             Dialog::Paths => "Paths",
-            Dialog::Error => "Error",
+            Dialog::Diagnostic => "Diagnostic",
         };
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
@@ -126,9 +126,13 @@ impl App {
         f.render_widget(block, box_area);
         match dialog {
             Dialog::Paths => self.paths(f, inner),
-            Dialog::Error => {
+            Dialog::Diagnostic => {
                 if let Some(problem) = self.diagnostic() {
                     problem.draw(f, inner, &self.editor.text);
+                } else if self.preview.is_some() {
+                    f.render_widget("valid program", inner);
+                } else {
+                    f.render_widget("checking program", inner);
                 }
             }
         }

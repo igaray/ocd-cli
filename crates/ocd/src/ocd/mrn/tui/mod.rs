@@ -106,7 +106,7 @@ enum Draft {
 
 enum Dialog {
     Paths,
-    Error,
+    Diagnostic,
 }
 
 struct App {
@@ -273,7 +273,7 @@ impl App {
                 self.dialog = None;
                 return;
             }
-            2 if self.diagnostic().is_some() => self.dialog = Some(Dialog::Error),
+            2 => self.dialog = Some(Dialog::Diagnostic),
             3 if self.files().get(self.selected).is_some() => self.dialog = Some(Dialog::Paths),
             4 => {
                 self.panel.get_or_insert_with(|| {
