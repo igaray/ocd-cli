@@ -18,6 +18,7 @@ pub(super) struct Browser {
     path: PathBuf,
     entries: Vec<PathBuf>,
     state: ListState,
+    page: usize,
     error: Option<String>,
 }
 
@@ -55,6 +56,7 @@ impl Browser {
             entries,
             state: ListState::default().with_selected(Some(0)),
             error: None,
+            page: 1,
         })
     }
 
@@ -91,8 +93,10 @@ impl Browser {
             }
             KeyCode::Up => self.state.select(Some(i.saturating_sub(1))),
             KeyCode::Down => self.state.select(Some(i.saturating_add(1).min(last))),
-            KeyCode::PageUp => self.state.select(Some(i.saturating_sub(16))),
-            KeyCode::PageDown => self.state.select(Some(i.saturating_add(16).min(last))),
+            KeyCode::PageUp => self.state.select(Some(i.saturating_sub(self.page))),
+            KeyCode::PageDown => self
+                .state
+                .select(Some(i.saturating_add(self.page).min(last))),
             KeyCode::Home => self.state.select(Some(0)),
             KeyCode::End => self.state.select(Some(last)),
             _ => {}
@@ -113,6 +117,7 @@ impl Browser {
             ratatui::layout::Constraint::Length(1),
         ])
         .areas(inner);
+        self.page = usize::from(body.height).max(1);
         f.render_widget(
             super::super::view::fit(
                 &self.path.to_string_lossy().replace(char::is_control, "?"),

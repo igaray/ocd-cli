@@ -91,6 +91,16 @@ including browser position and token order. Esc closes the foreground
 panel and returns to any suspended draft. Accepting a scope change clears
 the old collection's filename draft along with its staged corrections.
 
+### Panel layout
+
+Minimum terminal size: 72 × 20. Smaller screens display the current and
+minimum dimensions. Esc or Ctrl-C quits; resizing restores the draft.
+The bottom two rows always show status and program. Panels start two
+rows from the top with one-column side margins, except Edit Filename
+starts five rows down and Options is horizontally centered. Diagnostics
+and Details fit their contents; Up/Down scroll overflow. The directory
+browser uses the full available panel area.
+
 ### F5 Help
 
 The scrollable reference covers instructions, case and separator operands,
@@ -121,31 +131,27 @@ Final       7 Trip.jpg
 
 ## F1 Options
 
-One centered panel replaces separate scope and sort dialogs. It needs at
-least 78 × 22 cells. Directory is a selector; Filter and Extensions are
+One fixed 70 × 16 panel replaces separate scope and sort dialogs. Directory is a selector; Filter and Extensions are
 text fields. A rounded border identifies the active group, reverse video
 marks focus and disabled controls are dimmed. This example shows a
 recursive dry run, not the launch defaults.
 
 ```text
-Directory    ./testdata
+Directory  ./testdata
 Filter
-Extensions   jpg,jpeg,png
+Extensions jpg,jpeg,png
 
 SELECTION                TRAVERSAL                  EXECUTION
 (*) Files                ( ) Current directory      [x] Dry run
 ( ) Directories          (*) Recursive              [ ] Git
 ( ) All                  ( ) Depth  3               [ ] Undo script
-
 SORT                     ORDERING                   OUTPUT
 (*) Extension            [ ] Reverse                ( ) Silent
 ( ) Name                 [x] Directories first      (*) Normal
 ( ) Path                 [x] Natural sorting        ( ) Summary
 ( ) Size                 [ ] Case sensitive         ( ) Detailed
 ( ) Created                                         ( ) Debug
-( ) Modified
-
-                            OK             RESET
+( ) Modified                OK             RESET
 ```
 
 ### Directory browser
@@ -200,7 +206,7 @@ in the main preview.
 - **Output:** changes affect the report only. Cancel or an unchanged draft
   leaves the preview alone.
 
-## F4 Edit filename and reorder
+## F4 Edit Filename and reorder
 
 Open the selected input basename, including its extension, in a single-line
 editor. Enter stages a correction; Esc discards this draft. Ctrl-R inside
@@ -243,7 +249,7 @@ directly rebuilds the tokens. Enter activates OK from any area.
 For this example, `3 2 1` gives `07-Trip.jpg`; `3 1 1` gives
 `07TripTrip.jpg`. Shift-Tab cycles backwards. The focused token and its
 index are highlighted together. Both text fields support the editing
-bindings above. The panel requires 24 × 11 cells. A correction must be
+bindings above. The panel is 11 rows high. A correction must be
 a single filename, not a path. An empty main program can apply corrections
 alone.
 

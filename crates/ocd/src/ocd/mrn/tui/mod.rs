@@ -3,6 +3,7 @@ mod diagnostic;
 mod editor;
 mod filename;
 mod help;
+mod layout;
 mod options;
 mod preview;
 #[cfg(test)]
@@ -104,6 +105,7 @@ enum Draft {
     Filename,
 }
 
+#[derive(Clone, Copy)]
 enum Dialog {
     Details,
     Diagnostic,
@@ -130,6 +132,7 @@ struct App {
     preview: Option<Preview>,
     message: Option<Problem>,
     dialog: Option<Dialog>,
+    dialog_offset: usize,
     visible: bool,
     completed: bool,
 }
@@ -156,6 +159,7 @@ impl App {
             preview: None,
             message: None,
             dialog: None,
+            dialog_offset: 0,
             visible: false,
             completed: false,
         };
@@ -263,6 +267,7 @@ impl App {
     }
 
     fn switch_panel(&mut self, number: u8) {
+        self.dialog_offset = 0;
         match number {
             5 => {
                 self.help = if self.help.is_some() {
@@ -303,6 +308,15 @@ impl App {
         if matches!(event, Event::Key(key) if ctrl(key, 'c')) {
             return Ok(Action::Quit);
         }
+        if !self.visible {
+            return Ok(
+                if matches!(event,Event::Key(key) if key.code==KeyCode::Esc) {
+                    Action::Quit
+                } else {
+                    Action::Stay
+                },
+            );
+        }
         if let Event::Key(key) = event
             && let KeyCode::F(number @ 1..=5) = key.code
         {
@@ -316,8 +330,12 @@ impl App {
             return Ok(Action::Stay);
         }
         if self.dialog.is_some() {
-            if matches!(event, Event::Key(_)) {
-                self.dialog = None;
+            if let Event::Key(key) = event {
+                match key.code {
+                    KeyCode::Down => self.dialog_offset = self.dialog_offset.saturating_add(1),
+                    KeyCode::Up => self.dialog_offset = self.dialog_offset.saturating_sub(1),
+                    _ => self.dialog = None,
+                }
             }
             return Ok(Action::Stay);
         }

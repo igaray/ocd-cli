@@ -40,7 +40,6 @@ pub(super) struct Filename {
     reorder: Reorder,
     killed: String,
     error: Option<String>,
-    visible: bool,
 }
 
 impl App {
@@ -72,7 +71,6 @@ impl App {
             editor: Editor::new(text),
             killed: String::new(),
             error: None,
-            visible: false,
         });
     }
 
@@ -82,7 +80,7 @@ impl App {
         };
         match event {
             Event::Key(key) if key.code == KeyCode::Esc => self.filename = None,
-            Event::Key(key) if key.code == KeyCode::Enter && panel.visible => {
+            Event::Key(key) if key.code == KeyCode::Enter => {
                 let name = match panel.validate() {
                     Ok(name) => name,
                     Err(e) => {
@@ -103,8 +101,7 @@ impl App {
                 }
                 self.refresh(false);
             }
-            other if panel.visible => panel.error = panel.edit(other).err().map(|e| e.to_string()),
-            _ => {}
+            other => panel.error = panel.edit(other).err().map(|e| e.to_string()),
         }
     }
 }

@@ -5,7 +5,7 @@ use ratatui::{
     layout::Rect,
     style::{Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
+    widgets::{Block, BorderType, Borders, Clear, Paragraph},
 };
 use unicode_width::UnicodeWidthStr;
 
@@ -22,25 +22,12 @@ fn style(enabled: bool, focus: bool) -> Style {
 }
 
 impl Panel {
-    pub(in crate::ocd::mrn::tui) fn draw(&mut self, f: &mut Frame, rows: Rect) {
-        let screen = if rows.height >= 22 { rows } else { f.area() };
-        self.fits = screen.width >= 78 && screen.height >= 22;
-        if !self.fits {
-            f.render_widget(Clear, screen);
-            f.render_widget("Resize to edit options (78 x 22)", screen);
-            return;
-        }
-        let area = region(
-            screen,
-            screen.width.saturating_sub(78) / 2,
-            screen.height.saturating_sub(22) / 2,
-            78,
-            22,
-        );
+    pub(in crate::ocd::mrn::tui) fn draw(&mut self, f: &mut Frame) {
         if let Some(browser) = &mut self.browser {
-            browser.draw(f, area);
+            browser.draw(f, super::super::layout::full(f.area()));
             return;
         }
+        let area = super::super::layout::options(f.area());
         f.render_widget(Clear, area);
         f.render_widget(panel_block("Options"), area);
         let directory = super::super::view::fit(
@@ -50,14 +37,14 @@ impl Panel {
                 .dir
                 .to_string_lossy()
                 .replace(char::is_control, "?"),
-            61,
+            55,
         );
         f.render_widget(
             Span::styled(
-                format!("Directory    {directory}"),
+                format!("Directory  {directory}"),
                 style(true, self.focus == Field::Directory),
             ),
-            region(area, 2, 1, 74, 1),
+            region(area, 2, 1, 66, 1),
         );
         for (row, field, label, editor) in [
             (2, Field::Filter, "Filter", &self.filter),
@@ -65,24 +52,25 @@ impl Panel {
         ] {
             f.render_widget(
                 Span::styled(label, style(self.enabled(field), self.focus == field)),
-                region(area, 2, row, 12, 1),
+                region(area, 2, row, 10, 1),
             );
-            self.input_box(f, region(area, 15, row, 61, 1), field, editor);
+            self.input_box(f, region(area, 13, row, 55, 1), field, editor);
         }
         self.groups(f, area);
         if let Some(error) = &self.error {
             f.render_widget(
                 Line::from(vec![Span::raw("ERROR  ").red(), Span::raw(error.as_str())]),
-                region(area, 2, 19, 74, 1),
+                region(area, 21, 14, 47, 1),
             );
+            return;
         }
         for (x, field, label) in [
-            (26, Field::Ok, "    OK    "),
-            (42, Field::Reset, "  RESET   "),
+            (22, Field::Ok, "    OK    "),
+            (36, Field::Reset, "  RESET   "),
         ] {
             f.render_widget(
                 Span::styled(label, style(true, self.focus == field)),
-                region(area, x, 20, 10, 1),
+                region(area, x, 14, 10, 1),
             );
         }
     }
@@ -109,10 +97,10 @@ impl Panel {
 
     fn groups(&self, f: &mut Frame, area: Rect) {
         let c = &self.draft;
-        let traversal = region(area, 25, 4, 28, 6);
+        let traversal = region(area, 21, 4, 27, 4);
         self.group(
             f,
-            region(area, 2, 4, 23, 6),
+            region(area, 1, 4, 20, 4),
             Field::Selection,
             "SELECTION",
             &["Files", "Directories", "All"],
@@ -128,13 +116,13 @@ impl Panel {
         );
         self.input_box(
             f,
-            region(traversal, 13, 4, 12, 1),
+            region(traversal, 13, 3, 12, 1),
             Field::Depth,
             &self.depth,
         );
         self.group(
             f,
-            region(area, 53, 4, 23, 6),
+            region(area, 48, 4, 21, 4),
             Field::Execution,
             "EXECUTION",
             &["Dry run", "Git", "Undo script"],
@@ -142,7 +130,7 @@ impl Panel {
         );
         self.group(
             f,
-            region(area, 2, 10, 23, 9),
+            region(area, 1, 8, 20, 7),
             Field::Sort,
             "SORT",
             &["Extension", "Name", "Path", "Size", "Created", "Modified"],
@@ -150,7 +138,7 @@ impl Panel {
         );
         self.group(
             f,
-            region(area, 25, 10, 28, 9),
+            region(area, 21, 8, 27, 6),
             Field::Ordering,
             "ORDERING",
             &[
@@ -168,7 +156,7 @@ impl Panel {
         );
         self.group(
             f,
-            region(area, 53, 10, 23, 9),
+            region(area, 48, 8, 21, 7),
             Field::Output,
             "OUTPUT",
             &["Silent", "Normal", "Summary", "Detailed", "Debug"],
@@ -188,7 +176,14 @@ impl Panel {
         let active =
             self.focus == field || (field == Field::Traversal && self.focus == Field::Depth);
         if active {
-            f.render_widget(Block::bordered().border_type(BorderType::Rounded), area);
+            let frame = Block::bordered().border_type(BorderType::Rounded);
+            // The next row is another group's heading or the outer border.
+            let frame = if matches!(field, Field::Ordering | Field::Output) {
+                frame
+            } else {
+                frame.borders(Borders::TOP | Borders::LEFT | Borders::RIGHT)
+            };
+            f.render_widget(frame, area);
         }
         let enabled = self.enabled(field);
         let heading = style(enabled, false).bold();
@@ -210,7 +205,7 @@ impl Panel {
             .collect::<Vec<_>>();
         f.render_widget(
             Line::from(spans),
-            region(area, 2, 1, area.width.saturating_sub(4), 1),
+            region(area, 2, 0, area.width.saturating_sub(4), 1),
         );
         let checkbox = matches!(field, Field::Ordering | Field::Execution);
         for ((label, checked), row) in labels.iter().zip(values).zip(0u16..) {
@@ -231,7 +226,7 @@ impl Panel {
                 region(
                     area,
                     2,
-                    row.saturating_add(2),
+                    row.saturating_add(1),
                     area.width.saturating_sub(4),
                     1,
                 ),

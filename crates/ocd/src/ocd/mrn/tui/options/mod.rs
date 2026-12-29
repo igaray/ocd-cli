@@ -92,7 +92,6 @@ pub(super) struct Panel {
     focus: Field,
     check_row: usize,
     error: Option<String>,
-    fits: bool,
 }
 
 impl Panel {
@@ -115,7 +114,6 @@ impl Panel {
             focus: Field::Directory,
             check_row: 0,
             error: None,
-            fits: true,
         }
     }
 
@@ -168,9 +166,6 @@ impl Panel {
             if key.code == KeyCode::Esc {
                 return Outcome::Cancel;
             }
-            if !self.fits {
-                return Outcome::Edit;
-            }
             self.error = None;
             match key.code {
                 KeyCode::Char(c) if key.modifiers.contains(super::KeyModifiers::ALT) => {
@@ -185,7 +180,7 @@ impl Panel {
                 KeyCode::Tab | KeyCode::BackTab => self.tab(key.code == KeyCode::BackTab),
                 _ => self.navigate(key),
             }
-        } else if self.fits && matches!(ev, Event::Paste(_)) {
+        } else if matches!(ev, Event::Paste(_)) {
             self.edit(ev);
         }
         Outcome::Edit
@@ -206,9 +201,7 @@ impl Panel {
         let (Some(browser), Event::Key(key)) = (&mut self.browser, event) else {
             return Outcome::Edit;
         };
-        if !self.fits && key.code != KeyCode::Esc {
-            return Outcome::Edit;
-        }
+
         match browser.input(key.code) {
             browser::Choice::Stay => {}
             browser::Choice::Cancel => self.browser = None,

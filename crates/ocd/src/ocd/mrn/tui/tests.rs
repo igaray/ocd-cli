@@ -196,14 +196,18 @@ fn f2_tracks_validation_and_opens_directly_from_paths() {
 }
 
 fn screen(app: &mut App) -> String {
-    let backend = ratatui::backend::TestBackend::new(100, 24);
+    sized(app, 100, 24)
+}
+
+fn sized(app: &mut App, width: u16, height: u16) -> String {
+    let backend = ratatui::backend::TestBackend::new(width, height);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal.draw(|f| app.render(f)).unwrap();
     terminal
         .backend()
         .buffer()
         .content()
-        .chunks(100)
+        .chunks(usize::from(width))
         .map(|row| {
             row.iter()
                 .map(ratatui::buffer::Cell::symbol)
@@ -248,8 +252,8 @@ fn long_eof_diagnostic_routes_the_pointer_back_to_the_label() {
     let shown = screen(&mut app);
     assert!(shown.contains("│…"));
     assert!(shown.contains(",r │"));
-    assert!(shown.contains(&format!("│{}││", " ".repeat(87))));
-    assert!(shown.contains(&format!("│╭{}╯│", "─".repeat(86))));
+    assert!(shown.contains(&format!("│{}││", " ".repeat(95))));
+    assert!(shown.contains(&format!("│╭{}╯│", "─".repeat(94))));
     assert!(shown.contains("│╰─ expected text"));
 }
 
@@ -802,5 +806,60 @@ fn details_and_diagnostics_center_their_titles_in_the_border() {
         let line = shown.lines().find(|row| row.contains(title)).unwrap();
         let (left, right) = line.split_once(&format!(" {title} ")).unwrap();
         assert!(left.chars().count().abs_diff(right.chars().count()) <= 1);
+    }
+}
+
+#[test]
+fn minimum_screen_preserves_editor_and_options() {
+    use super::KeyCode::{Char, F};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    press(&mut app, F(1));
+    press(&mut app, Char('t'));
+    let shown = sized(&mut app, 72, 20);
+    assert!(shown.contains("╭─TRAVERSAL"));
+    assert!(shown.contains("STATUS: READY"));
+    assert!(shown.contains("› s l"));
+    assert!(shown.contains("Directories first"));
+    assert!(shown.contains("Modified"));
+    assert!(shown.contains("RESET"));
+}
+
+#[test]
+fn undersized_screen_blocks_input_and_restores_the_draft() {
+    use super::KeyCode::{Char, Enter, Esc, F};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    press(&mut app, F(1));
+    assert!(sized(&mut app, 64, 18).contains("Terminal too small: 64×18. Minimum: 72×20."));
+    press(&mut app, Enter);
+    press(&mut app, Char('x'));
+    assert!(sized(&mut app, 72, 20).contains("Options"));
+    assert_eq!(app.editor.text, "s l");
+    sized(&mut app, 71, 20);
+    assert!(matches!(app.input(key(Esc)).unwrap(), Action::Quit));
+}
+
+#[test]
+fn wide_dialogs_keep_their_anchors_and_fit_content() {
+    use super::KeyCode::{Enter, F};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    for (code, top, height, width) in [
+        (F(2), 2, 3, 118),
+        (F(3), 2, 4, 118),
+        (F(4), 5, 11, 118),
+        (F(1), 2, 16, 70),
+        (Enter, 2, 36, 118),
+    ] {
+        press(&mut app, code);
+        let shown = sized(&mut app, 120, 40);
+        let border = shown.lines().nth(top).unwrap();
+        let start = border.find('╭').unwrap();
+        assert_eq!(start, (120 - width) / 2);
+        assert_eq!(border.chars().skip(start).take(width).last(), Some('╮'));
+        if code != F(4) {
+            assert!(shown.lines().nth(top + height - 1).unwrap().contains('╰'));
+        }
     }
 }

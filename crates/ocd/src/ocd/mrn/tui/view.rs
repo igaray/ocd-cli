@@ -1,4 +1,4 @@
-use super::{App, Dialog, editor::Editor};
+use super::{App, Dialog, editor::Editor, layout};
 use crate::ocd::options::Mode;
 use ratatui::{
     Frame,
@@ -107,50 +107,49 @@ impl App {
         f.render_widget(Paragraph::new(finals), right);
     }
 
-    fn dialog(&self, f: &mut Frame, area: Rect, dialog: &Dialog) {
-        let [_, middle, _] = Layout::vertical([
-            Constraint::Fill(1),
-            Constraint::Length(area.height.min(14)),
-            Constraint::Fill(1),
-        ])
-        .areas(area);
-        let [_, box_area, _] = Layout::horizontal([
-            Constraint::Fill(1),
-            Constraint::Length(area.width.min(90)),
-            Constraint::Fill(1),
-        ])
-        .areas(middle);
-        let title = match dialog {
-            Dialog::Details => "Details",
-            Dialog::Diagnostic => "Diagnostics",
-        };
-        let block = panel_block(title);
-        let inner = block.inner(box_area);
-        f.render_widget(Clear, box_area);
-        f.render_widget(block, box_area);
-        match dialog {
-            Dialog::Details => self.paths(f, inner),
+    fn dialog(&mut self, f: &mut Frame, dialog: Dialog) {
+        let width = usize::from(layout::full(f.area()).width.saturating_sub(2));
+        let (title, lines) = match dialog {
+            Dialog::Details => ("Details", self.details(width)),
             Dialog::Diagnostic => {
-                if let Some(problem) = self.diagnostic() {
-                    problem.draw(f, inner, &self.editor.text);
+                let message = if let Some(problem) = self.diagnostic() {
+                    problem.description(&self.editor.text, width)
                 } else if self.preview.is_some() {
-                    f.render_widget("valid program", inner);
+                    "valid program".to_owned()
                 } else {
-                    f.render_widget("checking program", inner);
-                }
+                    "checking program".to_owned()
+                };
+                (
+                    "Diagnostics",
+                    message
+                        .split('\n')
+                        .flat_map(|line| wrap_line(line.to_owned(), width))
+                        .collect(),
+                )
             }
-        }
+        };
+        let area = layout::content(f.area(), lines.len());
+        let block = panel_block(title);
+        f.render_widget(Clear, area);
+        let limit = lines
+            .len()
+            .saturating_sub(usize::from(area.height.saturating_sub(2)));
+        let offset = self.dialog_offset.min(limit);
+        self.dialog_offset = offset;
+        f.render_widget(
+            Paragraph::new(lines)
+                .scroll((u16::try_from(offset).unwrap_or(u16::MAX), 0))
+                .block(block),
+            area,
+        );
     }
 
-    fn paths(&self, f: &mut Frame, area: Rect) {
+    fn details(&self, width: usize) -> Vec<Line<'static>> {
         let Some(path) = self.files().get(self.selected) else {
-            return;
+            return Vec::new();
         };
         let (original, result, _) = self.pair(path);
         let label = self.last_good.as_ref().map_or("Final", |_| "Last valid");
-        let [titles, values] =
-            Layout::horizontal([Constraint::Length(12), Constraint::Min(1)]).areas(area);
-        let mut labels = Vec::new();
         let mut lines = Vec::new();
         let mut details = vec![("Original", original)];
         if let Some(name) = self.names.get(path) {
@@ -158,12 +157,14 @@ impl App {
         }
         details.push((label, result));
         for (title, value) in details {
-            labels.resize(lines.len(), "");
-            labels.push(title);
-            lines.extend(wrap_line(value, usize::from(values.width)));
+            let mut label = title;
+            for mut line in wrap_line(value, width.saturating_sub(12)) {
+                line.spans.insert(0, Span::raw(format!("{label:<12}")));
+                lines.push(line);
+                label = "";
+            }
         }
-        f.render_widget(Paragraph::new(labels.join("\n")), titles);
-        f.render_widget(Paragraph::new(lines), values);
+        lines
     }
 
     fn evaluation(&self) -> (Span<'static>, String) {
@@ -185,6 +186,15 @@ impl App {
         (state, changes)
     }
 
+    fn flags(c: &super::MassRenameArgs) -> String {
+        format!(
+            "{} {} {}",
+            if c.execution.git { "GIT" } else { "   " },
+            if c.execution.undo { "UNDO" } else { "    " },
+            if c.execution.dry_run { "DRY" } else { "   " }
+        )
+    }
+
     pub(super) fn status(&self, width: usize) -> Option<Line<'static>> {
         let c = &self.config;
         let mode = match c.mode {
@@ -192,19 +202,15 @@ impl App {
             Mode::Directories => "DIR",
             Mode::All => "ALL",
         };
-        let flags = format!(
-            "{} {} {}",
-            if c.execution.git { "GIT" } else { "   " },
-            if c.execution.undo { "UNDO" } else { "    " },
-            if c.execution.dry_run { "DRY" } else { "   " }
-        );
+        let flags = Self::flags(c);
         let (state, changes) = self.evaluation();
         // Only the filter and root share spare columns. An edit must never
         // move any field, including when the count or state disappears.
         let gap = if width < 92 { "" } else { " " };
         let fixed = "STATUS: ";
         let mode = format!(" {mode:<4} ");
-        let options = format!("{flags} SORT:{gap}{:<8}", c.ordering.label());
+        let sort = if width >= 80 { "SORT:" } else { "" };
+        let options = format!("{flags} {sort}{gap}{:<8}", c.ordering.label());
         let count_width = self
             .files()
             .len()
@@ -223,7 +229,9 @@ impl App {
         if spare < 4 {
             return None;
         }
-        let filter_width = spare.saturating_sub(if width < 92 { 3 } else { 7 }).min(18);
+        let filter_width = spare
+            .saturating_sub(if (80..92).contains(&width) { 3 } else { 7 })
+            .min(18);
         let filter = match &c.glob {
             Some(glob) if filter_width >= 10 => format!(
                 "FILTER:{gap}{}",
@@ -232,7 +240,7 @@ impl App {
                     filter_width.saturating_sub(8).saturating_sub(gap.len())
                 )
             ),
-            Some(_) => return None,
+            Some(glob) => fit(&safe(glob), filter_width.saturating_sub(1)),
             None => String::new(),
         };
         let root_width = spare.saturating_sub(filter_width).saturating_sub(1);
@@ -288,7 +296,20 @@ impl App {
     }
 
     pub(super) fn render(&mut self, f: &mut Frame) {
-        let [rows, bar, input] = Self::panes(f.area());
+        let screen = f.area();
+        self.visible = layout::supported(screen);
+        if !self.visible {
+            f.render_widget(
+                Paragraph::new(format!(
+                    "Terminal too small: {}×{}. Minimum: 72×20.",
+                    screen.width, screen.height
+                ))
+                .wrap(ratatui::widgets::Wrap { trim: true }),
+                screen,
+            );
+            return;
+        }
+        let [rows, bar, input] = Self::panes(screen);
         self.rows(f, rows);
         let status = self.status(usize::from(bar.width));
         self.visible = rows.height > 0 && status.is_some();
@@ -310,18 +331,18 @@ impl App {
             help.draw(f);
             return;
         }
-        if let Some(dialog) = &self.dialog {
-            self.dialog(f, rows, dialog);
+        if let Some(dialog) = self.dialog {
+            self.dialog(f, dialog);
             return;
         }
         if self.filename_active()
-            && let Some(panel) = &mut self.filename
+            && let Some(panel) = &self.filename
         {
             panel.draw(f);
             return;
         }
         if let Some(panel) = &mut self.panel {
-            panel.draw(f, rows);
+            panel.draw(f);
         }
     }
 }

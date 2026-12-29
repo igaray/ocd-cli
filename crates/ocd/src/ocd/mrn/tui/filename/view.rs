@@ -19,21 +19,8 @@ fn border(title: &'static str, active: bool) -> Block<'static> {
 }
 
 impl Filename {
-    pub(in crate::ocd::mrn::tui) fn draw(&mut self, f: &mut Frame) {
-        let screen = f.area();
-        self.visible = screen.width >= 24 && screen.height >= 11;
-        if !self.visible {
-            f.render_widget(Clear, screen);
-            f.render_widget("Resize to edit filename", screen);
-            return;
-        }
-        let width = screen.width.min(78);
-        let area = Rect::new(
-            screen.width.saturating_sub(width) / 2,
-            screen.height.saturating_sub(11) / 2,
-            width,
-            11,
-        );
+    pub(in crate::ocd::mrn::tui) fn draw(&self, f: &mut Frame) {
+        let area = super::super::layout::filename(f.area());
         f.render_widget(Clear, area);
         let [name, reorder, error, ok] =
             Layout::vertical([3, 6, 1, 1].map(Constraint::Length)).areas(area);

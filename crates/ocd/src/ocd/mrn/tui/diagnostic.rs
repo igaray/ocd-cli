@@ -1,32 +1,21 @@
 //! Single-line rule excerpts. Keep the pointer and source in the same viewport.
 use super::Problem;
 use crate::ocd::mrn::diagnostics::Diagnostic;
-use ratatui::{
-    Frame,
-    layout::{Constraint, Layout, Rect},
-    style::Style,
-    text::Span,
-    widgets::{Paragraph, Wrap},
-};
+use ratatui::{style::Style, text::Span};
 use std::fmt::Write;
 use unicode_width::UnicodeWidthStr;
 
 impl Problem {
-    pub(super) fn draw(&self, frame: &mut Frame, area: Rect, input: &str) {
-        let (body, text) = match self {
-            Self::Message(text) => (area, text.clone()),
-            Self::Rules(d) => rule(frame, area, input, d),
-        };
-        let text = text.replace(|c: char| c.is_control() && c != '\n', "�");
-        frame.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), body);
+    pub(super) fn description(&self, input: &str, width: usize) -> String {
+        match self {
+            Self::Message(text) => text.clone(),
+            Self::Rules(d) => rule(input, d, width),
+        }
+        .replace(|c: char| c.is_control() && c != '\n', "�")
     }
 }
 
-fn rule(frame: &mut Frame, area: Rect, input: &str, d: &Diagnostic) -> (Rect, String) {
-    let width = usize::from(area.width);
-    if width < 5 || area.height < 5 {
-        return (area, format!("{}\n{}", d.message, d.label));
-    }
+fn rule(input: &str, d: &Diagnostic, width: usize) -> String {
     let (source, column, marked) = excerpt(input, d, width);
     let pointer = if marked == 0 {
         "│".to_owned()
@@ -41,20 +30,13 @@ fn rule(frame: &mut Frame, area: Rect, input: &str, d: &Diagnostic) -> (Rect, St
     } else {
         column
     };
-    let rows = if indent == column { 3 } else { 4 };
-    let [header, body] =
-        Layout::vertical([Constraint::Length(rows), Constraint::Min(1)]).areas(area);
     let heading = d.message.replace(char::is_control, "�");
-    frame.render_widget(
-        Paragraph::new(format!("{heading}\n{source}\n{guide}")),
-        header,
-    );
     let mut label = format!("{}╰─ {}", " ".repeat(indent), d.label);
     if let Some(help) = &d.help {
         label.push_str("\nHelp: ");
         label.push_str(help);
     }
-    (body, label)
+    format!("{heading}\n{source}\n{guide}\n{label}")
 }
 
 // Map byte spans to terminal cells without slicing through a grapheme.
