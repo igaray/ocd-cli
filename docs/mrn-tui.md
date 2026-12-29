@@ -96,8 +96,8 @@ the old collection's filename draft along with its staged corrections.
 Minimum terminal size: 72 × 20. Smaller screens display the current and
 minimum dimensions. Esc or Ctrl-C quits; resizing restores the draft.
 The bottom two rows always show status and program. Panels start two
-rows from the top with one-column side margins, except Edit Filename
-starts five rows down and Options is horizontally centered. Diagnostics
+rows from the top with one-column side margins, except that Options
+is horizontally centered. Diagnostics
 and Details fit their contents; Up/Down scroll overflow. The directory
 browser uses the full available panel area.
 

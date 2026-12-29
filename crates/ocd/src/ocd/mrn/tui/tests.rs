@@ -860,7 +860,7 @@ fn wide_dialogs_keep_their_anchors_and_fit_content() {
     for (code, top, height, width) in [
         (F(2), 2, 3, 118),
         (F(3), 2, 4, 118),
-        (F(4), 5, 11, 118),
+        (F(4), 2, 11, 118),
         (F(1), 2, 16, 70),
         (Enter, 2, 36, 118),
     ] {
