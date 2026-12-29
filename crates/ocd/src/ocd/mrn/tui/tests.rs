@@ -767,3 +767,25 @@ fn selecting_a_folder_validates_the_entire_options_draft() {
     press(&mut app, Enter);
     assert_eq!(app.config.traversal.dir, child);
 }
+
+#[test]
+fn f5_keeps_directory_semantics_after_editing_and_resetting() {
+    use super::KeyCode::{Enter, F};
+    let (dir, mut app) = app("s l,em 'mp4'");
+    let source = dir.path().join("Cap. 1");
+    fs::create_dir(&source).unwrap();
+    app.config.mode = crate::ocd::options::Mode::All;
+    app.refresh(true);
+    ready(&mut app);
+    press(&mut app, F(5));
+    assert!(screen(&mut app).contains("1 2 3 4"));
+    filename_key(&mut app, 'r', super::KeyModifiers::CONTROL);
+    assert!(screen(&mut app).contains("1 2 3 4"));
+    filename_key(&mut app, 'u', super::KeyModifiers::CONTROL);
+    app.input(Event::Paste("My.Favorite.Show".into())).unwrap();
+    assert!(screen(&mut app).contains("1 2 3 4 5"));
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert_eq!(app.pair(&source).1, "my.favorite.show");
+    assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "example.mp4");
+}

@@ -28,10 +28,7 @@ fn test_pattern(
             digest: None,
             source: filename.into(),
             folder: None,
-            name: Some(Name {
-                stem: filename.into(),
-                extension: None,
-            }),
+            name: Some(Name::stem_only(filename)),
         },
         &match_pattern,
         &replace_pattern,

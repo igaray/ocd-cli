@@ -214,8 +214,9 @@ F3 includes an Edited row when applicable. After DONE, rescan before editing.
 
 Below Edit filename, Reorder shows the stem as selectable tokens with
 stable one-based indexes below them. Each alphanumeric run and each
-individual separator (including spaces shown as ␠) is a token. Keep the
-extension separate. Tab cycles filename → tokens → indexes; Shift-Tab
+individual separator (including spaces shown as ␠) is a token. Files keep their final extension separate. Directories use the full
+name: `Cap. 1` gives `Cap`, `.`, `␠`, `1`. The same distinction applies
+to MRN instructions: `em` and `er` skip directories. Tab cycles filename → tokens → indexes; Shift-Tab
 reverses. Left/Right focus, Home/End jump, Ctrl-Left/Right shift one
 place and Ctrl-Shift-Left/Right move to the corresponding edge.
 

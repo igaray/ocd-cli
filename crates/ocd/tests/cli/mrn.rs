@@ -540,3 +540,43 @@ fn redirected_input_never_silently_applies_a_prefilled_program() {
         .stdout(predicates::str::contains("my_file.txt"));
     assert_eq!(listing(&dir), ["My File.txt"]);
 }
+
+#[test]
+fn dotted_directories_use_the_whole_basename() {
+    let dir = tree(&["Cap. 1/keep.txt", "Season.01/keep.txt"]);
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--noui",
+            "--yes",
+            "--mode",
+            "directories",
+            "r p '',i end ' Done'",
+        ])
+        .assert()
+        .success();
+    assert_eq!(
+        listing(&dir),
+        [
+            "Cap 1 Done/",
+            "Cap 1 Done/keep.txt",
+            "Season01 Done/",
+            "Season01 Done/keep.txt"
+        ]
+    );
+}
+
+#[test]
+fn extension_rules_skip_directories_in_mixed_collections() {
+    for (rule, file) in [("s l,er", "clip"), ("s l,em 'mp4'", "clip.mp4")] {
+        let dir = tree(&["My.Favorite.Show/keep.txt", "Clip.MKV"]);
+        ocd(&dir)
+            .args(["mrn", "--noui", "--yes", "--mode", "all", rule])
+            .assert()
+            .success();
+        assert_eq!(
+            listing(&dir),
+            [file, "my.favorite.show/", "my.favorite.show/keep.txt"]
+        );
+    }
+}

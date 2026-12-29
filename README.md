@@ -139,9 +139,9 @@ Arguments:
                                 <pos> may be a non-negative integer or the unquoted keyword end
                                 Positions count characters from 0. One past the end of
                                 a name is the end of that name.
-           em <extension>       Change the extension, or add it if the file has none.
+           em <extension>       Add or change a file extension. Skip directories.
                                 <extension> is a single-quote delimited string
-           er                   Remove the extension.
+           er                   Remove a file extension. Skip directories.
            tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
                                 p path, e EXIF, f filesystem. Default: p e f.
            p <match> <replace>  Pattern match, see documentation on use.
@@ -368,7 +368,11 @@ Example:
 $ ocd mrn --noui --dry-run "s l,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
 
-Instructions change the name without its extension. The extension is the text
+Directories use their entire basename as the stem, including periods.
+For example, `r p ''` changes the directory `Cap. 1` to `Cap 1`.
+Both `em` and `er` skip directories, including in `--mode all`.
+
+For files, instructions change the name without its extension. The extension is the text
 after the last period of the original name; it is set aside before the first
 instruction and put back after the last one, so only `em` and `er` change it.
 A period that an instruction puts into the name is part of the name:
@@ -529,7 +533,8 @@ ocd mrn --noui --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
 
 ### Interactive reorder
 
-Press F5 on one file, then Tab to focus **Reorder**. The final extension
+Press F5 on an entry, then Tab to focus **Reorder**. Directories use the
+whole name; for files the final extension
 stays outside the token list. Each run of letters and digits is one token;
 each separator is a separate token. A space is displayed as `␠`.
 

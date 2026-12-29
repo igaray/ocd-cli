@@ -1,5 +1,5 @@
 //! A stable dictionary of stem tokens and a list of occurrences into it.
-use super::{Editor, KeyCode, KeyModifiers};
+use super::{Editor, KeyCode, KeyModifiers, Kind};
 use anyhow::{Result, ensure};
 use ratatui::{style::Style, text::Span};
 use std::path::Path;
@@ -13,12 +13,11 @@ pub(super) struct Reorder {
 }
 
 impl Reorder {
-    pub fn new(filename: &str) -> Self {
+    pub fn new(filename: &str, kind: Kind) -> Self {
         let stem = if filename.contains(std::path::is_separator) {
             filename
         } else {
-            Path::new(filename)
-                .file_stem()
+            kind.stem(Path::new(filename))
                 .and_then(|s| s.to_str())
                 .unwrap_or(filename)
         };
@@ -131,8 +130,19 @@ fn index_line(order: &[usize]) -> Editor {
 mod tests {
     use super::*;
     #[test]
+    fn dotted_directories_keep_every_token_while_files_keep_the_extension() {
+        let mut dir = Reorder::new("Cap. 1", Kind::Directory);
+        let file = Reorder::new("Cap. 1.mkv", Kind::File);
+        assert_eq!(dir.tokens, ["Cap", ".", " ", "1"]);
+        assert_eq!(file.tokens, dir.tokens);
+        assert_eq!(file.filename(), "Cap. 1.mkv");
+        dir.indexes = Editor::new("4 3 1".into());
+        assert_eq!(dir.update().unwrap(), "1 Cap");
+    }
+
+    #[test]
     fn preserves_word_runs_separators_and_extension() {
-        let r = Reorder::new("Cowboy.Bebop-S01E03  Honky_Tonk.mkv");
+        let r = Reorder::new("Cowboy.Bebop-S01E03  Honky_Tonk.mkv", Kind::File);
         assert_eq!(
             r.tokens,
             [
@@ -148,13 +158,13 @@ mod tests {
             "a 👩‍🚀 test.jpg",
             "01_a..b",
         ] {
-            assert_eq!(Reorder::new(name).filename(), name);
+            assert_eq!(Reorder::new(name, Kind::File).filename(), name);
         }
     }
 
     #[test]
     fn visual_moves_keep_occurrence_and_identity() {
-        let mut r = Reorder::new("A-B.jpg");
+        let mut r = Reorder::new("A-B.jpg", Kind::File);
         let ctrl = KeyModifiers::CONTROL;
         let edge = ctrl | KeyModifiers::SHIFT;
         r.navigate(KeyCode::Right, KeyModifiers::NONE);
@@ -168,7 +178,7 @@ mod tests {
 
     #[test]
     fn indexes_can_omit_restore_and_repeat_without_changing_dictionary() {
-        let mut r = Reorder::new("A-B.txt");
+        let mut r = Reorder::new("A-B.txt", Kind::File);
         for (indexes, name) in [("3", "B.txt"), ("3 2 1", "B-A.txt"), ("1 3 1", "ABA.txt")] {
             r.indexes = Editor::new(indexes.to_owned());
             assert_eq!(r.update().unwrap(), name);

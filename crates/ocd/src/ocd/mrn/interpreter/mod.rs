@@ -1,5 +1,5 @@
 //! Evaluate MRN rules in instruction order.
-use super::name::Name;
+use super::name::{Kind, Name};
 use super::pattern_match;
 use super::program::{Instruction, Program};
 use super::transform::{apply_delete, apply_insert, apply_replace};
@@ -79,7 +79,9 @@ impl Interpreter<'_> {
         files: Vec<PathBuf>,
         dates: Dates,
     ) -> Result<Plan> {
-        self.evaluate_with_names(root, program, files, dates, &HashMap::new())
+        self.evaluate_with_names(root, program, files, dates, &HashMap::new(), |_, source| {
+            Kind::from_directory(source.is_dir()).name(source)
+        })
     }
 
     /// Corrections seed the working name, never the physical source or collection order.
@@ -90,6 +92,7 @@ impl Interpreter<'_> {
         files: Vec<PathBuf>,
         mut dates: Dates,
         names: &HashMap<PathBuf, Name>,
+        original: impl Fn(usize, &Path) -> Result<Name>,
     ) -> Result<Plan> {
         // Preserve MRN's initial name validation, but never require a UTF-8
         // basename for a standalone date sort.
@@ -99,7 +102,7 @@ impl Interpreter<'_> {
                 .iter()
                 .all(|rule| matches!(rule, Instruction::DateSort(_)));
         let mut working = Vec::with_capacity(files.len());
-        for source in files {
+        for (index, source) in files.into_iter().enumerate() {
             working.push(WorkingFile {
                 name: match names.get(&source) {
                     Some(name) => Some(name.clone()),
@@ -108,7 +111,7 @@ impl Interpreter<'_> {
                     {
                         None
                     }
-                    None => Some(Name::of(&source)?),
+                    None => Some(original(index, &source)?),
                 },
                 folder: None,
                 digest: None,
@@ -203,7 +206,7 @@ impl Interpreter<'_> {
                 return Ok(());
             }
             (Instruction::ExtensionRemove, Some(name)) => {
-                name.extension = None;
+                name.set_extension("");
                 return Ok(());
             }
         };

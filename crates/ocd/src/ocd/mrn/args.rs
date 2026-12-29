@@ -77,9 +77,9 @@ d <index> <pos>      Delete from <index> up to, not including, <pos>
                      <pos> may be a non-negative integer or the unquoted keyword end
                      Positions count characters from 0. One past the end of
                      a name is the end of that name.
-em <extension>       Change the extension, or add it if the file has none.
+em <extension>       Add or change a file extension. Skip directories.
                      <extension> is a single-quote delimited string
-er                   Remove the extension.
+er                   Remove a file extension. Skip directories.
 tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
                      p path, e EXIF, f filesystem. Default: p e f.
 p <match> <replace>  Pattern match, see documentation on use."#)]

@@ -9,8 +9,8 @@ s CASE JOIN        Split into words, change case, then join.
 r FROM TO          Replace every FROM with TO. Use '' to remove text.
 i POS 'text'       Insert before POS. Use end to append.
 d START STOP       Delete from START up to but not including STOP.
-em 'ext'           Add or replace the final extension.
-er                 Remove the final extension.
+em 'ext'           Add or replace the file extension. Skip directories.
+er                 Remove the file extension. Skip directories.
 p 'match' 'new'    Match and rebuild the stem. See PATTERNS below.
 tss [SRC ...]      Assign a date folder. See DATE FOLDERS below.
 
@@ -86,6 +86,7 @@ REORDER IN F5
 Tab: filename, tokens, indexes. Shift-Tab goes back. Enter stages, Esc cancels.
 Left/Right focus a token. Home/End focus first/last. Ctrl-Left/Right shift
 one place. Ctrl-Shift-Left/Right move to the start/end. Spaces appear as ␠.
-Type indexes separated by spaces. Omit or repeat any token. The extension
-stays separate. Editing the filename itself resets the token numbers.
+Type indexes separated by spaces. Omit or repeat any token. Files keep
+their extension separate. Directories use the entire name, including dots.
+Editing the filename itself resets the token numbers.
 Trip-07.jpg    1 2 3 = Trip-07.jpg    3 2 1 = 07-Trip.jpg    3 1 = 07Trip.jpg

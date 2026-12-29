@@ -1,6 +1,6 @@
 //! Draft a single input basename. Only the main editor can authorize writes.
 use super::{App, Event, KeyCode, KeyModifiers, editor::Editor, view::draw_input};
-use crate::ocd::mrn::name::Name;
+use crate::ocd::mrn::name::{Kind, Name};
 use anyhow::{Result, ensure};
 mod readline;
 mod reorder;
@@ -34,6 +34,7 @@ pub(super) type Names = Arc<HashMap<PathBuf, Name>>;
 
 pub(super) struct Filename {
     source: PathBuf,
+    kind: Kind,
     editor: Editor,
     focus: Focus,
     reorder: Reorder,
@@ -60,10 +61,14 @@ impl App {
             .names
             .get(source)
             .map_or_else(|| original.to_owned(), Name::file_name);
+        let Some(kind) = self.sources.as_ref().and_then(|s| s.kind(self.selected)) else {
+            return;
+        };
         self.filename = Some(Filename {
+            kind,
             source: source.clone(),
             focus: Focus::Filename,
-            reorder: Reorder::new(&text),
+            reorder: Reorder::new(&text, kind),
             editor: Editor::new(text),
             killed: String::new(),
             error: None,
@@ -119,7 +124,7 @@ impl Filename {
                 && text != "..",
             "Enter a single filename, not a path"
         );
-        let name = Name::of(Path::new(text))?;
+        let name = self.kind.name(Path::new(text))?;
         name.replace_in(&self.source)?;
         Ok(Some(name))
     }
@@ -141,7 +146,7 @@ impl Filename {
                             .to_string_lossy()
                             .into_owned(),
                     );
-                    self.reorder = Reorder::new(&self.editor.text);
+                    self.reorder = Reorder::new(&self.editor.text, self.kind);
                     return Ok(());
                 }
                 _ => {}
@@ -156,7 +161,7 @@ impl Filename {
                 }
                 .edit(event)?;
                 if before != self.editor.text {
-                    self.reorder = Reorder::new(&self.editor.text);
+                    self.reorder = Reorder::new(&self.editor.text, self.kind);
                 }
                 self.check_order()?;
             }

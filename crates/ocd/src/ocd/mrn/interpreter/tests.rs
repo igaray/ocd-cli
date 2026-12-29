@@ -351,6 +351,7 @@ fn corrected_name_precedes_patterns_but_preserves_physical_source() {
         vec![original.clone()],
         super::Dates::default(),
         &names,
+        |_, path| super::Name::of(path),
     )
     .unwrap();
     assert_eq!(

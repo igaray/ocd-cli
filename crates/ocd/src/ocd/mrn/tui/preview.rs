@@ -3,6 +3,7 @@ use super::super::{
     diagnostics::Diagnostic,
     discover,
     interpreter::{Dates, Effects, Interpreter, SystemEffects},
+    name::Kind,
     order, parse_program, root, validate,
 };
 use super::{MassRenameArgs, Plan};
@@ -19,6 +20,7 @@ use std::{
 
 #[derive(Clone, PartialEq, Eq)]
 struct Stamp {
+    kind: Kind,
     modified: SystemTime,
     size: u64,
     link_target: Option<(SystemTime, u64)>,
@@ -32,11 +34,12 @@ fn stamp(path: &Path) -> Result<Stamp> {
     let m = path
         .symlink_metadata()
         .with_context(|| format!("cannot inspect {}", path.display()))?;
+    let target = m.is_symlink().then(|| path.metadata()).transpose()?;
     Ok(Stamp {
+        kind: Kind::from_directory(target.as_ref().unwrap_or(&m).is_dir()),
         modified: m.modified()?,
         size: m.len(),
-        link_target: if m.is_symlink() {
-            let target = path.metadata()?;
+        link_target: if let Some(target) = target {
             Some((target.modified()?, target.len()))
         } else {
             None
@@ -52,6 +55,10 @@ pub(super) struct Snapshot {
 }
 
 impl Snapshot {
+    pub(super) fn kind(&self, index: usize) -> Option<Kind> {
+        self.stamps.get(index).map(|s| s.kind)
+    }
+
     pub fn check(&self) -> Result<()> {
         for (file, previous) in self.files.iter().zip(&self.stamps) {
             if stamp(file)? != *previous {
@@ -224,7 +231,14 @@ impl Session {
             effects: &mut self.effects,
         };
         let plan = interpreter
-            .evaluate_with_names(root(c), &program, snapshot.files.clone(), dates, &job.names)?
+            .evaluate_with_names(
+                root(c),
+                &program,
+                snapshot.files.clone(),
+                dates,
+                &job.names,
+                |i, path| snapshot.kind(i).context("missing source type")?.name(path),
+            )?
             .with_git(c.git);
         let checked = check(&plan, c);
         result.plan = Some(plan);
