@@ -10,25 +10,22 @@ license = "MIT"
 repository = "https://github.com/igaray/ocd-cli"
 
 [workspace.dependencies]
-indexmap = "2"
-dlurl = { path = "crates/dlurl" }
-
 anyhow = "1"
-ratatui = { version = "0.29", default-features = false, features = ["crossterm"] }
-crossterm = "0.28"
-unicode-width = "0.2"
 ariadne = "0.6"
 assert_cmd = "2"
 assert_fs = "1"
 chrono = "0.4"
-clap = { version = "4", features = ["derive", "cargo"] }
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.28"
 dateparser = "0.2"
 dialoguer = "0.11"
+dlurl = { path = "crates/dlurl" }
 encoding_rs = "0.8"
 futures = "0.3.31"
 glob = "0.3"
 html2md = "0.2"
 httpdate = "1"
+indexmap = "2"
 indicatif = "0.18.2"
 kamadak-exif = "0.6"
 lalrpop = { version = "0.22", features = ["lexer"] }
@@ -36,6 +33,7 @@ lalrpop-util = { version = "0.22", features = ["lexer"] }
 logos = "0.14.2"
 predicates = "3"
 rand = "0.8"
+ratatui = { version = "0.29", default-features = false, features = ["crossterm"] }
 regex = "1"
 reqwest = { version = "0.12.24", features = ["gzip", "brotli", "deflate", "zstd"] }
 same-file = "1"
@@ -46,6 +44,7 @@ strum_macros = "0.26.4"
 tempfile = "3.20.0"
 tokio = { version = "1.48.0", features = ["macros", "rt-multi-thread", "fs", "io-util", "process", "time"] }
 tracing = "0.1"
+unicode-width = "0.2"
 url = "2"
 uuid = { version = "1", features = ["v7"] }
 walkdir = "3"

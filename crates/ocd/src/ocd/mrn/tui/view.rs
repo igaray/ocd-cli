@@ -186,9 +186,9 @@ impl App {
         };
         let flags = format!(
             "{} {} {}",
-            if c.git { "GIT" } else { "   " },
-            if c.undo { "UNDO" } else { "    " },
-            if c.dry_run { "DRY" } else { "   " }
+            if c.execution.git { "GIT" } else { "   " },
+            if c.execution.undo { "UNDO" } else { "    " },
+            if c.execution.dry_run { "DRY" } else { "   " }
         );
         let (state, changes) = self.evaluation();
         // Only the filter and root share spare columns. An edit must never

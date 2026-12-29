@@ -8,7 +8,7 @@ mod preview;
 #[cfg(test)]
 mod tests;
 mod view;
-use super::{MassRenameArgs, Output, Speaker};
+use super::{MassRenameArgs, Output};
 use crate::ocd::execution;
 use crate::ocd::plan::Plan;
 use anyhow::{Context, Result, bail};
@@ -47,7 +47,7 @@ pub(super) fn run(config: &MassRenameArgs) -> Result<()> {
         let Some(outcome) = outcome else {
             return Ok(());
         };
-        let output = Output::new(app.config.verbosity());
+        let output = Output::new(app.config.output.verbosity());
         output.plan(app.reviewed_plan()?);
         let Some(result) = outcome.execution else {
             return Ok(());
@@ -227,7 +227,9 @@ impl App {
             self.refresh(true);
         } else if old.ordering != c.ordering {
             self.refresh(false);
-        } else if !self.completed && (old.git, old.undo, old.dry_run) != (c.git, c.undo, c.dry_run)
+        } else if !self.completed
+            && (old.execution.git, old.execution.undo, old.execution.dry_run)
+                != (c.execution.git, c.execution.undo, c.execution.dry_run)
         {
             self.recheck_execution();
         }
@@ -239,7 +241,7 @@ impl App {
         self.recheck = self.preview.is_none();
         let Some(p) = &mut self.preview else { return };
         let Some(plan) = p.plan.take() else { return };
-        let plan = plan.with_git(self.config.git);
+        let plan = plan.with_git(self.config.execution.git);
         let check = p
             .snapshot
             .as_ref()
@@ -376,12 +378,12 @@ impl App {
     // The event loop is finished. No further input can edit or resubmit the plan.
     fn apply(&self, terminal: &mut ratatui::DefaultTerminal) -> Result<Review> {
         let plan = self.reviewed_plan()?;
-        if self.config.dry_run {
+        if self.config.execution.dry_run {
             return Ok(Review { execution: None });
         }
         let total = plan.changes.len();
         let mut last = Instant::now();
-        let execution = execution::execute_checked(plan, self.config.undo, |done| {
+        let execution = execution::execute_checked(plan, self.config.execution.undo, |done| {
             if done == 0 || done == total || last.elapsed() >= Duration::from_millis(33) {
                 terminal.draw(|frame| self.render_progress(frame, done, total))?;
                 last = Instant::now();

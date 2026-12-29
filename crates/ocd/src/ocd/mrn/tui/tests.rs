@@ -151,9 +151,9 @@ fn optional_slots_and_root_are_independent_of_the_change_count() {
     assert!(!plain.contains("CHANGES:"));
     assert!(plain.ends_with("xyz"));
     app.config.glob = Some("*.txt".into());
-    app.config.git = true;
-    app.config.undo = true;
-    app.config.dry_run = true;
+    app.config.execution.git = true;
+    app.config.execution.undo = true;
+    app.config.execution.dry_run = true;
     let enabled = bar(&app);
     assert!(enabled.contains("FILTER: *.txt"));
     assert!(enabled.contains("GIT UNDO DRY"));
@@ -308,7 +308,7 @@ fn panel_closes_without_altering_program_or_preview() {
 fn disabling_dry_run_and_enabling_undo_keeps_the_reviewed_plan() {
     use super::KeyCode::{Char, Down, Enter, F};
     let (dir, mut app) = app("p '{X}' '{rng}'");
-    app.config.dry_run = true;
+    app.config.execution.dry_run = true;
     ready(&mut app);
     let original = app.pair(app.files().first().unwrap());
     let revision = app.revision;
@@ -317,7 +317,7 @@ fn disabling_dry_run_and_enabling_undo_keeps_the_reviewed_plan() {
     for code in [Char(' '), Down, Down, Char(' '), Enter] {
         press(&mut app, code);
     }
-    assert!(!app.config.dry_run && app.config.undo);
+    assert!(!app.config.execution.dry_run && app.config.execution.undo);
     assert_eq!(app.revision, revision);
     assert_eq!(app.pair(app.files().first().unwrap()), original);
     assert!(dir.path().join("Example.txt").exists());
@@ -342,7 +342,7 @@ fn invalid_filter_stays_in_draft_and_disabled_controls_are_skipped() {
     press(&mut app, Char(' '));
     press(&mut app, Enter);
     ready(&mut app);
-    assert!(app.config.dry_run);
+    assert!(app.config.execution.dry_run);
     assert_eq!(app.config.glob.as_deref(), Some("*.txt"));
 }
 
@@ -355,14 +355,14 @@ fn reset_is_a_draft_until_accepted_and_restores_launch_options() {
     press(&mut app, Char('e'));
     press(&mut app, Char(' '));
     press(&mut app, Enter);
-    assert!(app.config.dry_run);
+    assert!(app.config.execution.dry_run);
     for action in [Esc, Enter] {
         for code in [F(4), BackTab, Char(' ')] {
             press(&mut app, code);
         }
-        assert!(app.config.dry_run);
+        assert!(app.config.execution.dry_run);
         press(&mut app, action);
-        assert_eq!(app.config.dry_run, action == Esc);
+        assert_eq!(app.config.execution.dry_run, action == Esc);
     }
 }
 
@@ -419,7 +419,7 @@ fn letters_are_literal_in_fields_and_jump_to_groups_elsewhere() {
         press(&mut app, code);
     }
     assert_eq!(app.config.extensions, ["sterop"]);
-    assert!(app.config.dry_run);
+    assert!(app.config.execution.dry_run);
 }
 
 #[test]
@@ -431,7 +431,7 @@ fn enter_accepts_even_when_reset_has_focus() {
         press(&mut app, code);
     }
     assert!(app.panel.is_none());
-    assert!(app.config.dry_run);
+    assert!(app.config.execution.dry_run);
 }
 
 #[test]
@@ -466,7 +466,7 @@ fn help_returns_to_the_options_draft() {
     assert!(screen(&mut app).contains("MRN Help"));
     press(&mut app, F(1));
     assert!(screen(&mut app).contains("[x] Dry run"));
-    assert!(!app.config.dry_run);
+    assert!(!app.config.execution.dry_run);
 }
 
 #[test]
@@ -727,7 +727,7 @@ fn switching_keeps_both_drafts_private_until_accepted() {
     press(&mut app, Esc);
     assert!(screen(&mut app).contains("Other.txt"));
     assert_eq!(app.revision, revision);
-    assert!(!app.config.dry_run);
+    assert!(!app.config.execution.dry_run);
     press(&mut app, Enter);
     ready(&mut app);
     assert!(screen(&mut app).contains("other.txt"));

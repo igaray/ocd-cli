@@ -1,7 +1,7 @@
 //! A transactional draft. Editing a field never launches discovery or execution.
 mod browser;
 mod view;
-use super::{Editor, Event, KeyCode, MassRenameArgs, Speaker, ctrl};
+use super::{Editor, Event, KeyCode, MassRenameArgs, ctrl};
 use crate::ocd::{
     options::{Mode, Verbosity},
     ordering::SortBy,
@@ -295,9 +295,9 @@ impl Panel {
             }
             Field::Sort => c.ordering.sort = cycle(&SORTS, c.ordering.sort, back),
             Field::Output => {
-                let level = cycle(&LEVELS, c.verbosity(), back);
-                c.silent = level == Verbosity::Silent;
-                c.verbosity = match level {
+                let level = cycle(&LEVELS, c.output.verbosity(), back);
+                c.output.silent = level == Verbosity::Silent;
+                c.output.verbosity = match level {
                     Verbosity::Silent | Verbosity::Low => 0,
                     Verbosity::Medium => 1,
                     Verbosity::High => 2,
@@ -313,9 +313,9 @@ impl Panel {
     const fn toggle(&mut self) {
         let c = &mut self.draft;
         let flag = match (self.focus, self.check_row) {
-            (Field::Execution, 0) => &mut c.dry_run,
-            (Field::Execution, 1) => &mut c.git,
-            (Field::Execution, 2) => &mut c.undo,
+            (Field::Execution, 0) => &mut c.execution.dry_run,
+            (Field::Execution, 1) => &mut c.execution.git,
+            (Field::Execution, 2) => &mut c.execution.undo,
             (Field::Ordering, 0) => &mut c.ordering.reverse,
             (Field::Ordering, 1) => &mut c.ordering.mix_dirs,
             (Field::Ordering, 2) => &mut c.ordering.lexical,

@@ -71,7 +71,7 @@ impl Snapshot {
 
 pub(super) fn check(plan: &Plan, c: &MassRenameArgs) -> Result<()> {
     preflight::check(plan)?;
-    if c.undo && !c.dry_run && !plan.changes.is_empty() {
+    if c.execution.undo && !c.execution.dry_run && !plan.changes.is_empty() {
         execution::undo_is_possible(plan)?;
     }
     Ok(())
@@ -239,7 +239,7 @@ impl Session {
                 &job.names,
                 |i, path| snapshot.kind(i).context("missing source type")?.name(path),
             )?
-            .with_git(c.git);
+            .with_git(c.execution.git);
         let checked = check(&plan, c);
         result.plan = Some(plan);
         checked

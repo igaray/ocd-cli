@@ -7,6 +7,11 @@ usage:
 	@echo "    build:     build the command"
 	@echo "    install:   build in release mode and install ocd with cargo install"
 	@echo "    uninstall: remove the ocd installed by cargo install"
+	@echo "    fmt:       format the workspace"
+	@echo "    fmt-check: check workspace formatting"
+	@echo "    lint:      run workspace Clippy checks"
+	@echo "    test:      run locked workspace tests"
+	@echo "    check:     check formatting, lint and test"
 	@echo "    coverage:  run workspace tests and write text and HTML coverage reports"
 	@echo "    complexity: rank functions by cognitive complexity"
 
@@ -24,7 +29,22 @@ coverage:
 
 .PHONY: build
 build:
-	cargo build --release
+	cargo build --release --locked
+
+.PHONY: fmt fmt-check lint test check
+fmt:
+	cargo fmt --all
+
+fmt-check:
+	cargo fmt --all --check
+
+lint:
+	cargo lint
+
+test:
+	cargo test --workspace --locked
+
+check: fmt-check lint test
 
 # The workspace root has no package of its own, so cargo install needs the
 # path of the crate that builds the binary.

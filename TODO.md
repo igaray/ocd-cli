@@ -1,9 +1,9 @@
 TODO:
-- big: pattern match, maintenance, tui, id3, elephant, logging
+- big: pattern match, maintenance, tui, id3, elephant
 - MAINTENANCE
-  - [ ] use https://github.com/baoyachi/shadow-rs to remove build time hacks for version string
-  - [ ] use tracing for logging
-    - https://github.com/igaray/ocd-cli/issues/36
+  - [x] Keep Cargo version plus optional Git HEAD; fail builds on parser generation errors.
+  - [x] Share MRN/TSS output and execution flags and add `make check`.
+  - Logging (#36) closed as not planned.
   - DOCUMENT
     - [x] add tested MRN examples to README
       - https://github.com/igaray/ocd-cli/issues/50
@@ -17,7 +17,7 @@ TODO:
     - [x] test the MRN language through parse_program independently of the parser backend.
       - https://github.com/igaray/ocd-cli/issues/49
   - MRN
-    - [ ] move thread rng from pattern_match module to config
+    - [x] Inject random draws through interpreter effects rather than pattern matching
     - [x] implement range checks for index tokens and florbs
     - [x] bug: improve insert error message
       - https://github.com/igaray/ocd-cli/issues/19

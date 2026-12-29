@@ -1,4 +1,4 @@
-use super::{DEPTHS, Editor, Field, LEVELS, MODES, Panel, SORTS, Speaker};
+use super::{DEPTHS, Editor, Field, LEVELS, MODES, Panel, SORTS};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -142,7 +142,7 @@ impl Panel {
             Field::Execution,
             "EXECUTION",
             &["Dry run", "Git", "Undo script"],
-            &[c.dry_run, c.git, c.undo],
+            &[c.execution.dry_run, c.execution.git, c.execution.undo],
         );
         self.group(
             f,
@@ -176,7 +176,7 @@ impl Panel {
             Field::Output,
             "OUTPUT",
             &["Silent", "Normal", "Summary", "Detailed", "Debug"],
-            &LEVELS.map(|v| v == c.verbosity()),
+            &LEVELS.map(|v| v == c.output.verbosity()),
         );
     }
 

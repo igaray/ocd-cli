@@ -4,12 +4,10 @@
 //! common filename manipulation actions.
 
 use crate::ocd::date::{DEFAULT_SOURCES, IMAGE_EXTENSIONS};
-use crate::ocd::execution::Execution;
 use crate::ocd::execution::carry_out;
 use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::mrn::diagnostics::Diagnostic;
 use crate::ocd::mrn::program::Program;
-use crate::ocd::options::Speaker;
 use crate::ocd::output::Output;
 use interpreter::{Interpreter, SystemEffects};
 
@@ -45,7 +43,7 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         .ok_or_else(|| anyhow!("batch mode requires a program"))?;
     let program = parse_program(input).map_err(|d| anyhow!(d.render(input, color_on_stderr())))?;
     validate(config, &program)?;
-    let output = Output::new(config.verbosity());
+    let output = Output::new(config.output.verbosity());
     output.program(&program);
     let mut interpreter = Interpreter {
         output: &output,
@@ -55,12 +53,8 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     let files = discover(config, &mut interpreter, &mut dates)?;
     let plan = interpreter
         .evaluate_at(root(config), &program, files, dates)?
-        .with_git(config.git);
-    let options = Execution {
-        dry_run: config.dry_run,
-        undo: config.undo,
-        yes: config.yes,
-    };
+        .with_git(config.execution.git);
+    let options = config.execution.options();
     carry_out(&plan, &output, options)
 }
 
