@@ -162,8 +162,7 @@ impl Panel {
 
     pub(super) fn input(&mut self, ev: Event, launch: &MassRenameArgs) -> Outcome {
         if self.browser.is_some() {
-            self.browse(ev);
-            return Outcome::Edit;
+            return self.browse(ev);
         }
         if let Event::Key(key) = ev {
             if key.code == KeyCode::Esc {
@@ -203,12 +202,12 @@ impl Panel {
         Outcome::Edit
     }
 
-    fn browse(&mut self, event: Event) {
+    fn browse(&mut self, event: Event) -> Outcome {
         let (Some(browser), Event::Key(key)) = (&mut self.browser, event) else {
-            return;
+            return Outcome::Edit;
         };
         if !self.fits && key.code != KeyCode::Esc {
-            return;
+            return Outcome::Edit;
         }
         match browser.input(key.code) {
             browser::Choice::Stay => {}
@@ -216,9 +215,10 @@ impl Panel {
             browser::Choice::Select(dir) => {
                 self.draft.traversal.dir = dir;
                 self.browser = None;
-                self.focus = Field::Ok;
+                return self.accept();
             }
         }
+        Outcome::Edit
     }
 
     fn accelerate(&mut self, c: char) {

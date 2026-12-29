@@ -501,24 +501,23 @@ fn execution_replaces_only_the_status_row() {
 }
 
 #[test]
-fn directory_selection_is_a_draft_until_accepted() {
-    use super::KeyCode::{Char, End, Enter, Esc, F, Left};
+fn directory_selection_accepts_options_but_navigation_does_not() {
+    use super::KeyCode::{End, Enter, Esc, F, Left};
     let (dir, mut app) = app("s l");
     ready(&mut app);
     let child = dir.path().join("Next");
     std::fs::create_dir(&child).unwrap();
     std::fs::write(child.join("Second.txt"), "test").unwrap();
-    for code in [F(4), Enter, End, Enter, Left, Char(' ')] {
+    for code in [F(4), Enter, End, Enter, Left, Esc] {
         press(&mut app, code);
     }
-    assert!(screen(&mut app).contains("Next"));
+    assert!(screen(&mut app).contains("Options"));
     press(&mut app, Esc);
     assert_eq!(app.config.traversal.dir, dir.path());
     for code in [F(4), Enter, Esc, Enter, End, Enter, Enter] {
         press(&mut app, code);
     }
-    assert_eq!(app.config.traversal.dir, dir.path());
-    press(&mut app, Enter);
+    assert!(app.panel.is_none());
     ready(&mut app);
     assert_eq!(app.config.traversal.dir, child);
     assert!(screen(&mut app).contains("Second.txt"));
@@ -540,7 +539,7 @@ fn completed_plan_stays_read_only_until_a_fresh_scan() {
     app.completed = true;
     assert!(screen(&mut app).contains("DONE"));
     assert!(matches!(app.enter().unwrap(), Action::Stay));
-    for code in [F(4), Enter, End, Char(' '), Enter] {
+    for code in [F(4), Enter, End, Char(' ')] {
         press(&mut app, code);
     }
 
@@ -745,9 +744,26 @@ fn scope_change_clears_suspended_filename_and_browser_survives_help() {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("Select directory"));
-    for code in [End, Char(' '), Enter] {
+    for code in [End, Char(' ')] {
         press(&mut app, code);
     }
     assert!(app.filename.is_none());
     assert_eq!(app.config.traversal.dir, dir.path().join("Next"));
+}
+
+#[test]
+fn selecting_a_folder_validates_the_entire_options_draft() {
+    use super::KeyCode::{BackTab, Char, End, Enter, F, Tab};
+    let (dir, mut app) = app("s l");
+    ready(&mut app);
+    let child = dir.path().join("Next");
+    std::fs::create_dir(&child).unwrap();
+    for code in [F(4), Tab, Char('['), BackTab, Enter, End, Char(' ')] {
+        press(&mut app, code);
+    }
+    assert!(screen(&mut app).contains("ERROR"));
+    assert_eq!(app.config.traversal.dir, dir.path());
+    press(&mut app, super::KeyCode::Backspace);
+    press(&mut app, Enter);
+    assert_eq!(app.config.traversal.dir, child);
 }

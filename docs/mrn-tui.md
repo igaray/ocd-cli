@@ -161,8 +161,9 @@ hidden ones, but does not descend through directory symlink entries.
 | Space | Select the highlighted folder without descending. |
 | Esc | Return to Options without changing the draft directory. |
 
-Selection returns focus to OK. Enter accepts Options and loads the
-preview; another, separate Enter in the main editor is required to apply.
+Selecting a folder accepts the entire Options draft and returns directly
+to the preview. If validation fails, Options stays open at the invalid
+field. Only a separate Enter in the main editor can apply the plan.
 
 ### Keys and validation
 
@@ -295,7 +296,7 @@ APPLYING 12/24   50% ███████████████████�
 
 After a successful rename, DONE keeps the completed comparison on screen.
 Enter cannot repeat it. Use F4 then Enter to browse to another folder,
-Space to select and Enter to accept Options. Review the new preview before
+then Space to select it and close Options. Review the new preview before
 pressing Enter to apply. The program and settings carry over. Ctrl-R or
 editing the program rescans the current folder. Esc exits. Dry runs still
 finish immediately. With undo enabled, move the previous `undo.sh` out of

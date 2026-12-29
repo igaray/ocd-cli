@@ -75,7 +75,7 @@ line becomes a progress bar counting completed changes. Dry runs skip it.
 
 After a successful rename, DONE keeps the completed comparison on screen.
 Enter cannot repeat it. Use F4 then Enter to browse to another folder,
-Space to select and Enter to accept Options. Review the new preview before
+then Space to select it and close Options. Review the new preview before
 pressing Enter to apply. The program and settings carry over. Ctrl-R or
 editing the program rescans the current folder. Esc exits. Dry runs still
 finish immediately. With undo enabled, move the previous `undo.sh` out of
@@ -101,7 +101,8 @@ the working directory before the next run; OCD never overwrites it.
   checkbox and Ctrl-U clears a text field. Focus starts on Directory.
   Enter opens the directory browser. Use Up/Down to highlight folders,
   Enter to descend, Left to go up, Space to select or Esc to go back.
-  Selecting a folder focuses OK; press Enter to update the preview. Press the red letter to focus
+  Selecting a folder accepts the draft and returns to the preview if valid.
+  Press the red letter to focus
   a group (S Selection, T Traversal, E Execution, R Sort, O Ordering, P Output).
   Inside a text field, letters type normally; Alt+letter still jumps to a group. Outside Directory, Enter
   accepts the draft; Esc cancels. Focus RESET and press Space to restore
