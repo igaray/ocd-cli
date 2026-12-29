@@ -90,7 +90,7 @@ suspended session, or use Esc or Ctrl-C to exit.
   and close with Esc or F5. You can edit the program while reading Help.
   Enter cannot execute until you return to the main editor.
 - Up/Down inspect rows; F3 shows full paths. F2 shows the diagnostic
-  or `valid program` after a successful check. Esc closes a dialog. The last valid preview stays visible
+  or `valid program` after a successful check. Esc closes all panels and discards unaccepted drafts. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
 - **[F4 edits the selected filename](#manual-filename-corrections)** (including its extension) before the
   program runs. Enter stages the edit; Esc discards the draft. F3 shows
@@ -104,7 +104,7 @@ suspended session, or use Esc or Ctrl-C to exit.
   Tab/Shift-Tab move between groups, arrows select items, Space toggles a
   checkbox and Ctrl-U clears a text field. Focus starts on Directory.
   Enter opens the directory browser. Use Up/Down to highlight folders,
-  Enter to descend, Left to go up, Space to select or Esc to go back.
+  Enter to descend, Left to go up, Space to select or Esc to cancel Options.
   Selecting a folder accepts the draft and returns to the preview if valid.
   Press the red letter to focus
   a group (S Selection, T Traversal, E Execution, R Sort, O Ordering, P Output).
@@ -569,7 +569,7 @@ there is no per-file override after the last instruction: for example,
 | Action | Effect on staged corrections |
 | --- | --- |
 | Edit or clear the program, change sorting, or edit another file | Keep them attached to the original paths. |
-| Press Esc in F4 | Discard only the current draft; keep the previous correction. |
+| Press Esc in F4 | Discard all open drafts; keep previously staged corrections. |
 | Press Ctrl-R **in F4**, then Enter | Remove the selected correction. |
 | Press Ctrl-R **in the main editor** or change the selection scope | Rescan and clear all corrections. |
 | Exit without applying | Discard all staged corrections. |

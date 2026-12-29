@@ -77,7 +77,6 @@ const DEPTHS: [Traversal; 3] = [Traversal::Current, Traversal::Recursive, Traver
 
 pub(super) enum Outcome {
     Edit,
-    Cancel,
     Accept(Box<MassRenameArgs>),
 }
 
@@ -163,9 +162,6 @@ impl Panel {
             return self.browse(ev);
         }
         if let Event::Key(key) = ev {
-            if key.code == KeyCode::Esc {
-                return Outcome::Cancel;
-            }
             self.error = None;
             match key.code {
                 KeyCode::Char(c) if key.modifiers.contains(super::KeyModifiers::ALT) => {
@@ -204,7 +200,6 @@ impl Panel {
 
         match browser.input(key.code) {
             browser::Choice::Stay => {}
-            browser::Choice::Cancel => self.browser = None,
             browser::Choice::Select(dir) => {
                 self.draft.traversal.dir = dir;
                 self.browser = None;

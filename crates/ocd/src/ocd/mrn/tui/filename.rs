@@ -79,7 +79,6 @@ impl App {
             return;
         };
         match event {
-            Event::Key(key) if key.code == KeyCode::Esc => self.filename = None,
             Event::Key(key) if key.code == KeyCode::Enter => {
                 let name = match panel.validate() {
                     Ok(name) => name,

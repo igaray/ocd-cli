@@ -317,6 +317,9 @@ impl App {
                 },
             );
         }
+        if matches!(event, Event::Key(key) if key.code == KeyCode::Esc) {
+            return Ok(self.escape());
+        }
         if let Event::Key(key) = event
             && let KeyCode::F(number @ 1..=5) = key.code
         {
@@ -326,10 +329,24 @@ impl App {
         self.panel_input(event)
     }
 
+    fn escape(&mut self) -> Action {
+        if self.help.is_none()
+            && self.dialog.is_none()
+            && self.panel.is_none()
+            && self.filename.is_none()
+        {
+            return Action::Quit;
+        }
+        self.help = None;
+        self.dialog = None;
+        self.panel = None;
+        self.filename = None;
+        Action::Stay
+    }
+
     fn panel_input(&mut self, event: Event) -> Result<Action> {
         if let Some(help) = &mut self.help {
             match event {
-                Event::Key(key) if key.code == KeyCode::Esc => self.help = None,
                 Event::Key(key) if key.code == KeyCode::Enter || help.scroll(key) => {}
                 _ => self.edit(event),
             }
@@ -352,7 +369,6 @@ impl App {
         if let Some(panel) = &mut self.panel {
             match panel.input(event, &self.launch) {
                 options::Outcome::Edit => {}
-                options::Outcome::Cancel => self.panel = None,
                 options::Outcome::Accept(next) => {
                     self.saved_panel = self.panel.take();
                     self.accept_options(*next);
@@ -374,7 +390,6 @@ impl App {
                         .saturating_add(1)
                         .min(self.files().len().saturating_sub(1));
                 }
-                KeyCode::Esc => return Ok(Action::Quit),
                 _ if ctrl(k, 'r') => self.refresh(true),
                 _ => self.edit(event),
             }

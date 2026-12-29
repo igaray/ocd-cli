@@ -24,7 +24,6 @@ pub(super) struct Browser {
 
 pub(super) enum Choice {
     Stay,
-    Cancel,
     Select(PathBuf),
 }
 
@@ -82,7 +81,6 @@ impl Browser {
         let last = self.entries.len().saturating_sub(1);
         self.error = None;
         match key {
-            KeyCode::Esc => return Choice::Cancel,
             KeyCode::Char(' ') => return Choice::Select(path),
             KeyCode::Enter if i == 0 => return Choice::Select(path),
             KeyCode::Enter | KeyCode::Right => self.visit(path),

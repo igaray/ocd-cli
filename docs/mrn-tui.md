@@ -76,7 +76,7 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | F5 | Toggle MRN help. |
 | Ctrl-R | Rescan the collection, clearing per-file corrections. |
 | Enter | Apply a ready plan or finish a dry run. |
-| Esc | Close the innermost panel, or leave the editor. |
+| Esc | Close all panels, or leave the editor if none are open. |
 | Ctrl-C | Quit before execution, including from a panel. |
 
 Bracketed paste is one edit. A single trailing LF, CR or CRLF is stripped;
@@ -87,8 +87,8 @@ execution and displays a resize message.
 Press F1–F5 from any panel to switch directly. An unavailable target
 (for example F4 after DONE) leaves the current panel open. Switching
 does not accept, discard or execute edits. F1 and F4 retain their drafts,
-including browser position and token order. Esc closes the foreground
-panel and returns to any suspended draft. Accepting a scope change clears
+including browser position and token order. Esc closes all panels and discards unaccepted drafts, including suspended
+ones. The program, accepted options and staged corrections remain. Accepting a scope change clears
 the old collection's filename draft along with its staged corrections.
 
 ### Panel layout
@@ -111,7 +111,7 @@ the border still fit every line. A scrollbar shows your position.
 
 Type or paste to edit the main program while reading Help. Space inserts
 a space; Home/End move the caret. Enter never applies the plan here.
-F5 or Esc closes Help and returns to any suspended draft.
+F5 toggles Help and can return to a suspended draft. Esc closes all panels.
 
 ### F2 Diagnostics
 
@@ -171,7 +171,7 @@ hidden ones, but does not descend through directory symlink entries.
 | Enter / Right | Open the highlighted folder. Enter on `.` selects the current folder. |
 | Left / Backspace | Go to the parent, highlighting the folder just left. |
 | Space | Select the highlighted folder without descending. |
-| Esc | Return to Options without changing the draft directory. |
+| Esc | Cancel Options and return directly to the main editor. |
 
 Selecting a folder accepts the entire Options draft and returns directly
 to the preview. If validation fails, Options stays open at the invalid

@@ -529,10 +529,9 @@ fn directory_selection_accepts_options_but_navigation_does_not() {
     for code in [F(1), Enter, End, Enter, Left, Esc] {
         press(&mut app, code);
     }
-    assert!(screen(&mut app).contains("Options"));
-    press(&mut app, Esc);
+    assert!(app.panel.is_none());
     assert_eq!(app.config.traversal.dir, dir.path());
-    for code in [F(1), Enter, Esc, Enter, End, Enter, Enter] {
+    for code in [F(1), Enter, End, Enter, Enter] {
         press(&mut app, code);
     }
     assert!(app.panel.is_none());
@@ -724,9 +723,8 @@ fn function_keys_switch_directly_between_panels() {
         );
     }
     press(&mut app, Esc);
-    assert!(screen(&mut app).contains("Edit Filename"));
-    press(&mut app, Esc);
     assert!(app.filename.is_none() && app.panel.is_none());
+    assert!(matches!(app.input(key(Esc)).unwrap(), Action::Quit));
 }
 
 #[test]
@@ -742,12 +740,13 @@ fn switching_keeps_both_drafts_private_until_accepted() {
     assert!(screen(&mut app).contains("valid program"));
     press(&mut app, F(1));
     assert!(screen(&mut app).contains("[x] Dry run"));
-    press(&mut app, Esc);
+    press(&mut app, F(4));
     assert!(screen(&mut app).contains("Other.txt"));
     assert_eq!(app.revision, revision);
     assert!(!app.config.execution.dry_run);
     press(&mut app, Enter);
     ready(&mut app);
+    press(&mut app, Esc);
     assert!(screen(&mut app).contains("other.txt"));
 }
 
@@ -898,4 +897,22 @@ fn help_centers_the_reference_and_keeps_both_bottom_rows() {
         );
         assert!(shown.lines().last().unwrap().contains("› s l"));
     }
+}
+
+#[test]
+fn escape_closes_all_panels_including_suspended_drafts() {
+    use super::KeyCode::{Char, Enter, Esc, F};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    for number in 1..=5 {
+        draft_filename(&mut app, "Other.txt");
+        for code in [F(1), Char('e'), Char(' '), F(number), Esc] {
+            press(&mut app, code);
+        }
+        assert!(app.panel.is_none() && app.filename.is_none());
+        assert!(app.help.is_none() && app.dialog.is_none());
+        assert!(!app.config.execution.dry_run);
+        assert!(app.names.is_empty());
+    }
+    assert!(matches!(app.input(key(Enter)).unwrap(), Action::Apply));
 }
