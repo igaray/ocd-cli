@@ -54,7 +54,7 @@ TODO:
   - [x] review output wrt verbosity levels
     - https://github.com/igaray/ocd-cli/issues/31
   - [x] FEAT prettier interactive reorder
-    - F5 displays stable indexes below selectable tokens.
+    - F4 displays stable indexes below selectable tokens.
   - [ ] FEAT prettier table output
     - https://github.com/igaray/ocd-cli/issues/28
   - [x] FEAT progress bar while renaming in the MRN editor

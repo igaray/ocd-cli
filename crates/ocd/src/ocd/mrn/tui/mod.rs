@@ -105,7 +105,7 @@ enum Draft {
 }
 
 enum Dialog {
-    Paths,
+    Details,
     Diagnostic,
 }
 
@@ -264,7 +264,7 @@ impl App {
 
     fn switch_panel(&mut self, number: u8) {
         match number {
-            1 => {
+            5 => {
                 self.help = if self.help.is_some() {
                     None
                 } else {
@@ -274,8 +274,8 @@ impl App {
                 return;
             }
             2 => self.dialog = Some(Dialog::Diagnostic),
-            3 if self.files().get(self.selected).is_some() => self.dialog = Some(Dialog::Paths),
-            4 => {
+            3 if self.files().get(self.selected).is_some() => self.dialog = Some(Dialog::Details),
+            1 => {
                 self.panel.get_or_insert_with(|| {
                     self.saved_panel
                         .as_ref()
@@ -284,7 +284,7 @@ impl App {
                 self.foreground = Draft::Options;
                 self.dialog = None;
             }
-            5 => {
+            4 => {
                 if self.filename.is_none() {
                     self.open_filename();
                 }

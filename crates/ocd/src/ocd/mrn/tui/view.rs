@@ -121,15 +121,15 @@ impl App {
         ])
         .areas(middle);
         let title = match dialog {
-            Dialog::Paths => "Paths",
-            Dialog::Diagnostic => "Diagnostic",
+            Dialog::Details => "Details",
+            Dialog::Diagnostic => "Diagnostics",
         };
         let block = panel_block(title);
         let inner = block.inner(box_area);
         f.render_widget(Clear, box_area);
         f.render_widget(block, box_area);
         match dialog {
-            Dialog::Paths => self.paths(f, inner),
+            Dialog::Details => self.paths(f, inner),
             Dialog::Diagnostic => {
                 if let Some(problem) = self.diagnostic() {
                     problem.draw(f, inner, &self.editor.text);

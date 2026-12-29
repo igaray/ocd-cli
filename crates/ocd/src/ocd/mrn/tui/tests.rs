@@ -217,7 +217,7 @@ fn screen(app: &mut App) -> String {
 fn path_dialog_aligns_current_and_retained_names() {
     let (_dir, mut app) = app("s u");
     ready(&mut app);
-    app.dialog = Some(super::Dialog::Paths);
+    app.dialog = Some(super::Dialog::Details);
     let shown = screen(&mut app);
     assert!(shown.contains("Original    Example.txt"));
     assert!(shown.contains("Final       EXAMPLE.txt"));
@@ -293,7 +293,7 @@ fn panel_closes_without_altering_program_or_preview() {
     ready(&mut app);
     press(&mut app, Left);
     let revision = app.revision;
-    press(&mut app, F(4));
+    press(&mut app, F(1));
     let shown = screen(&mut app);
     assert!(shown.contains("Directory"));
     assert!(!shown.contains("Directory    ["));
@@ -314,7 +314,7 @@ fn disabling_dry_run_and_enabling_undo_keeps_the_reviewed_plan() {
     ready(&mut app);
     let original = app.pair(app.files().first().unwrap());
     let revision = app.revision;
-    press(&mut app, F(4));
+    press(&mut app, F(1));
     press(&mut app, Char('e'));
     for code in [Char(' '), Down, Down, Char(' '), Enter] {
         press(&mut app, code);
@@ -331,13 +331,13 @@ fn invalid_filter_stays_in_draft_and_disabled_controls_are_skipped() {
     use super::KeyCode::{Char, Enter, Esc, F, Tab};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    for code in [F(4), Tab, Char('['), Enter] {
+    for code in [F(1), Tab, Char('['), Enter] {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("ERROR"));
     assert!(app.config.glob.is_none());
     press(&mut app, Esc);
-    press(&mut app, F(4));
+    press(&mut app, F(1));
     press(&mut app, Tab);
     app.input(Event::Paste("*.txt".into())).unwrap();
     tabs(&mut app, 3);
@@ -353,13 +353,13 @@ fn reset_is_a_draft_until_accepted_and_restores_launch_options() {
     use super::KeyCode::{BackTab, Char, Enter, Esc, F};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    press(&mut app, F(4));
+    press(&mut app, F(1));
     press(&mut app, Char('e'));
     press(&mut app, Char(' '));
     press(&mut app, Enter);
     assert!(app.config.execution.dry_run);
     for action in [Esc, Enter] {
-        for code in [F(4), BackTab, Char(' ')] {
+        for code in [F(1), BackTab, Char(' ')] {
             press(&mut app, code);
         }
         assert!(app.config.execution.dry_run);
@@ -373,7 +373,7 @@ fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
     use super::KeyCode::{Down, Enter, F, Up};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    press(&mut app, F(4));
+    press(&mut app, F(1));
     tabs(&mut app, 2);
     app.input(Event::Paste(".txt,JPG".into())).unwrap();
     tabs(&mut app, 1);
@@ -390,7 +390,7 @@ fn depth_must_be_positive_and_inactive_extensions_survive_reopening() {
     ready(&mut app);
     assert_eq!(app.config.extensions, Vec::<String>::new());
     assert_eq!(app.config.traversal.max_depth.unwrap().get(), 2);
-    press(&mut app, F(4));
+    press(&mut app, F(1));
     tabs(&mut app, 2);
     press(&mut app, Up);
     press(&mut app, Enter);
@@ -404,7 +404,7 @@ fn letters_are_literal_in_fields_and_jump_to_groups_elsewhere() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
     for code in [
-        F(4),
+        F(1),
         Tab,
         Tab,
         Char('s'),
@@ -429,7 +429,7 @@ fn enter_accepts_even_when_reset_has_focus() {
     use super::KeyCode::{Char, Enter, F, Right, Tab};
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    for code in [F(4), Char('e'), Char(' '), Char('p'), Tab, Right, Enter] {
+    for code in [F(1), Char('e'), Char(' '), Char('p'), Tab, Right, Enter] {
         press(&mut app, code);
     }
     assert!(app.panel.is_none());
@@ -442,12 +442,12 @@ fn help_scrolls_without_editing_or_applying_the_program() {
     let (_dir, mut app) = app("s u");
     ready(&mut app);
     let revision = app.revision;
-    press(&mut app, F(1));
+    press(&mut app, F(5));
     assert!(screen(&mut app).contains("MRN INSTRUCTIONS"));
     press(&mut app, PageDown);
     assert!(screen(&mut app).contains("PATTERNS"));
     press(&mut app, End);
-    assert!(screen(&mut app).contains("REORDER IN F5"));
+    assert!(screen(&mut app).contains("REORDER IN F4"));
     press(&mut app, Home);
     assert!(screen(&mut app).contains("MRN INSTRUCTIONS"));
     press(&mut app, Enter);
@@ -462,11 +462,11 @@ fn help_scrolls_without_editing_or_applying_the_program() {
 fn help_returns_to_the_options_draft() {
     use super::KeyCode::{Char, F};
     let (_dir, mut app) = app("s u");
-    for code in [F(4), Char('e'), Char(' '), F(1)] {
+    for code in [F(1), Char('e'), Char(' '), F(5)] {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("MRN Help"));
-    press(&mut app, F(1));
+    press(&mut app, F(5));
     assert!(screen(&mut app).contains("[x] Dry run"));
     assert!(!app.config.execution.dry_run);
 }
@@ -510,13 +510,13 @@ fn directory_selection_accepts_options_but_navigation_does_not() {
     let child = dir.path().join("Next");
     std::fs::create_dir(&child).unwrap();
     std::fs::write(child.join("Second.txt"), "test").unwrap();
-    for code in [F(4), Enter, End, Enter, Left, Esc] {
+    for code in [F(1), Enter, End, Enter, Left, Esc] {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("Options"));
     press(&mut app, Esc);
     assert_eq!(app.config.traversal.dir, dir.path());
-    for code in [F(4), Enter, Esc, Enter, End, Enter, Enter] {
+    for code in [F(1), Enter, Esc, Enter, End, Enter, Enter] {
         press(&mut app, code);
     }
     assert!(app.panel.is_none());
@@ -541,7 +541,7 @@ fn completed_plan_stays_read_only_until_a_fresh_scan() {
     app.completed = true;
     assert!(screen(&mut app).contains("DONE"));
     assert!(matches!(app.enter().unwrap(), Action::Stay));
-    for code in [F(4), Enter, End, Char(' ')] {
+    for code in [F(1), Enter, End, Char(' ')] {
         press(&mut app, code);
     }
 
@@ -558,8 +558,8 @@ fn filename_key(app: &mut App, c: char, modifiers: super::KeyModifiers) {
 }
 
 fn draft_filename(app: &mut App, text: &str) {
-    press(app, super::KeyCode::F(5));
-    assert!(screen(app).contains("Edit filename"));
+    press(app, super::KeyCode::F(4));
+    assert!(screen(app).contains("Edit Filename"));
     filename_key(app, 'u', super::KeyModifiers::CONTROL);
     app.input(Event::Paste(text.into())).unwrap();
 }
@@ -601,7 +601,7 @@ fn filename_only_edits_support_readline_and_reset() {
     ready(&mut app);
     assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "clair.txt");
     assert!(matches!(app.enter().unwrap(), Action::Apply));
-    press(&mut app, F(5));
+    press(&mut app, F(4));
     assert!(screen(&mut app).contains("clair.txt"));
     filename_key(&mut app, 'r', M::CONTROL);
     press(&mut app, Enter);
@@ -641,7 +641,7 @@ fn filename_collision_blocks_execution_and_rescan_discards_corrections() {
 }
 
 #[test]
-fn f5_syncs_indexes_and_tokens_before_staging() {
+fn f4_syncs_indexes_and_tokens_before_staging() {
     use super::{
         KeyCode::{BackTab, Enter, Left, Tab},
         KeyModifiers as M,
@@ -691,15 +691,15 @@ fn function_keys_switch_directly_between_panels() {
     let (_dir, mut app) = app("s z");
     ready(&mut app);
     for (number, title) in [
-        (1, "MRN Help"),
-        (2, "Diagnostic"),
-        (3, "Paths"),
-        (4, "Options"),
-        (5, "Edit filename"),
-        (1, "MRN Help"),
-        (3, "Paths"),
-        (2, "Diagnostic"),
-        (4, "Options"),
+        (5, "MRN Help"),
+        (2, "Diagnostics"),
+        (3, "Details"),
+        (1, "Options"),
+        (4, "Edit Filename"),
+        (5, "MRN Help"),
+        (3, "Details"),
+        (2, "Diagnostics"),
+        (1, "Options"),
     ] {
         press(&mut app, F(number));
         assert!(
@@ -708,7 +708,7 @@ fn function_keys_switch_directly_between_panels() {
         );
     }
     press(&mut app, Esc);
-    assert!(screen(&mut app).contains("Edit filename"));
+    assert!(screen(&mut app).contains("Edit Filename"));
     press(&mut app, Esc);
     assert!(app.filename.is_none() && app.panel.is_none());
 }
@@ -720,11 +720,11 @@ fn switching_keeps_both_drafts_private_until_accepted() {
     ready(&mut app);
     let revision = app.revision;
     draft_filename(&mut app, "Other.txt");
-    for code in [F(4), Char('e'), Char(' '), F(3), F(5), F(2)] {
+    for code in [F(1), Char('e'), Char(' '), F(3), F(4), F(2)] {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("valid program"));
-    press(&mut app, F(4));
+    press(&mut app, F(1));
     assert!(screen(&mut app).contains("[x] Dry run"));
     press(&mut app, Esc);
     assert!(screen(&mut app).contains("Other.txt"));
@@ -742,7 +742,7 @@ fn scope_change_clears_suspended_filename_and_browser_survives_help() {
     std::fs::create_dir(dir.path().join("Next")).unwrap();
     ready(&mut app);
     draft_filename(&mut app, "Old.txt");
-    for code in [F(4), Enter, F(1), F(4)] {
+    for code in [F(1), Enter, F(5), F(1)] {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("Select directory"));
@@ -760,7 +760,7 @@ fn selecting_a_folder_validates_the_entire_options_draft() {
     ready(&mut app);
     let child = dir.path().join("Next");
     std::fs::create_dir(&child).unwrap();
-    for code in [F(4), Tab, Char('['), BackTab, Enter, End, Char(' ')] {
+    for code in [F(1), Tab, Char('['), BackTab, Enter, End, Char(' ')] {
         press(&mut app, code);
     }
     assert!(screen(&mut app).contains("ERROR"));
@@ -771,7 +771,7 @@ fn selecting_a_folder_validates_the_entire_options_draft() {
 }
 
 #[test]
-fn f5_keeps_directory_semantics_after_editing_and_resetting() {
+fn f4_keeps_directory_semantics_after_editing_and_resetting() {
     use super::KeyCode::{Enter, F};
     let (dir, mut app) = app("s l,em 'mp4'");
     let source = dir.path().join("Cap. 1");
@@ -779,7 +779,7 @@ fn f5_keeps_directory_semantics_after_editing_and_resetting() {
     app.config.mode = crate::ocd::options::Mode::All;
     app.refresh(true);
     ready(&mut app);
-    press(&mut app, F(5));
+    press(&mut app, F(4));
     assert!(screen(&mut app).contains("1 2 3 4"));
     filename_key(&mut app, 'r', super::KeyModifiers::CONTROL);
     assert!(screen(&mut app).contains("1 2 3 4"));
@@ -796,7 +796,7 @@ fn f5_keeps_directory_semantics_after_editing_and_resetting() {
 fn details_and_diagnostics_center_their_titles_in_the_border() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    for (key, title) in [(2, "Diagnostic"), (3, "Paths")] {
+    for (key, title) in [(2, "Diagnostics"), (3, "Details")] {
         press(&mut app, super::KeyCode::F(key));
         let shown = screen(&mut app);
         let line = shown.lines().find(|row| row.contains(title)).unwrap();

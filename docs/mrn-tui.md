@@ -42,7 +42,7 @@ a program and are now equivalent. Without either flag, nonterminal stdin
 or stdout produces an error, not an automatic batch run. In the TUI,
 `--yes` never authorizes execution and `--silent` affects reporting, not
 the display. The former `o` instruction and its prompts have been removed;
-use [F5](#f5-edit-filename-and-reorder) for individual exceptions instead.
+use [F4](#f4-edit-filename-and-reorder) for individual exceptions instead.
 
 The TUI uses the [MRN language](../README.md) without the shell's outer
 quotes. Standalone `ocd tss` is unchanged. In MRN, `tss` is a files-only
@@ -69,11 +69,11 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | Printable characters, including `?` and `q` | Insert into the program. |
 | Left/Right, Home/End, Backspace/Delete | Move or edit the caret without splitting a UTF-8 character. |
 | Up/Down | Inspect rows without moving the program caret. |
-| F1 | Toggle MRN help. |
+| F1 | Edit options and browse directories. |
 | F2 | Show the current diagnostic or validation status. |
 | F3 | Inspect the selected paths. |
-| F4 | Edit options and browse directories. |
-| F5 | Correct or reorder the selected input filename. |
+| F4 | Correct or reorder the selected input filename. |
+| F5 | Toggle MRN help. |
 | Ctrl-R | Rescan the collection, clearing per-file corrections. |
 | Enter | Apply a ready plan or finish a dry run. |
 | Esc | Close the innermost panel, or leave the editor. |
@@ -85,20 +85,20 @@ holding Enter cannot submit a plan. A screen too small to review disables
 execution and displays a resize message.
 
 Press F1–F5 from any panel to switch directly. An unavailable target
-(for example F5 after DONE) leaves the current panel open. Switching
-does not accept, discard or execute edits. F4 and F5 retain their drafts,
+(for example F4 after DONE) leaves the current panel open. Switching
+does not accept, discard or execute edits. F1 and F4 retain their drafts,
 including browser position and token order. Esc closes the foreground
 panel and returns to any suspended draft. Accepting a scope change clears
 the old collection's filename draft along with its staged corrections.
 
-### F1 Help
+### F5 Help
 
 The scrollable reference covers instructions, case and separator operands,
-match patterns, captures, generators, date folders and F5 editing. Use
-Up/Down, Page Up/Down, Space to page forward, or Home/End. F1 or Esc
+match patterns, captures, generators, date folders and F4 editing. Use
+Up/Down, Page Up/Down, Space to page forward, or Home/End. F5 or Esc
 returns to the same draft, including when opened inside Options.
 
-### F2 Diagnostic
+### F2 Diagnostics
 
 F2 shows `checking program` while evaluation is pending, then `valid program`
 if the check succeeds. For invalid rules it shows the relevant
@@ -107,7 +107,7 @@ The excerpt accounts for display widths and clips long rules around the
 error. The TUI omits the CLI's source header, line numbers and offsets.
 Planning failures and conflicts also appear here, even for off-screen rows.
 
-### F3 Paths
+### F3 Details
 
 Inspect unclipped relative paths with aligned labels and wrapped values.
 An Edited row appears only for a staged correction. Last valid identifies
@@ -119,7 +119,7 @@ Edited      Trip-7.jpg
 Final       7 Trip.jpg
 ```
 
-## F4 Options
+## F1 Options
 
 One centered panel replaces separate scope and sort dialogs. It needs at
 least 78 × 22 cells. Directory is a selector; Filter and Extensions are
@@ -200,7 +200,7 @@ in the main preview.
 - **Output:** changes affect the report only. Cancel or an unchanged draft
   leaves the preview alone.
 
-## F5 Edit filename and reorder
+## F4 Edit filename and reorder
 
 Open the selected input basename, including its extension, in a single-line
 editor. Enter stages a correction; Esc discards this draft. Ctrl-R inside
@@ -249,7 +249,7 @@ alone.
 
 ### How corrections enter the interpreter
 
-F5 edits the input to instruction one, regardless of when the user types
+F4 edits the input to instruction one, regardless of when the user types
 the program. It reopens the staged basename, not the last preview. There
 is no post-program override. See the [worked example and correction
 lifetime](../README.md#manual-filename-corrections).
@@ -263,7 +263,7 @@ lifetime](../README.md#manual-filename-corrections).
 | `{sha}`, EXIF and filesystem date lookup | Original physical source, never a proposed path. |
 | Execution and undo | One original-to-final move per changed source; the journal reverses completed moves. |
 
-A changed F5 submission invalidates the current preview. Each evaluation
+A changed F4 submission invalidates the current preview. Each evaluation
 starts afresh, applying each instruction to the ordered collection before
 moving to the next instruction. Never feed the previous preview back into
 the interpreter. For example, with `p 'Track {N}' 'Song {sng,2}'`:
@@ -322,7 +322,7 @@ APPLYING 12/24   50% ███████████████████�
 ### Continue with another folder
 
 After a successful rename, DONE keeps the completed comparison on screen.
-Enter cannot repeat it. Use F4 then Enter to browse to another folder,
+Enter cannot repeat it. Use F1 then Enter to browse to another folder,
 then Space to select it and close Options. Review the new preview before
 pressing Enter to apply. The program and settings carry over. Ctrl-R or
 editing the program rescans the current folder. Esc exits. Dry runs still
@@ -356,7 +356,7 @@ are already implemented.
 ### Program editing, completion and contextual help
 
 Extend Readline shortcuts to the main program and make cursor movement and
-deletion grapheme-aware. Consider argument hints, contextual F1 help,
+deletion grapheme-aware. Consider argument hints, contextual F5 help,
 mnemonic completion and templates with Tab stops. Show ambiguous choices
 without modifying text. Respect quoted commas and generators such as
 `{sng10+2,3}`; never insert punctuation during ordinary typing.
@@ -365,7 +365,7 @@ without modifying text. Respect quoted commas and generators such as
 
 Consider a named `--glob` for launching without a positional program; reject
 two glob sources. Add directory completion, filter history and optional sort
-shortcuts using the same F4 settings. Anchor the inspected row by source
+shortcuts using the same F1 settings. Anchor the inspected row by source
 across sorting and refresh. Allow individual exclusions without hiding rows:
 recompute numbering for included sources, but treat excluded paths as
 occupied. Track exclusions by exact source within a root and clear them
@@ -392,7 +392,7 @@ automatic reuse of permutations are not planned.
 ### Copy command, history and presets
 
 Export a shell-quoted equivalent batch command for reproducible programs
-and options. Explain when F5 corrections, exclusions or random values cannot
+and options. Explain when F4 corrections, exclusions or random values cannot
 be reproduced by that command. Consider saved presets, program history
 and undo/redo for text edits separately from filesystem undo.
 

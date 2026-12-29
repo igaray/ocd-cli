@@ -74,7 +74,7 @@ Even with `--yes`, the editor waits for Enter. During execution the status
 line becomes a progress bar counting completed changes. Dry runs skip it.
 
 After a successful rename, DONE keeps the completed comparison on screen.
-Enter cannot repeat it. Use F4 then Enter to browse to another folder,
+Enter cannot repeat it. Use F1 then Enter to browse to another folder,
 then Space to select it and close Options. Review the new preview before
 pressing Enter to apply. The program and settings carry over. Ctrl-R or
 editing the program rescans the current folder. Esc exits. Dry runs still
@@ -82,13 +82,13 @@ finish immediately. With undo enabled, move the previous `undo.sh` out of
 the working directory before the next run; OCD never overwrites it.
 
 - Press F1–F5 to switch panels directly without accepting pending edits.
-- **F1 opens the MRN reference**, including match patterns, captures and
+- **F5 opens the MRN reference**, including match patterns, captures and
   generators. Scroll with arrows or Page Up/Down, jump with Home/End and
-  close with Esc or F1. Help also works inside Options.
+  close with Esc or F5. Help also works inside Options.
 - Up/Down inspect rows; F3 shows full paths. F2 shows the diagnostic
   or `valid program` after a successful check. Esc closes a dialog. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
-- **[F5 edits the selected filename](#manual-filename-corrections)** (including its extension) before the
+- **[F4 edits the selected filename](#manual-filename-corrections)** (including its extension) before the
   program runs. Enter stages the edit; Esc discards the draft. F3 shows
   original, edited and final names. Only Enter in the main editor applies
   the reviewed plan. An empty program can apply filename edits alone.
@@ -96,7 +96,7 @@ the working directory before the next run; OCD never overwrites it.
   changing the selection scope clears them.
   Tab cycles through filename, tokens and indexes; Shift-Tab goes back.
   See [Interactive reorder](#interactive-reorder) for the controls.
-- **F4 opens Options** for selection, traversal, sorting, execution and output.
+- **F1 opens Options** for selection, traversal, sorting, execution and output.
   Tab/Shift-Tab move between groups, arrows select items, Space toggles a
   checkbox and Ctrl-U clears a text field. Focus starts on Directory.
   Enter opens the directory browser. Use Up/Down to highlight folders,
@@ -107,7 +107,7 @@ the working directory before the next run; OCD never overwrites it.
   Inside a text field, letters type normally; Alt+letter still jumps to a group. Outside Directory, Enter
   accepts the draft; Esc cancels. Focus RESET and press Space to restore
   launch settings in the draft only.
-- To go from preview to execution, open F4, turn off Dry run, enable Undo
+- To go from preview to execution, open F1, turn off Dry run, enable Undo
   script and press Enter. **Accepting options never executes the plan.**
   Review the filenames and press Enter again in the main editor to apply.
 - Ctrl-R rescans the current selection.
@@ -533,20 +533,20 @@ ocd mrn --noui --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
 
 ### Manual filename corrections
 
-**F5 changes the input to the program, not its output.** You can correct a
+**F4 changes the input to the program, not its output.** You can correct a
 filename first or wait until the preview reveals an exception. Either way,
-F5 opens the last staged correction for that source, or its original name
+F4 opens the last staged correction for that source, or its original name
 if you haven't edited it. It never opens the transformed result.
 
 ```text
-Original on disk → F5 correction (if any) → MRN program → Final preview
+Original on disk → F4 correction (if any) → MRN program → Final preview
 ```
 
 For example, type `p '{X} - {N}' '{2} - {1}'`. The middle file below
-doesn't match. Select it, press F5, enter `Cowboy Bebop - 03.mkv` and
+doesn't match. Select it, press F4, enter `Cowboy Bebop - 03.mkv` and
 press Enter to stage the correction. F3 shows all three names for that row.
 
-| Original | F5 correction | Final preview |
+| Original | F4 correction | Final preview |
 | --- | --- | --- |
 | `Cowboy Bebop - 02.mkv` | — | `02 - Cowboy Bebop.mkv` |
 | `Cowboy Bebop Episode Three.mkv` | `Cowboy Bebop - 03.mkv` | `03 - Cowboy Bebop.mkv` |
@@ -565,8 +565,8 @@ there is no per-file override after the last instruction: for example,
 | Action | Effect on staged corrections |
 | --- | --- |
 | Edit or clear the program, change sorting, or edit another file | Keep them attached to the original paths. |
-| Press Esc in F5 | Discard only the current draft; keep the previous correction. |
-| Press Ctrl-R **in F5**, then Enter | Remove the selected correction. |
+| Press Esc in F4 | Discard only the current draft; keep the previous correction. |
+| Press Ctrl-R **in F4**, then Enter | Remove the selected correction. |
 | Press Ctrl-R **in the main editor** or change the selection scope | Rescan and clear all corrections. |
 | Exit without applying | Discard all staged corrections. |
 
@@ -577,7 +577,7 @@ to `NEW-Song.mp3`. Review or clear the program before applying again.
 
 ### Interactive reorder
 
-Press F5 on an entry, then Tab to focus **Reorder**. Directories use the
+Press F4 on an entry, then Tab to focus **Reorder**. Directories use the
 whole name; for files the final extension
 stays outside the token list. Each run of letters and digits is one token;
 each separator is a separate token. A space is displayed as `␠`.

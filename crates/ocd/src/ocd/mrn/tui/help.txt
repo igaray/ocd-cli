@@ -75,14 +75,14 @@ tss does not reorder files. Its position matters:
 tss p,d 0 9,s l u    20240229 Summer Trip.jpg -> 2024-02-29/summer_trip.jpg
 
 EDIT ONE FILENAME
-F5 edits the selected basename before any rules run. Enter stages it;
+F4 edits the selected basename before any rules run. Enter stages it;
 Esc cancels. Ctrl-R here in the filename editor restores the original.
 F3 shows the correction. Main-editor Ctrl-R or a scope change clears edits.
 Ctrl-A/E start/end    Ctrl-B/F back/forward    Alt-B/F previous/next word
 Ctrl-U/K cut to start/end    Ctrl-W cut previous word    Ctrl-Y paste cut
 Ctrl-H/D delete before/at cursor    Alt-D cut through next word
 
-REORDER IN F5
+REORDER IN F4
 Tab: filename, tokens, indexes. Shift-Tab goes back. Enter stages, Esc cancels.
 Left/Right focus a token. Home/End focus first/last. Ctrl-Left/Right shift
 one place. Ctrl-Shift-Left/Right move to the start/end. Spaces appear as ␠.

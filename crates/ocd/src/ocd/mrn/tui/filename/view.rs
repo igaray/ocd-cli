@@ -38,7 +38,7 @@ impl Filename {
         let [name, reorder, error, ok] =
             Layout::vertical([3, 6, 1, 1].map(Constraint::Length)).areas(area);
         let active = self.focus == Focus::Filename;
-        let block = border("Edit filename", active);
+        let block = border("Edit Filename", active);
         draw_input(f, block.inner(name), &self.editor, active);
         f.render_widget(block, name);
         let block = border("Reorder", !active);
