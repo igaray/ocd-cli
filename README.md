@@ -88,7 +88,7 @@ the working directory before the next run; OCD never overwrites it.
 - Up/Down inspect rows; F3 shows full paths. Press F2 on ERROR for the
   diagnostic. Esc closes a dialog. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
-- **F5 edits the selected filename** (including its extension) before the
+- **[F5 edits the selected filename](#manual-filename-corrections)** (including its extension) before the
   program runs. Enter stages the edit; Esc discards the draft. F3 shows
   original, edited and final names. Only Enter in the main editor applies
   the reviewed plan. An empty program can apply filename edits alone.
@@ -530,6 +530,50 @@ keeps its image defaults, hidden-file exclusions and `--source` option.
 ocd mrn --noui --dry-run --extensions jpg,jpeg "tss e p,p '{D} {X}' '{2}',s l u,em 'jpg'"
 ocd mrn --noui --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
 ```
+
+### Manual filename corrections
+
+**F5 changes the input to the program, not its output.** You can correct a
+filename first or wait until the preview reveals an exception. Either way,
+F5 opens the last staged correction for that source, or its original name
+if you haven't edited it. It never opens the transformed result.
+
+```text
+Original on disk → F5 correction (if any) → MRN program → Final preview
+```
+
+For example, type `p '{X} - {N}' '{2} - {1}'`. The middle file below
+doesn't match. Select it, press F5, enter `Cowboy Bebop - 03.mkv` and
+press Enter to stage the correction. F3 shows all three names for that row.
+
+| Original | F5 correction | Final preview |
+| --- | --- | --- |
+| `Cowboy Bebop - 02.mkv` | — | `02 - Cowboy Bebop.mkv` |
+| `Cowboy Bebop Episode Three.mkv` | `Cowboy Bebop - 03.mkv` | `03 - Cowboy Bebop.mkv` |
+| `Cowboy Bebop - 04.mkv` | — | `04 - Cowboy Bebop.mkv` |
+
+Staging a correction reruns the whole program over the collection. If a
+file now matches a pattern containing `{sng}`, later matches can receive
+different numbers. Review the other rows before pressing **Enter in the
+main editor**. That moves each changed source directly to its final path.
+The intermediate name is never written, and undo restores the original.
+
+With an empty program, corrections alone form the plan. With a program,
+there is no per-file override after the last instruction: for example,
+`s l` will lowercase a corrected stem too.
+
+| Action | Effect on staged corrections |
+| --- | --- |
+| Edit or clear the program, change sorting, or edit another file | Keep them attached to the original paths. |
+| Press Esc in F5 | Discard only the current draft; keep the previous correction. |
+| Press Ctrl-R **in F5**, then Enter | Remove the selected correction. |
+| Press Ctrl-R **in the main editor** or change the selection scope | Rescan and clear all corrections. |
+| Exit without applying | Discard all staged corrections. |
+
+After a successful rename, DONE prevents another Enter from repeating it.
+Rescan to edit the new names. **The program is still in the editor**:
+`i 0 'NEW-'` would now preview `NEW-NEW-Song.mp3` for a file just renamed
+to `NEW-Song.mp3`. Review or clear the program before applying again.
 
 ### Interactive reorder
 

@@ -226,13 +226,6 @@ rewrite the indexes and both methods update the filename live. Invalid or
 empty orders keep the last valid result but block OK. Editing the filename
 directly rebuilds the tokens. Enter activates OK from any area.
 
-Corrections belong to original source paths, not row numbers. They survive
-program edits and sorting, but a rescan (including scope changes) clears them.
-Selection, ordering, file reads and undo use the original files. A corrected
-name seeds the interpreter before the first instruction. For example, edit
-`odd.jpg` to `Trip-7.jpg` and run `p '{A}-{N}' '{2} {1}'`: only the move
-from `odd.jpg` to `7 Trip.jpg` is planned. No intermediate file is written.
-
 ```text
 ╭────────────── Edit filename ──────────────╮
 │ › Trip-07.jpg                            │
@@ -252,6 +245,38 @@ index are highlighted together. Both text fields support the editing
 bindings above. The panel requires 24 × 11 cells. A correction must be
 a single filename, not a path. An empty main program can apply corrections
 alone.
+
+### How corrections enter the interpreter
+
+F5 edits the input to instruction one, regardless of when the user types
+the program. It reopens the staged basename, not the last preview. There
+is no post-program override. See the [worked example and correction
+lifetime](../README.md#manual-filename-corrections).
+
+| Operation | Source of the name or data |
+| --- | --- |
+| Discovery, glob and extension filtering, sorting (including Created) | Original paths and metadata, before corrections. |
+| Initial working name | Staged basename keyed by original path, otherwise the original basename. The original entry type determines whether to split off an extension. |
+| Text rules and pattern matching | Current working stem, including all preceding edits. |
+| `tss p` | Current working filename, then any assigned date folder and original ancestors. |
+| `{sha}`, EXIF and filesystem date lookup | Original physical source, never a proposed path. |
+| Execution and undo | One original-to-final move per changed source; the journal reverses completed moves. |
+
+A changed F5 submission invalidates the current preview. Each evaluation
+starts afresh, applying each instruction to the ordered collection before
+moving to the next instruction. Never feed the previous preview back into
+the interpreter. For example, with `p 'Track {N}' 'Song {sng,2}'`:
+
+| Source in collection order | Before correction | After correcting `Track 03x.mp3` to `Track 03.mp3` |
+| --- | --- | --- |
+| `Track 01.mp3` | `Song 01.mp3` | `Song 01.mp3` |
+| `Track 02.mp3` | `Song 02.mp3` | `Song 02.mp3` |
+| `Track 03x.mp3` | `Track 03x.mp3` | `Song 03.mp3` |
+| `Track 04.mp3` | `Song 03.mp3` | `Song 04.mp3` |
+
+The third source now consumes a sequence number. The fourth destination
+changes even though its source and position did not. The entire resulting
+plan must pass preflight again, including collisions outside the viewport.
 
 ## Preview, execution and safety
 
