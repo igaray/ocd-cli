@@ -84,6 +84,13 @@ other control characters and multiline input are rejected. Pasting or
 holding Enter cannot submit a plan. A screen too small to review disables
 execution and displays a resize message.
 
+Press F1–F5 from any panel to switch directly. An unavailable target
+(for example F2 without an error) leaves the current panel open. Switching
+does not accept, discard or execute edits. F4 and F5 retain their drafts,
+including browser position and token order. Esc closes the foreground
+panel and returns to any suspended draft. Accepting a scope change clears
+the old collection's filename draft along with its staged corrections.
+
 ### F1 Help
 
 The scrollable reference covers instructions, case and separator operands,

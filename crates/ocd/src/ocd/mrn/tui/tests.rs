@@ -683,3 +683,71 @@ fn invalid_order_cannot_stage_the_previous_result() {
     press(&mut app, Esc);
     assert!(app.names.is_empty());
 }
+
+#[test]
+fn function_keys_switch_directly_between_panels() {
+    use super::KeyCode::{Esc, F};
+    let (_dir, mut app) = app("s z");
+    ready(&mut app);
+    for (number, title) in [
+        (1, "MRN Help"),
+        (2, "Error"),
+        (3, "Paths"),
+        (4, "Options"),
+        (5, "Edit filename"),
+        (1, "MRN Help"),
+        (3, "Paths"),
+        (2, "Error"),
+        (4, "Options"),
+    ] {
+        press(&mut app, F(number));
+        assert!(
+            screen(&mut app).contains(title),
+            "F{number}: expected {title}"
+        );
+    }
+    press(&mut app, Esc);
+    assert!(screen(&mut app).contains("Edit filename"));
+    press(&mut app, Esc);
+    assert!(app.filename.is_none() && app.panel.is_none());
+}
+
+#[test]
+fn switching_keeps_both_drafts_private_until_accepted() {
+    use super::KeyCode::{Char, Enter, Esc, F};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    let revision = app.revision;
+    draft_filename(&mut app, "Other.txt");
+    for code in [F(4), Char('e'), Char(' '), F(3), F(5), F(2)] {
+        press(&mut app, code);
+    }
+    assert!(screen(&mut app).contains("Other.txt"));
+    press(&mut app, F(4));
+    assert!(screen(&mut app).contains("[x] Dry run"));
+    press(&mut app, Esc);
+    assert!(screen(&mut app).contains("Other.txt"));
+    assert_eq!(app.revision, revision);
+    assert!(!app.config.dry_run);
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert!(screen(&mut app).contains("other.txt"));
+}
+
+#[test]
+fn scope_change_clears_suspended_filename_and_browser_survives_help() {
+    use super::KeyCode::{Char, End, Enter, F};
+    let (dir, mut app) = app("");
+    std::fs::create_dir(dir.path().join("Next")).unwrap();
+    ready(&mut app);
+    draft_filename(&mut app, "Old.txt");
+    for code in [F(4), Enter, F(1), F(4)] {
+        press(&mut app, code);
+    }
+    assert!(screen(&mut app).contains("Select directory"));
+    for code in [End, Char(' '), Enter] {
+        press(&mut app, code);
+    }
+    assert!(app.filename.is_none());
+    assert_eq!(app.config.traversal.dir, dir.path().join("Next"));
+}

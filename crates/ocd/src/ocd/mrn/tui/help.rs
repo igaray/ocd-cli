@@ -17,26 +17,12 @@ pub(super) struct Help {
     limit: usize,
 }
 
-pub(super) fn handle(panel: &mut Option<Help>, event: &Event) -> bool {
-    if let Some(help) = panel {
-        if !help.handle(event) {
-            *panel = None;
-        }
-        return true;
-    }
-    if matches!(event, Event::Key(key) if key.code == KeyCode::F(1)) {
-        *panel = Some(Help::default());
-        return true;
-    }
-    false
-}
-
 impl Help {
-    fn handle(&mut self, event: &Event) -> bool {
+    pub(super) fn handle(&mut self, event: &Event) -> bool {
         let Event::Key(key) = event else { return true };
         let page = self.height.saturating_sub(1).max(1);
         self.offset = match key.code {
-            KeyCode::Esc | KeyCode::F(1) => return false,
+            KeyCode::Esc => return false,
             KeyCode::Up => self.offset.saturating_sub(1),
             KeyCode::Down => self.offset.saturating_add(1),
             KeyCode::PageUp => self.offset.saturating_sub(page),

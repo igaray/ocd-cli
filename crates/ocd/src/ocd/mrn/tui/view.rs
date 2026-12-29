@@ -289,20 +289,26 @@ impl App {
         } else {
             f.render_widget("Resize to review", bar);
         }
-        if let Some(dialog) = &self.dialog {
-            self.dialog(f, rows, dialog);
-        }
         draw_input(
             f,
             input,
             &self.editor,
-            self.panel.is_none() && self.help.is_none() && self.filename.is_none(),
+            self.panel.is_none()
+                && self.help.is_none()
+                && self.filename.is_none()
+                && self.dialog.is_none(),
         );
         if let Some(help) = &mut self.help {
             help.draw(f);
             return;
         }
-        if let Some(panel) = &mut self.filename {
+        if let Some(dialog) = &self.dialog {
+            self.dialog(f, rows, dialog);
+            return;
+        }
+        if self.filename_active()
+            && let Some(panel) = &mut self.filename
+        {
             panel.draw(f);
             return;
         }

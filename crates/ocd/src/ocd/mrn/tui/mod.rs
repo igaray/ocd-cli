@@ -99,6 +99,11 @@ enum Action {
     Quit,
     Apply,
 }
+enum Draft {
+    Options,
+    Filename,
+}
+
 enum Dialog {
     Paths,
     Error,
@@ -110,6 +115,7 @@ struct App {
     filename: Option<filename::Filename>,
     help: Option<help::Help>,
     panel: Option<options::Panel>,
+    foreground: Draft,
     saved_panel: Option<options::Panel>,
     recheck: bool,
     config: MassRenameArgs,
@@ -136,6 +142,7 @@ impl App {
             filename: None,
             help: None,
             panel: None,
+            foreground: Draft::Options,
             saved_panel: None,
             recheck: false,
             config: c.clone(),
@@ -166,6 +173,7 @@ impl App {
         self.message = None;
         self.revision = self.revision.wrapping_add(1);
         if rescan {
+            self.filename = None;
             self.names = filename::Names::default();
             self.last_good = None;
             self.sources = None;
@@ -245,14 +253,73 @@ impl App {
         p.plan = Some(plan);
     }
 
+    // Read-only views replace each other. Both editors can retain drafts,
+    // but only the foreground editor receives keys or draws a cursor.
+    const fn filename_active(&self) -> bool {
+        self.filename.is_some()
+            && (self.panel.is_none() || matches!(self.foreground, Draft::Filename))
+    }
+
+    fn switch_panel(&mut self, number: u8) {
+        match number {
+            1 => {
+                self.help = if self.help.is_some() {
+                    None
+                } else {
+                    Some(help::Help::default())
+                };
+                self.dialog = None;
+                return;
+            }
+            2 if self.diagnostic().is_some() => self.dialog = Some(Dialog::Error),
+            3 if self.files().get(self.selected).is_some() => self.dialog = Some(Dialog::Paths),
+            4 => {
+                self.panel.get_or_insert_with(|| {
+                    self.saved_panel
+                        .as_ref()
+                        .map_or_else(|| options::Panel::new(&self.config), options::Panel::reopen)
+                });
+                self.foreground = Draft::Options;
+                self.dialog = None;
+            }
+            5 => {
+                if self.filename.is_none() {
+                    self.open_filename();
+                }
+                if self.filename.is_none() {
+                    return;
+                }
+                self.foreground = Draft::Filename;
+                self.dialog = None;
+            }
+            _ => return,
+        }
+        self.help = None;
+    }
+
     fn input(&mut self, event: Event) -> Result<Action> {
         if matches!(event, Event::Key(key) if ctrl(key, 'c')) {
             return Ok(Action::Quit);
         }
-        if help::handle(&mut self.help, &event) {
+        if let Event::Key(key) = event
+            && let KeyCode::F(number @ 1..=5) = key.code
+        {
+            self.switch_panel(number);
             return Ok(Action::Stay);
         }
-        if self.filename.is_some() {
+        if let Some(help) = &mut self.help {
+            if !help.handle(&event) {
+                self.help = None;
+            }
+            return Ok(Action::Stay);
+        }
+        if self.dialog.is_some() {
+            if matches!(event, Event::Key(_)) {
+                self.dialog = None;
+            }
+            return Ok(Action::Stay);
+        }
+        if self.filename_active() {
             self.filename_input(event);
             return Ok(Action::Stay);
         }
@@ -267,19 +334,11 @@ impl App {
             }
             return Ok(Action::Stay);
         }
-        if self.dialog.is_some() && matches!(event, Event::Paste(_)) {
-            return Ok(Action::Stay);
-        }
+        self.main_input(event)
+    }
+
+    fn main_input(&mut self, event: Event) -> Result<Action> {
         if let Event::Key(k) = event {
-            if k.code == KeyCode::F(2) && self.diagnostic().is_some() {
-                self.dialog = Some(Dialog::Error);
-            }
-            if k.code == KeyCode::F(2) {
-                return Ok(Action::Stay);
-            }
-            if self.dialog.take().is_some() {
-                return Ok(Action::Stay);
-            }
             match k.code {
                 KeyCode::Enter => return self.enter(),
                 KeyCode::Up => self.selected = self.selected.saturating_sub(1),
@@ -290,15 +349,6 @@ impl App {
                         .min(self.files().len().saturating_sub(1));
                 }
                 KeyCode::Esc => return Ok(Action::Quit),
-                KeyCode::F(5) => self.open_filename(),
-                KeyCode::F(3) => self.dialog = Some(Dialog::Paths),
-                KeyCode::F(4) => {
-                    self.panel =
-                        Some(self.saved_panel.as_ref().map_or_else(
-                            || options::Panel::new(&self.config),
-                            options::Panel::reopen,
-                        ));
-                }
                 _ if ctrl(k, 'r') => self.refresh(true),
                 _ => self.edit(event),
             }

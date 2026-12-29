@@ -81,6 +81,7 @@ editing the program rescans the current folder. Esc exits. Dry runs still
 finish immediately. With undo enabled, move the previous `undo.sh` out of
 the working directory before the next run; OCD never overwrites it.
 
+- Press F1–F5 to switch panels directly without accepting pending edits.
 - **F1 opens the MRN reference**, including match patterns, captures and
   generators. Scroll with arrows or Page Up/Down, jump with Home/End and
   close with Esc or F1. Help also works inside Options.
