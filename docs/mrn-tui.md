@@ -18,10 +18,11 @@ screen, but ERROR blocks execution. Finish with ` s u` to replace spaces
 with underscores. No Enter is needed to refresh the preview.
 
 ```text
-› 1 Hello World.TXT                  │ hello_world.TXT
-  2 My Notes.txt                     │ my_notes.txt
-  3 archive.zip                      │ archive.zip
-                                     │
+╭────────────────────────────────────┬───────────────────────────────────╮
+│› 1 Hello World.TXT                 │ hello_world.TXT                   │
+│  2 My Notes.txt                    │ my_notes.txt                      │
+│  3 archive.zip                     │ archive.zip                       │
+╰────────────────────────────────────┴───────────────────────────────────╯
 STATUS: READY    CHANGES: 2    FILE                  DRY SORT: EXT ↑    ./photos
 › s l,r s u
 ```
@@ -95,9 +96,9 @@ the old collection's filename draft along with its staged corrections.
 
 Minimum terminal size: 72 × 20. Smaller screens display the current and
 minimum dimensions. Esc or Ctrl-C quits; resizing restores the draft.
-The bottom two rows always show status and program. Panels start two
-rows from the top with one-column side margins, except that Options
-is horizontally centered. Diagnostics
+The bottom two rows always show status and program. The listings share a rounded frame and center divider. All panels start
+immediately below the top border, inside the frame. Options is horizontally
+centered; the others use the full interior width. Diagnostics
 and Details fit their contents; Up/Down scroll overflow. The directory
 browser uses the full available panel area.
 

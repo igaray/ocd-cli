@@ -46,6 +46,19 @@ fn safe(s: &str) -> String {
     result
 }
 
+fn listing_frame(f: &mut Frame, area: Rect) -> (Rect, Rect) {
+    let frame = Block::bordered().border_type(BorderType::Rounded);
+    let inner = frame.inner(area);
+    f.render_widget(frame, area);
+    let [left, right] = Layout::horizontal([Constraint::Percentage(50); 2]).areas(inner);
+    if !right.is_empty() {
+        for (y, junction) in [(area.y, "┬"), (area.bottom().saturating_sub(1), "┴")] {
+            f.render_widget(junction, Rect::new(right.x, y, 1, 1));
+        }
+    }
+    (left, right)
+}
+
 impl App {
     pub(super) fn files(&self) -> &[PathBuf] {
         self.sources.as_ref().map_or(&[], |s| s.files.as_slice())
@@ -76,8 +89,8 @@ impl App {
     }
 
     fn rows(&self, f: &mut Frame, area: Rect) {
-        let [left, right] = Layout::horizontal([Constraint::Percentage(50); 2]).areas(area);
-        let height = usize::from(area.height);
+        let (left, right) = listing_frame(f, area);
+        let height = usize::from(left.height);
         let start = self.selected.saturating_add(1).saturating_sub(height);
         let width = self.files().len().to_string().len();
         let mut originals = Vec::new();

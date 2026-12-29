@@ -857,16 +857,16 @@ fn wide_dialogs_keep_their_anchors_and_fit_content() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
     for (code, top, height, width) in [
-        (F(2), 2, 3, 118),
-        (F(3), 2, 4, 118),
-        (F(4), 2, 11, 118),
-        (F(1), 2, 16, 70),
-        (Enter, 2, 36, 118),
+        (F(2), 1, 3, 118),
+        (F(3), 1, 4, 118),
+        (F(4), 1, 11, 118),
+        (F(1), 1, 16, 70),
+        (Enter, 1, 36, 118),
     ] {
         press(&mut app, code);
         let shown = sized(&mut app, 120, 40);
         let border = shown.lines().nth(top).unwrap();
-        let start = border.find('╭').unwrap();
+        let start = border.chars().position(|c| c == '╭').unwrap();
         assert_eq!(start, (120 - width) / 2);
         assert_eq!(border.chars().skip(start).take(width).last(), Some('╮'));
         if code != F(4) {
@@ -883,10 +883,10 @@ fn help_centers_the_reference_and_keeps_both_bottom_rows() {
     for (width, height, start) in [(72, 20, 2), (120, 40, 24)] {
         let shown = sized(&mut app, width, height);
         assert_eq!(
-            shown.lines().nth(3).unwrap().chars().position(|c| c == 'M'),
+            shown.lines().nth(2).unwrap().chars().position(|c| c == 'M'),
             Some(start)
         );
-        assert!(shown.lines().nth(2).unwrap().contains("MRN Help"));
+        assert!(shown.lines().nth(1).unwrap().contains("MRN Help"));
         assert!(
             shown
                 .lines()
@@ -915,4 +915,26 @@ fn escape_closes_all_panels_including_suspended_drafts() {
         assert!(app.names.is_empty());
     }
     assert!(matches!(app.input(key(Enter)).unwrap(), Action::Apply));
+}
+
+#[test]
+fn listing_frame_encloses_both_columns_and_keeps_the_footer_outside() {
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    let shown = sized(&mut app, 72, 20);
+    let mut lines = shown.lines();
+    assert_eq!(
+        lines.next().unwrap(),
+        format!("╭{}┬{}╮", "─".repeat(35), "─".repeat(34))
+    );
+    for row in lines.by_ref().take(16) {
+        assert!(row.starts_with('│') && row.ends_with('│'));
+        assert_eq!(row.chars().nth(36), Some('│'));
+    }
+    assert_eq!(
+        lines.next().unwrap(),
+        format!("╰{}┴{}╯", "─".repeat(35), "─".repeat(34))
+    );
+    assert!(lines.next().unwrap().starts_with("STATUS:"));
+    assert!(lines.next().unwrap().starts_with("› s l"));
 }

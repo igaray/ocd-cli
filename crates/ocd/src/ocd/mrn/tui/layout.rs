@@ -5,10 +5,11 @@ pub(super) const fn supported(screen: Rect) -> bool {
     screen.width >= 72 && screen.height >= 20
 }
 
+// Inside the listing border, above the status and program rows.
 pub(super) const fn full(screen: Rect) -> Rect {
     Rect::new(
         screen.x.saturating_add(1),
-        screen.y.saturating_add(2),
+        screen.y.saturating_add(1),
         screen.width.saturating_sub(2),
         screen.height.saturating_sub(4),
     )
