@@ -109,3 +109,21 @@ fn silent_still_refuses_an_unsafe_plan() {
         .stderr(predicate::str::contains("unsafe plan"));
     assert_eq!(listing(&dir), ["a.txt", "b.txt"]);
 }
+
+#[test]
+fn dry_run_overrides_execution_flags_for_both_commands() {
+    for (command, file, rules) in [
+        ("mrn", "A.txt", &["s l"][..]),
+        ("tss", "20240229.jpg", &[][..]),
+    ] {
+        let dir = tree(&[file]);
+        ocd(&dir)
+            .args([command, "--dry-run", "-u", "--git", "--yes", "-v"])
+            .args(rules)
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("1 action planned."))
+            .stderr("");
+        assert_eq!(listing(&dir), [file]);
+    }
+}

@@ -1,4 +1,4 @@
-//! Option types shared by the subcommands: [`Mode`], [`Verbosity`] and [`Speaker`].
+//! Option types shared by the subcommands: [`Mode`], [`Verbosity`] and [`OutputArgs`].
 
 use clap::ValueEnum;
 use std::fmt;
@@ -38,17 +38,53 @@ impl fmt::Display for Verbosity {
     }
 }
 
-pub const VERBOSITY_HELP: &str = "Show a short plan by default. -v adds a summary, -vv shows details,\n-vvv or more also sends diagnostics to stderr.";
-pub const SILENT_HELP: &str = "Suppress plans and debug output, not prompts, warnings or errors.";
+/// Presentation controls shared by MRN and TSS.
+#[derive(Clone, Debug, clap::Args)]
+pub(super) struct OutputArgs {
+    /// Show a short plan by default. -v adds a summary, -vv shows details,
+    /// -vvv or more also sends diagnostics to stderr.
+    #[arg(short = 'v', action = clap::ArgAction::Count, verbatim_doc_comment)]
+    verbosity: u8,
 
-pub trait Speaker {
-    /// Default implementation:
-    /// ```
-    /// impl Speaker for TimeStampSortArgs {
-    ///     fn verbosity(self: &Self) -> Verbosity {
-    ///         crate::ocd::options::Verbosity::new(self.silent, self.verbosity)
-    ///     }
-    /// }
-    /// ```
-    fn verbosity(&self) -> Verbosity;
+    #[arg(
+        long,
+        help = "Suppress plans and debug output, not prompts, warnings or errors."
+    )]
+    silent: bool,
+}
+
+impl OutputArgs {
+    pub(super) const fn verbosity(&self) -> Verbosity {
+        Verbosity::new(self.silent, self.verbosity)
+    }
+}
+
+/// CLI controls for planning Git moves and carrying out a reviewed plan.
+#[derive(Clone, Debug, clap::Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent command-line flags"
+)]
+pub(super) struct ExecutionArgs {
+    #[arg(long, help = "Preview the plan without changing the filesystem.")]
+    dry_run: bool,
+
+    #[arg(short = 'u', long, help = "Create undo script.")]
+    undo: bool,
+
+    #[arg(long, help = "Do not ask for confirmation.")]
+    yes: bool,
+
+    #[arg(long, help = "Rename files by calling `git mv`.")]
+    pub(super) git: bool,
+}
+
+impl ExecutionArgs {
+    pub(super) const fn options(&self) -> super::execution::Execution {
+        super::execution::Execution {
+            dry_run: self.dry_run,
+            undo: self.undo,
+            yes: self.yes,
+        }
+    }
 }

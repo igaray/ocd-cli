@@ -647,7 +647,8 @@ and failure behavior are documented in
 The repository is a Cargo workspace: `crates/ocd` builds the `ocd` binary and
 `crates/dlurl` is the library behind `ocd pkb dlurl`. Lints, formatting, the
 pinned toolchain and dependency versions are set once at the workspace root and
-apply to every crate.
+apply to every crate. Run `make check` for the first three checks below, or
+use `make fmt` to apply formatting.
 
 ```sh
 cargo fmt --all --check

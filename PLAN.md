@@ -27,7 +27,7 @@ no TODO section; the backlog is in `TODO.md`. Phase 5 addresses the MRN document
 | [#31](https://github.com/igaray/ocd-cli/issues/31) | Review output wrt verbosity levels | Phase 4, done in PR #62 |
 | [#32](https://github.com/igaray/ocd-cli/issues/32) | Refactor case commands | Phase 7A, PR #64 |
 | [#33](https://github.com/igaray/ocd-cli/issues/33) | Fix multiple periods in filename | Phase 2, done in PR #60 |
-| [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Phase 7C |
+| [#36](https://github.com/igaray/ocd-cli/issues/36) | Use tracing | Closed (not planned) |
 | [#37](https://github.com/igaray/ocd-cli/issues/37) | Improve ea | Phase 2, done in PR #60 |
 | [#38](https://github.com/igaray/ocd-cli/issues/38) | Refactor replace | Phase 7A, PR #64 |
 | [#43](https://github.com/igaray/ocd-cli/issues/43) | Setup CI coverage | Phase 5, done in PR #63 |
@@ -369,14 +369,6 @@ can be single-quoted literal text or a separator: d (dash), p (period),
 s (space), u (underscore). Compact forms such as `rdp` become `r d p`;
 there are no aliases. Equal operands are valid no-ops.
 
-### #36 — Use tracing
-
-`tracing` is already a dependency but unused. Decide between:
-
-- use it for structured diagnostics and for a future TUI subscriber; or
-- remove it and close #36 until a concrete structured-logging consumer exists.
-
-Do not keep an unused dependency indefinitely.
 
 ### Phase 7B — Interpreter and testability (done)
 
@@ -420,18 +412,17 @@ Keep both commands. Each sub-phase gets its own PR and review.
    Repeated instructions assign from the same root without reordering or
    resetting sequence counters. No directory instruction family.
 
-### Maintenance items without open issues
+## Phase 7D — Infrastructure and maintenance (done)
 
-- Decide whether replacing the custom git-version build logic with `shadow-rs`
-  is worth a dependency. The minimal alternative is to make `build.rs` handle
-  missing git/non-repository builds with `unknown` and fail clearly on LALRPOP
-  errors.
-- Pin wildcard dependencies to the versions in `Cargo.lock`; preserve the lock
-  file and remove only dependencies proven unused after the #36 decision.
-- Add optional test/lint Make targets, and `undo.sh` to `.gitignore`.
-- Deduplicate MRN/TSS Clap fields only after #47 is decided; otherwise this
-  refactor creates avoidable churn.
-- Delete obsolete commented-out implementations when touching their functions.
+- Fail the build on parser generation errors. Keep the package version plus
+  Git HEAD when available, falling back to the package version outside Git.
+  Use Cargo directly instead of adding shadow-rs.
+- Audit dependencies without unrelated upgrades. Wildcard versions are
+  already gone. #36 is closed without introducing logging infrastructure.
+- Share MRN/TSS output and execution arguments, keeping selection defaults
+  separate and the execution layer independent of Clap.
+- Add local validation targets, ignore generated undo scripts and reconcile
+  the backlog. Remove stale comments when touching related code.
 
 ## Phase 8 — Separate product features
 

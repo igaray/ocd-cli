@@ -10,22 +10,21 @@ license = "MIT"
 repository = "https://github.com/igaray/ocd-cli"
 
 [workspace.dependencies]
-indexmap = "2"
-dlurl = { path = "crates/dlurl" }
-
 anyhow = "1"
 ariadne = "0.6"
 assert_cmd = "2"
 assert_fs = "1"
 chrono = "0.4"
-clap = { version = "4", features = ["derive", "cargo"] }
+clap = { version = "4", features = ["derive"] }
 dateparser = "0.2"
 dialoguer = "0.11"
+dlurl = { path = "crates/dlurl" }
 encoding_rs = "0.8"
 futures = "0.3.31"
 glob = "0.3"
 html2md = "0.2"
 httpdate = "1"
+indexmap = "2"
 indicatif = "0.18.2"
 kamadak-exif = "0.6"
 lalrpop = { version = "0.22", features = ["lexer"] }
