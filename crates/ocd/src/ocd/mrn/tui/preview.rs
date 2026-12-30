@@ -240,7 +240,7 @@ impl Session {
         let plan = interpreter.evaluate_with_names(
             root(c),
             &program,
-            snapshot.files.clone(),
+            snapshot.files.iter().cloned().enumerate(),
             dates,
             &job.names,
             |i, path| snapshot.kind(i).context("missing source type")?.name(path),

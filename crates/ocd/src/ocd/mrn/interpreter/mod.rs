@@ -88,9 +88,14 @@ impl Interpreter<'_> {
         files: Vec<PathBuf>,
         dates: Dates,
     ) -> Result<Plan> {
-        self.evaluate_with_names(root, program, files, dates, &HashMap::new(), |_, source| {
-            Kind::from_directory(source.is_dir()).name(source)
-        })
+        self.evaluate_with_names(
+            root,
+            program,
+            files.into_iter().enumerate(),
+            dates,
+            &HashMap::new(),
+            |_, source| Kind::from_directory(source.is_dir()).name(source),
+        )
     }
 
     /// Corrections seed the working name, never the physical source or collection order.
@@ -98,7 +103,7 @@ impl Interpreter<'_> {
         &mut self,
         root: &Path,
         program: &Program,
-        files: Vec<PathBuf>,
+        files: impl Iterator<Item = (usize, PathBuf)>,
         mut dates: Dates,
         names: &HashMap<PathBuf, Name>,
         original: impl Fn(usize, &Path) -> Result<Name>,
@@ -110,26 +115,31 @@ impl Interpreter<'_> {
                 .instructions()
                 .iter()
                 .all(|rule| matches!(rule, Instruction::DateSort(_)));
-        let mut working = Vec::with_capacity(files.len());
-        for (index, source) in files.into_iter().enumerate() {
-            working.push(WorkingFile {
-                name: match names.get(&source) {
-                    Some(name) => Some(name.clone()),
-                    None if date_only
-                        || (program.instructions().is_empty() && !names.is_empty()) =>
-                    {
-                        None
-                    }
-                    None => Some(original(index, &source)?),
+        let mut working = Vec::with_capacity(files.size_hint().0);
+        // Preserve snapshot indexes even when the caller omits rows.
+        for (index, source) in files {
+            working.push((
+                index,
+                WorkingFile {
+                    name: match names.get(&source) {
+                        Some(name) => Some(name.clone()),
+                        None if date_only
+                            || (program.instructions().is_empty() && !names.is_empty()) =>
+                        {
+                            None
+                        }
+                        None => Some(original(index, &source)?),
+                    },
+                    folder: None,
+                    digest: None,
+                    source,
                 },
-                folder: None,
-                digest: None,
-                source,
-            });
+            ));
         }
         for (step, instruction) in program.instructions().iter().enumerate() {
             let mut matched = 0;
-            for (index, file) in working.iter_mut().enumerate() {
+            for (index, file) in &mut working {
+                let index = *index;
                 self.effects.begin_file(step, index);
                 let result = self.apply_instruction(
                     root,
@@ -143,7 +153,7 @@ impl Interpreter<'_> {
             }
         }
         let mut plan = Plan::new();
-        for file in working {
+        for (_, file) in working {
             file.finish(root, &mut plan)?;
         }
         Ok(plan)

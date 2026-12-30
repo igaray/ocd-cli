@@ -348,7 +348,7 @@ fn corrected_name_precedes_patterns_but_preserves_physical_source() {
     .evaluate_with_names(
         std::path::Path::new("."),
         &program,
-        vec![original.clone()],
+        std::iter::once((0, original.clone())),
         super::Dates::default(),
         &names,
         |_, path| super::Name::of(path),
