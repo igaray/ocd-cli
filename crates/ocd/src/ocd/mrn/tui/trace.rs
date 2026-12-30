@@ -20,6 +20,8 @@ pub(super) struct Table {
     rows: Vec<(String, Style)>,
     pub offset: usize,
     pub page: usize,
+    cursor: Option<usize>,
+    pub reveal: Option<usize>,
 }
 
 impl App {
@@ -117,13 +119,24 @@ impl App {
                 selected: Some(self.selected),
                 rows,
                 offset: 0,
-                page: 0,
+                ..Table::default()
             };
         }
         if self.trace.rows.is_empty() {
             return;
         }
-        self.trace.draw(lines, width, program, &self.editor.text);
+        let cursor = self.editor.cursor;
+        let active = program
+            .spans
+            .iter()
+            .position(|span| cursor <= span.end)
+            .or_else(|| program.spans.len().checked_sub(1));
+        self.trace
+            .draw(lines, width, program, &self.editor.text, active);
+        if self.trace.cursor == Some(cursor) || self.diagnostic().is_some() {
+            self.trace.reveal = None;
+        }
+        self.trace.cursor = Some(cursor);
     }
 }
 
@@ -134,6 +147,7 @@ impl Table {
         width: usize,
         program: &Program,
         text: &str,
+        active: Option<usize>,
     ) {
         let digits = program.spans.len().to_string().len();
         let column = program
@@ -160,6 +174,13 @@ impl Table {
         let initial = self.rows.len().saturating_sub(program.spans.len());
         for (i, (path, style)) in self.rows.iter().enumerate() {
             let step = i.checked_sub(initial);
+            let focused = step.is_some() && step == active;
+            let emphasis = if focused {
+                self.reveal = Some(lines.len());
+                Style::new().reversed()
+            } else {
+                Style::new()
+            };
             let number = step.map_or_else(String::new, |n| n.saturating_add(1).to_string());
             let label = step
                 .and_then(|n| program.spans.get(n))
@@ -168,15 +189,24 @@ impl Table {
             let mut parts = wrap_line(label.to_owned(), column).into_iter();
             let first = parts.next().unwrap_or_default().to_string();
             lines.push(Line::from(vec![
-                Span::raw(format!("{number:>digits$}  {}  ", padded(first, column))),
-                Span::styled(window(path, self.offset, room), *style),
+                Span::styled(
+                    format!("{number:>digits$}  {}  ", padded(first, column)),
+                    emphasis,
+                ),
+                Span::styled(
+                    window(
+                        path,
+                        self.offset.min(path.width().saturating_sub(room)),
+                        room,
+                    ),
+                    *style,
+                ),
             ]));
             for part in parts {
-                lines.push(Line::from(format!(
-                    "{}{}",
-                    " ".repeat(digits.saturating_add(2)),
-                    part
-                )));
+                lines.push(
+                    Line::from(format!("{}{}", " ".repeat(digits.saturating_add(2)), part))
+                        .style(emphasis),
+                );
             }
         }
     }

@@ -1036,3 +1036,23 @@ fn diagnostics_edit_navigate_scroll_and_never_execute() {
     press(&mut app, F(2));
     assert!(app.dialog.is_none());
 }
+
+#[test]
+fn trace_follows_the_caret_without_resubmitting_or_overriding_manual_scrolling() {
+    use super::KeyCode::{F, Home, Left, PageDown};
+    let (_dir, mut app) = app(&"s l,".repeat(24));
+    ready(&mut app);
+    let revision = app.revision;
+    press(&mut app, F(2));
+    assert!(sized(&mut app, 72, 20).contains("24  s l"));
+    press(&mut app, Home);
+    assert!(sized(&mut app, 72, 20).contains("Original"));
+    press(&mut app, PageDown);
+    assert!(!sized(&mut app, 72, 20).contains("Original"));
+    app.input(Event::Key(super::KeyEvent::new(
+        Left,
+        super::KeyModifiers::CONTROL,
+    )))
+    .unwrap();
+    assert_eq!(app.revision, revision);
+}

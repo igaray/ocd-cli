@@ -284,8 +284,8 @@ impl App {
                 return;
             }
             2 => {
-                self.dialog =
-                    (!matches!(self.dialog, Some(Dialog::Diagnostic))).then_some(Dialog::Diagnostic)
+                self.dialog = (!matches!(self.dialog, Some(Dialog::Diagnostic)))
+                    .then_some(Dialog::Diagnostic);
             }
             3 if self.files().get(self.selected).is_some() => self.dialog = Some(Dialog::Details),
             1 => {

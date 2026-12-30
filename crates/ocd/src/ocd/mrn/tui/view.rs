@@ -157,6 +157,12 @@ impl App {
             .saturating_sub(usize::from(area.height.saturating_sub(2)));
         let page = usize::from(area.height.saturating_sub(2));
         self.trace.page = page;
+        if let Some(row) = self.trace.reveal.take() {
+            self.dialog_offset = self
+                .dialog_offset
+                .min(if row < page { 0 } else { row })
+                .max(row.saturating_add(1).saturating_sub(page));
+        }
         let offset = self.dialog_offset.min(limit);
         self.dialog_offset = offset;
         f.render_widget(
