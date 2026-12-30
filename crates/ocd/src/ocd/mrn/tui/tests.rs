@@ -1410,7 +1410,13 @@ fn listing_marks_changed_unchanged_and_excluded_without_hiding_rows() {
     let shown = screen(&mut app);
     assert!(shown.contains("│● 1 Example.txt"));
     assert!(shown.contains("│○ 2 zulu.txt"));
+    assert!(!shown.contains("╰─ ⊘"));
     exclude(&mut app);
+    assert!(
+        sized(&mut app, 72, 20)
+            .lines()
+            .any(|l| l.starts_with("╰─ ⊘ 1 ") && l.contains(" 1/2 ─┴"))
+    );
     let shown = screen(&mut app);
     assert!(
         shown

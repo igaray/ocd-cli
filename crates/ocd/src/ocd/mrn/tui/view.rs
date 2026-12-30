@@ -106,6 +106,14 @@ impl App {
                 ),
             );
         }
+        if !self.excluded.is_empty() {
+            let count = format!(" ⊘ {} ", self.excluded.len());
+            let available = left.width.saturating_sub(width.saturating_add(3));
+            f.render_widget(
+                count,
+                Rect::new(left.x.saturating_add(1), left.bottom(), available, 1),
+            );
+        }
         let height = usize::from(left.height);
         let start = self.first;
         let width = self.files().len().to_string().len();
