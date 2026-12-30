@@ -52,7 +52,8 @@ Comma<T>: Vec<T> = {
     }
 };
 
-pub Program = Comma<Operation>;
+pub Program = Comma<Located>;
+Located: (Instruction, std::ops::Range<usize>) = <l:@L> <op:Operation> <r:@R> => (op, l..r);
 
 Separator: Separator = {
     "d" => Separator::Dash,

@@ -5,15 +5,41 @@ use crate::ocd::mrn::pattern_match::match_pattern::MatchPattern;
 use std::fmt::Debug;
 
 #[derive(Debug)]
-pub struct Program(Vec<Instruction>);
+pub struct Program {
+    instructions: Vec<Instruction>,
+    pub(super) spans: Vec<std::ops::Range<usize>>,
+    pub(super) instruction_width: usize,
+}
 
 impl Program {
     pub const fn new(instructions: Vec<Instruction>) -> Self {
-        Self(instructions)
+        Self {
+            instructions,
+            spans: Vec::new(),
+            instruction_width: 0,
+        }
+    }
+
+    pub(super) fn parsed(
+        text: &str,
+        operations: Vec<(Instruction, std::ops::Range<usize>)>,
+    ) -> Self {
+        let (instructions, spans): (_, Vec<_>) = operations.into_iter().unzip();
+        let instruction_width = spans
+            .iter()
+            .filter_map(|span| text.get(span.clone()))
+            .map(unicode_width::UnicodeWidthStr::width)
+            .max()
+            .unwrap_or_default();
+        Self {
+            instructions,
+            spans,
+            instruction_width,
+        }
     }
 
     pub const fn instructions(&self) -> &Vec<Instruction> {
-        &self.0
+        &self.instructions
     }
 }
 

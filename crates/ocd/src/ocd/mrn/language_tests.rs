@@ -274,3 +274,18 @@ fn date_sort_accepts_every_ordered_subset_and_resets_at_commas() {
         ],
     );
 }
+
+#[test]
+fn instruction_spans_preserve_original_spacing_and_quoted_commas() {
+    let text = " s l , r  '界,' '_' ,";
+    let program = super::parse_program(text).unwrap();
+    assert_eq!(
+        program
+            .spans
+            .iter()
+            .map(|r| text.get(r.clone()).unwrap())
+            .collect::<Vec<_>>(),
+        ["s l", "r  '界,' '_'"]
+    );
+    assert_eq!(program.instruction_width, 12);
+}

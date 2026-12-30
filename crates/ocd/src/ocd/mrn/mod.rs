@@ -121,7 +121,7 @@ fn parse_program(input: &str) -> Result<Program, Diagnostic> {
     let lexer = crate::ocd::mrn::lalrpop::mrn_lexer::Lexer::new(input);
     let parser = crate::ocd::mrn::lalrpop::mrn_parser::ProgramParser::new();
     match parser.parse(lexer) {
-        Ok(instructions) => Ok(Program::new(instructions)),
+        Ok(instructions) => Ok(Program::parsed(input, instructions)),
         Err(error) => Err(Diagnostic::of(input, error)),
     }
 }
