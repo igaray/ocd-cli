@@ -123,14 +123,26 @@ impl App {
             } else {
                 Style::new()
             };
+            let excluded = self.excluded.contains(super::source_key(path));
+            let base = if excluded { base.dim() } else { base };
             let result = if changed { base.green() } else { base };
-            originals.push(Line::styled(
-                padded(
-                    format!("  {:>width$} {a}", i.saturating_add(1)),
-                    usize::from(left.width),
+            let marker = if excluded {
+                "⊘"
+            } else if changed {
+                "●"
+            } else {
+                "○"
+            };
+            originals.push(Line::from(vec![
+                Span::styled(marker, result),
+                Span::styled(
+                    padded(
+                        format!(" {:>width$} {a}", i.saturating_add(1)),
+                        usize::from(left.width.saturating_sub(1)),
+                    ),
+                    base,
                 ),
-                base,
-            ));
+            ]));
             finals.push(Line::from(vec![
                 Span::raw("│"),
                 Span::styled(

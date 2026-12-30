@@ -1400,3 +1400,22 @@ fn exclusions_suspend_staged_corrections_and_reset_after_done() {
     ready(&mut app);
     assert!(app.excluded.is_empty());
 }
+
+#[test]
+fn listing_marks_changed_unchanged_and_excluded_without_hiding_rows() {
+    let (dir, mut app) = app("s l");
+    fs::write(dir.path().join("zulu.txt"), "").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    let shown = screen(&mut app);
+    assert!(shown.contains("│● 1 Example.txt"));
+    assert!(shown.contains("│○ 2 zulu.txt"));
+    exclude(&mut app);
+    let shown = screen(&mut app);
+    assert!(
+        shown
+            .lines()
+            .any(|line| line.contains("│⊘ 1 Example.txt")
+                && line.matches("Example.txt").count() == 2)
+    );
+}
