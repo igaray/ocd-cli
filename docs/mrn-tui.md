@@ -19,7 +19,7 @@ with underscores. No Enter is needed to refresh the preview.
 
 ```text
 ╭────────────────────────────────────┬───────────────────────────────────╮
-│› 1 Hello World.TXT                 │ hello_world.TXT                   │
+│  1 Hello World.TXT                 │ hello_world.TXT                   │
 │  2 My Notes.txt                    │ my_notes.txt                      │
 │  3 archive.zip                     │ archive.zip                       │
 ╰────────────────────────────────────┴───────────────────────────────────╯
@@ -59,8 +59,8 @@ index counts sources, not successful matches or generated sequence numbers.
 The separator spans the full list height. Long paths clip from the left
 to retain the basename. Control characters are escaped.
 
-Unselected changes are green. The selected source and unchanged result
-are white on black; a selected changed result is white on green. Other
+The selected row has a black background across both columns. Changed
+results are green; other selected text is white. There is no arrow marker. Other
 text uses terminal defaults. The borderless status row reserves space for
 state, change count, mode, filter, Git, undo, dry run, sort and direction.
 The root is right-aligned, keeping its tail visible. ERROR is red.

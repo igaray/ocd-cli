@@ -102,18 +102,26 @@ impl App {
                 usize::from(left.width).saturating_sub(width.saturating_add(3)),
             );
             let b = fit(&b, usize::from(right.width).saturating_sub(2));
-            let highlighted = Style::new().white().on_black();
-            let (mark, original, result) = match (i == self.selected, changed) {
-                (true, false) => ("›", highlighted, highlighted),
-                (true, true) => ("›", highlighted, highlighted.on_green()),
-                (false, true) => (" ", Style::new(), Style::new().green()),
-                (false, false) => (" ", Style::new(), Style::new()),
+            let base = if i == self.selected {
+                Style::new().white().on_black()
+            } else {
+                Style::new()
             };
+            let result = if changed { base.green() } else { base };
             originals.push(Line::styled(
-                format!("{mark} {:>width$} {a}", i.saturating_add(1)),
-                original,
+                padded(
+                    format!("  {:>width$} {a}", i.saturating_add(1)),
+                    usize::from(left.width),
+                ),
+                base,
             ));
-            finals.push(Line::from(vec![Span::raw("│ "), Span::styled(b, result)]));
+            finals.push(Line::from(vec![
+                Span::raw("│"),
+                Span::styled(
+                    padded(format!(" {b}"), usize::from(right.width.saturating_sub(1))),
+                    result,
+                ),
+            ]));
         }
         finals.resize_with(height, || Line::from("│"));
         f.render_widget(Paragraph::new(originals), left);

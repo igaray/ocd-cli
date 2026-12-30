@@ -1155,3 +1155,20 @@ fn plain_diagnostic_arrows_edit_by_character_not_result_offset() {
     press(&mut app, Right);
     assert_eq!(app.editor.cursor, 3);
 }
+
+#[test]
+fn selected_row_fills_both_panes_without_a_marker() {
+    use ratatui::{Terminal, backend::TestBackend, style::Color};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    let mut term = Terminal::new(TestBackend::new(72, 20)).unwrap();
+    term.draw(|f| app.render(f)).unwrap();
+    let buffer = term.backend().buffer();
+    for x in 1..71 {
+        let cell = buffer.cell((x, 1)).unwrap();
+        assert_ne!(cell.symbol(), "›");
+        assert_eq!(cell.bg, if x == 36 { Color::Reset } else { Color::Black });
+    }
+    assert_eq!(buffer.cell((38, 1)).unwrap().fg, Color::Green);
+    assert_eq!(buffer.cell((35, 2)).unwrap().bg, Color::Reset);
+}
