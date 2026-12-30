@@ -811,7 +811,7 @@ fn f4_keeps_directory_semantics_after_editing_and_resetting() {
 fn details_and_diagnostics_center_their_titles_in_the_border() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
-    for (key, title) in [(2, "Diagnostics"), (3, "Details")] {
+    for (key, title) in [(2, "Diagnostics · 1/1"), (3, "Details")] {
         press(&mut app, super::KeyCode::F(key));
         let shown = screen(&mut app);
         let line = shown.lines().find(|row| row.contains(title)).unwrap();
@@ -857,7 +857,7 @@ fn wide_dialogs_keep_their_anchors_and_fit_content() {
     let (_dir, mut app) = app("s l");
     ready(&mut app);
     for (code, top, height, width) in [
-        (F(2), 1, 3, 118),
+        (F(2), 1, 8, 118),
         (F(3), 1, 4, 118),
         (F(4), 1, 11, 118),
         (F(1), 1, 16, 70),

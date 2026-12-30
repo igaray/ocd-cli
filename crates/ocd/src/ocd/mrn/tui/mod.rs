@@ -8,6 +8,7 @@ mod options;
 mod preview;
 #[cfg(test)]
 mod tests;
+mod trace;
 mod view;
 use super::{MassRenameArgs, Output};
 use crate::ocd::execution;
@@ -133,6 +134,7 @@ struct App {
     message: Option<Problem>,
     dialog: Option<Dialog>,
     dialog_offset: usize,
+    trace: trace::Table,
     visible: bool,
     completed: bool,
 }
@@ -160,6 +162,7 @@ impl App {
             message: None,
             dialog: None,
             dialog_offset: 0,
+            trace: trace::Table::default(),
             visible: false,
             completed: false,
         };
@@ -169,6 +172,7 @@ impl App {
 
     fn refresh(&mut self, rescan: bool) {
         let rescan = rescan || self.completed;
+        self.trace = trace::Table::default();
         self.completed = false;
         if let Some(previous) = self.preview.take().filter(|p| p.error.is_none()) {
             self.last_good = previous.plan;

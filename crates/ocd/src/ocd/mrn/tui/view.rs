@@ -34,7 +34,7 @@ pub(super) fn fit(s: &str, width: usize) -> String {
     format!("…{}", s.get(start..).unwrap_or_default())
 }
 
-fn safe(s: &str) -> String {
+pub(super) fn safe(s: &str) -> String {
     let mut result = String::new();
     for c in s.chars() {
         if c.is_control() || c == '\\' {
@@ -64,7 +64,7 @@ impl App {
         self.sources.as_ref().map_or(&[], |s| s.files.as_slice())
     }
 
-    fn name(&self, path: &Path) -> String {
+    pub(super) fn name(&self, path: &Path) -> String {
         let root = super::super::root(&self.config);
         safe(
             &path
@@ -123,7 +123,7 @@ impl App {
     fn dialog(&mut self, f: &mut Frame, dialog: Dialog) {
         let width = usize::from(layout::full(f.area()).width.saturating_sub(2));
         let (title, lines) = match dialog {
-            Dialog::Details => ("Details", self.details(width)),
+            Dialog::Details => ("Details".to_owned(), self.details(width)),
             Dialog::Diagnostic => {
                 let message = if let Some(problem) = self.diagnostic() {
                     problem.description(&self.editor.text, width)
@@ -132,17 +132,25 @@ impl App {
                 } else {
                     "checking program".to_owned()
                 };
-                (
-                    "Diagnostics",
-                    message
-                        .split('\n')
-                        .flat_map(|line| wrap_line(line.to_owned(), width))
-                        .collect(),
-                )
+                let mut lines: Vec<_> = message
+                    .split('\n')
+                    .flat_map(|line| wrap_line(line.to_owned(), width))
+                    .collect();
+                self.append_trace(&mut lines, width);
+                let title = if self.files().is_empty() {
+                    "Diagnostics".to_owned()
+                } else {
+                    format!(
+                        "Diagnostics · {}/{}",
+                        self.selected.saturating_add(1),
+                        self.files().len()
+                    )
+                };
+                (title, lines)
             }
         };
         let area = layout::content(f.area(), lines.len());
-        let block = panel_block(title);
+        let block = panel_block(&title);
         f.render_widget(Clear, area);
         let limit = lines
             .len()
@@ -377,7 +385,7 @@ pub(super) fn wrap_line(value: String, width: usize) -> Vec<Line<'static>> {
     lines
 }
 
-fn padded(mut text: String, width: usize) -> String {
+pub(super) fn padded(mut text: String, width: usize) -> String {
     text.push_str(&" ".repeat(width.saturating_sub(text.width())));
     text
 }
