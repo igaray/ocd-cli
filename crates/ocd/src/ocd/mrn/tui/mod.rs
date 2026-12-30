@@ -127,6 +127,8 @@ struct App {
     revision: u64,
     scan: u64,
     selected: usize,
+    page: usize,
+    first: usize,
     sources: Option<std::sync::Arc<preview::Snapshot>>,
     // Display only. Enter can only use the current revision's checked preview.
     last_good: Option<Plan>,
@@ -156,6 +158,8 @@ impl App {
             revision: 0,
             scan: 0,
             selected: 0,
+            page: 1,
+            first: 0,
             sources: None,
             last_good: None,
             preview: None,
@@ -390,16 +394,52 @@ impl App {
         self.main_input(event)
     }
 
+    fn navigate(&mut self, key: KeyEvent) {
+        let last = self.files().len().saturating_sub(1);
+        let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+        self.selected = match key.code {
+            KeyCode::Up | KeyCode::Down if shift => self
+                .next_change(key.code == KeyCode::Down)
+                .unwrap_or(self.selected),
+            KeyCode::Up => self.selected.saturating_sub(1),
+            KeyCode::Down => self.selected.saturating_add(1).min(last),
+            KeyCode::PageUp => {
+                self.first = self.first.saturating_sub(self.page);
+                self.selected.saturating_sub(self.page)
+            }
+            KeyCode::PageDown => {
+                self.first = self.first.saturating_add(self.page);
+                self.selected.saturating_add(self.page).min(last)
+            }
+            KeyCode::Home => 0,
+            KeyCode::End => last,
+            _ => self.selected,
+        };
+    }
+
+    fn next_change(&self, forward: bool) -> Option<usize> {
+        let plan = self.display_plan()?;
+        let changed = |i: &usize| {
+            self.files()
+                .get(*i)
+                .is_some_and(|p| plan.changes.contains_key(p))
+        };
+        if forward {
+            (self.selected.saturating_add(1)..self.files().len()).find(changed)
+        } else {
+            (0..self.selected).rev().find(changed)
+        }
+    }
+
     fn main_input(&mut self, event: Event) -> Result<Action> {
         if let Event::Key(k) = event {
             match k.code {
                 KeyCode::Enter => return self.enter(),
-                KeyCode::Up => self.selected = self.selected.saturating_sub(1),
-                KeyCode::Down => {
-                    self.selected = self
-                        .selected
-                        .saturating_add(1)
-                        .min(self.files().len().saturating_sub(1));
+                KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
+                    self.navigate(k);
+                }
+                KeyCode::Home | KeyCode::End if k.modifiers.contains(KeyModifiers::CONTROL) => {
+                    self.navigate(k);
                 }
                 _ if ctrl(k, 'r') => self.refresh(true),
                 _ => self.edit(event),

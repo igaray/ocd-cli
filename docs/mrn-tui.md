@@ -72,6 +72,9 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | Left/Right, Home/End, Backspace/Delete | Move or edit the caret without splitting a UTF-8 character. |
 | Ctrl-Left/Right | Jump between instruction starts in the editor, Diagnostics and Help. Invalid rules use whitespace-separated words instead. |
 | Up/Down | Inspect rows without moving the program caret. |
+| Page Up/Down | Move by the visible listing height. |
+| Ctrl-Home/End | Select the first/last file. |
+| Shift-Up/Down | Previous/next changed row in the displayed preview, also in F2. Stops at the ends. |
 | F1 | Edit options and browse directories. |
 | F2 | Toggle live diagnostics and the selected file’s trace. |
 | F3 | Inspect the selected paths. |
@@ -436,7 +439,7 @@ on root changes.
 
 ### Inspection, navigation and conflict details
 
-Add main-list paging, accessible non-color change
+Add accessible non-color change
 markers, highlighted differences and a stacked narrow layout. Mark affected
 rows and let users cycle through off-screen conflicts without moving focus
 while typing. Consider clearer previous-result labels, inline hints and

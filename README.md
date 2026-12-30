@@ -89,7 +89,9 @@ suspended session, or use Esc or Ctrl-C to exit.
   generators. Scroll with Up/Down or Page Up/Down, jump with Ctrl-Home/End
   and close with Esc or F5. You can edit the program while reading Help.
   Enter cannot execute until you return to the main editor.
-- Up/Down inspect rows; F3 shows full paths. [F2 Diagnostics](docs/mrn-tui.md#f2-diagnostics)
+- Up/Down inspect rows; Shift-Up/Down jump between changed files, also in F2.
+  Page Up/Down move by a page and Ctrl-Home/End select the first/last file
+  in the main listing. F3 shows full paths. [F2 Diagnostics](docs/mrn-tui.md#f2-diagnostics)
   shows the selected file after each instruction. Edit the program live;
   Up/Down change files and Shift-Left/Right scroll results. Enter never
   executes in Diagnostics.

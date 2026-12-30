@@ -75,14 +75,15 @@ impl App {
         )
     }
 
-    pub(super) fn pair(&self, path: &Path) -> (String, String, bool) {
-        let change = self
-            .preview
+    pub(super) fn display_plan(&self) -> Option<&super::Plan> {
+        self.preview
             .as_ref()
             .filter(|p| p.error.is_none())
             .and_then(|p| p.plan.as_ref())
             .or(self.last_good.as_ref())
-            .and_then(|p| p.changes.get(path));
+    }
+    pub(super) fn pair(&self, path: &Path) -> (String, String, bool) {
+        let change = self.display_plan().and_then(|p| p.changes.get(path));
         let original = self.name(path);
         let target = change.map_or_else(|| original.clone(), |c| self.name(&c.destination));
         (original, target, change.is_some())
@@ -106,7 +107,7 @@ impl App {
             );
         }
         let height = usize::from(left.height);
-        let start = self.selected.saturating_add(1).saturating_sub(height);
+        let start = self.first;
         let width = self.files().len().to_string().len();
         let mut originals = Vec::new();
         let mut finals = Vec::new();
@@ -381,6 +382,12 @@ impl App {
             return;
         }
         let [rows, bar, input] = Self::panes(screen);
+        self.page = usize::from(rows.height.saturating_sub(2)).max(1);
+        self.first = self
+            .first
+            .min(self.selected)
+            .min(self.files().len().saturating_sub(self.page))
+            .max(self.selected.saturating_add(1).saturating_sub(self.page));
         self.rows(f, rows);
         let status = self.status(usize::from(bar.width));
         self.visible = rows.height > 0 && status.is_some();

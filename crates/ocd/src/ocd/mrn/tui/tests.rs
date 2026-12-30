@@ -1172,3 +1172,48 @@ fn selected_row_fills_both_panes_without_a_marker() {
     assert_eq!(buffer.cell((38, 1)).unwrap().fg, Color::Green);
     assert_eq!(buffer.cell((35, 2)).unwrap().bg, Color::Reset);
 }
+
+#[test]
+fn page_and_boundary_keys_use_the_visible_list_height() {
+    use super::{
+        KeyCode::{End, Home, PageDown, PageUp},
+        KeyModifiers as M,
+    };
+    let (dir, mut app) = app("s l");
+    for i in 0..40 {
+        fs::write(dir.path().join(format!("{i}.txt")), "").unwrap();
+    }
+    app.refresh(true);
+    ready(&mut app);
+    sized(&mut app, 72, 20);
+    press(&mut app, PageDown);
+    assert!(sized(&mut app, 72, 20).contains(" 17/41 "));
+    assert_eq!(app.first, 16);
+    modified_arrow(&mut app, End, M::CONTROL);
+    assert!(screen(&mut app).contains(" 41/41 "));
+    press(&mut app, PageUp);
+    assert_eq!(app.selected, 20);
+    modified_arrow(&mut app, Home, M::CONTROL);
+    assert_eq!(app.selected, 0);
+    assert_eq!(app.editor.cursor, 3);
+}
+#[test]
+fn changed_file_navigation_skips_unchanged_rows_including_in_f2() {
+    use super::{
+        KeyCode::{Down, F, Up},
+        KeyModifiers as M,
+    };
+    let (dir, mut app) = app("s l");
+    for name in ["middle.txt", "Zebra.txt"] {
+        fs::write(dir.path().join(name), "").unwrap();
+    }
+    app.refresh(true);
+    ready(&mut app);
+    modified_arrow(&mut app, Down, M::SHIFT);
+    assert_eq!(app.selected, 2);
+    press(&mut app, F(2));
+    modified_arrow(&mut app, Up, M::SHIFT);
+    assert_eq!(app.selected, 0);
+    modified_arrow(&mut app, Up, M::SHIFT);
+    assert_eq!(app.selected, 0);
+}
