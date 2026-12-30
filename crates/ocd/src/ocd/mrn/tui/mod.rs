@@ -127,6 +127,7 @@ struct App {
     revision: u64,
     scan: u64,
     selected: usize,
+    anchor: Option<std::path::PathBuf>,
     page: usize,
     first: usize,
     sources: Option<std::sync::Arc<preview::Snapshot>>,
@@ -158,6 +159,7 @@ impl App {
             revision: 0,
             scan: 0,
             selected: 0,
+            anchor: None,
             page: 1,
             first: 0,
             sources: None,
@@ -189,6 +191,9 @@ impl App {
             self.filename = None;
             self.names = filename::Names::default();
             self.last_good = None;
+            if self.sources.is_some() {
+                self.anchor = self.files().get(self.selected).cloned();
+            }
             self.sources = None;
             self.selected = 0;
             self.scan = self.revision;
@@ -215,12 +220,32 @@ impl App {
         if result.error.is_none() {
             self.last_good = None;
         }
+        self.restore_selection(result.snapshot.as_ref());
         self.sources.clone_from(&result.snapshot);
         self.preview = Some(result);
         if self.recheck {
             self.recheck_execution();
         }
         Ok(true)
+    }
+
+    fn restore_selection(&mut self, next: Option<&std::sync::Arc<preview::Snapshot>>) {
+        let Some(snapshot) = next else {
+            self.selected = 0;
+            return;
+        };
+        if self
+            .sources
+            .as_ref()
+            .is_some_and(|old| std::sync::Arc::ptr_eq(old, snapshot))
+        {
+            return;
+        }
+        let saved = self.anchor.take();
+        let source = saved.as_ref().or_else(|| self.files().get(self.selected));
+        self.selected = source
+            .and_then(|path| snapshot.files.iter().position(|p| p == path))
+            .unwrap_or_default();
     }
 
     fn diagnostic(&self) -> Option<&Problem> {
@@ -237,7 +262,11 @@ impl App {
             || old.glob != c.glob
             || old.extensions != c.extensions
         {
+            let new_root = old.traversal.dir != c.traversal.dir;
             self.refresh(true);
+            if new_root {
+                self.anchor = None;
+            }
         } else if old.ordering != c.ordering {
             self.refresh(false);
         } else if !self.completed

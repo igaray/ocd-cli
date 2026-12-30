@@ -57,6 +57,8 @@ Original and final paths are relative to the selected root. Rows stay
 aligned in collection order, including unchanged inputs. The one-based
 index counts sources, not successful matches or generated sequence numbers.
 The bottom border shows current/total position (0/0 when empty).
+Sorting and rescanning keep the inspected source selected by path. Changing
+roots or losing that source selects the first available row.
 The separator spans the full list height. Long paths clip from the left
 to retain the basename. Control characters are escaped.
 
@@ -431,8 +433,7 @@ without modifying text. Respect quoted commas and generators such as
 
 Consider a named `--glob` for launching without a positional program; reject
 two glob sources. Add directory completion, filter history and optional sort
-shortcuts using the same F1 settings. Anchor the inspected row by source
-across sorting and refresh. Allow individual exclusions without hiding rows:
+shortcuts using the same F1 settings. Allow individual exclusions without hiding rows:
 recompute numbering for included sources, but treat excluded paths as
 occupied. Track exclusions by exact source within a root and clear them
 on root changes.

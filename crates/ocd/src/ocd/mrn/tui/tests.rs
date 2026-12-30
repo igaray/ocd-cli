@@ -1217,3 +1217,24 @@ fn changed_file_navigation_skips_unchanged_rows_including_in_f2() {
     modified_arrow(&mut app, Up, M::SHIFT);
     assert_eq!(app.selected, 0);
 }
+
+#[test]
+fn inspected_source_survives_sort_and_rescan_but_not_removal() {
+    let (dir, mut app) = app("s l");
+    fs::write(dir.path().join("Zulu.txt"), "").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    let mut next = app.config.clone();
+    next.ordering.reverse = true;
+    app.accept_options(next);
+    ready(&mut app);
+    assert_eq!(app.selected, 1);
+    fs::write(dir.path().join("Middle.txt"), "").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    assert_eq!(app.selected, 2);
+    fs::remove_file(dir.path().join("Example.txt")).unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    assert_eq!(app.selected, 0);
+}
