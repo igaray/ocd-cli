@@ -2,10 +2,9 @@
 use super::{App, Event, KeyCode, KeyModifiers, editor::Editor, view::draw_input};
 use crate::ocd::mrn::name::{Kind, Name};
 use anyhow::{Result, ensure};
-mod readline;
 mod reorder;
 mod view;
-use readline::Readline;
+use super::readline::Readline;
 use reorder::Reorder;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -150,13 +149,12 @@ impl Filename {
         }
         match self.focus {
             Focus::Filename => {
-                let before = self.editor.text.clone();
-                Readline {
+                let changed = Readline {
                     editor: &mut self.editor,
                     killed: &mut self.killed,
                 }
                 .edit(event)?;
-                if before != self.editor.text {
+                if changed {
                     self.reorder = Reorder::new(&self.editor.text, self.kind);
                 }
                 self.check_order()?;

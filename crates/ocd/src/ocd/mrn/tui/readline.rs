@@ -1,4 +1,4 @@
-use super::{Editor, Event, KeyCode, KeyModifiers};
+use super::{Event, KeyCode, KeyModifiers, editor::Editor};
 use anyhow::Result;
 
 pub(super) struct Readline<'a> {
@@ -7,7 +7,14 @@ pub(super) struct Readline<'a> {
 }
 
 impl Readline<'_> {
-    pub fn edit(&mut self, event: Event) -> Result<()> {
+    pub fn edit(&mut self, event: Event) -> Result<bool> {
+        // Each operation only inserts, removes, or moves the cursor.
+        let len = self.editor.text.len();
+        self.apply(event)?;
+        Ok(len != self.editor.text.len())
+    }
+
+    fn apply(&mut self, event: Event) -> Result<()> {
         if let Event::Key(key) = event
             && let KeyCode::Char(c) = key.code
         {
@@ -59,10 +66,7 @@ impl Readline<'_> {
             }
             _ => return Ok(()),
         };
-        e.edit(Event::Key(super::super::KeyEvent::new(
-            code,
-            KeyModifiers::NONE,
-        )))?;
+        e.edit(Event::Key(super::KeyEvent::new(code, KeyModifiers::NONE)))?;
         Ok(())
     }
 

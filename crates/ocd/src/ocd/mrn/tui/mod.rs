@@ -6,6 +6,7 @@ mod help;
 mod layout;
 mod options;
 mod preview;
+mod readline;
 #[cfg(test)]
 mod tests;
 mod trace;
@@ -123,6 +124,7 @@ struct App {
     recheck: bool,
     config: MassRenameArgs,
     editor: Editor,
+    killed: String,
     worker: Worker,
     revision: u64,
     scan: u64,
@@ -158,6 +160,7 @@ impl App {
             worker: Worker::start(),
             revision: 0,
             scan: 0,
+            killed: String::new(),
             selected: 0,
             anchor: None,
             page: 1,
@@ -500,7 +503,11 @@ impl App {
             self.editor.jump(key.code == KeyCode::Right, program);
             return;
         }
-        match self.editor.edit(event) {
+        let mut input = readline::Readline {
+            editor: &mut self.editor,
+            killed: &mut self.killed,
+        };
+        match input.edit(event) {
             Ok(true) => self.refresh(false),
             Err(e) => self.message = Some(Problem::Message(e.to_string())),
             Ok(false) => {}

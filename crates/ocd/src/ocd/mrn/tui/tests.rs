@@ -1238,3 +1238,32 @@ fn inspected_source_survives_sort_and_rescan_but_not_removal() {
     ready(&mut app);
     assert_eq!(app.selected, 0);
 }
+
+#[test]
+fn program_readline_shares_a_kill_buffer_across_views_not_filename_drafts() {
+    use super::{
+        KeyCode::{Char, F},
+        KeyModifiers as M,
+    };
+    let (_dir, mut app) = app("s l,r s u");
+    ready(&mut app);
+    let revision = app.revision;
+    let control = |app: &mut App, c| modified_arrow(app, Char(c), M::CONTROL);
+    control(&mut app, 'a');
+    modified_arrow(&mut app, Char('f'), M::ALT);
+    assert_eq!(app.editor.prefix(), "s");
+    assert_eq!(app.revision, revision);
+    press(&mut app, F(2));
+    control(&mut app, 'k');
+    assert_eq!(app.editor.text, "s");
+    ready(&mut app);
+    press(&mut app, F(5));
+    control(&mut app, 'y');
+    assert_eq!(app.editor.text, "s l,r s u");
+    ready(&mut app);
+    press(&mut app, F(4));
+    control(&mut app, 'u');
+    press(&mut app, super::KeyCode::Esc);
+    control(&mut app, 'y');
+    assert_eq!(app.editor.text, "s l,r s u l,r s u");
+}

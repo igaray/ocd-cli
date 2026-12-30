@@ -6,6 +6,11 @@ Example: s l,r s u,em 'jpg'    Summer Trip.JPG -> summer_trip.jpg
 In the editor, F2 and Help, Left/Right move the caret.
 Ctrl-Left/Right jump by instruction (by word for invalid rules).
 In F2, Up/Down change files and Shift-Left/Right scroll results.
+Shift-Up/Down jump between changes in the listings and F2.
+In the listings, Page Up/Down page, Ctrl-Home/End go to first/last.
+Ctrl-A/E start/end. Ctrl-B/F move. Ctrl-H/D delete. Alt-B/F words.
+Ctrl-U/K cut to start/end. Ctrl-W cuts the previous word, Alt-D the
+next. Ctrl-Y pastes the last cut.
 
 s                  Join ASCII letter/digit runs with spaces.
 s CASE             Change case without splitting or joining words.

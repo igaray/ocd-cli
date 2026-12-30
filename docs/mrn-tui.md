@@ -72,6 +72,11 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | --- | --- |
 | Printable characters, including `?` and `q` | Insert into the program. |
 | Left/Right, Home/End, Backspace/Delete | Move or edit the caret without splitting a UTF-8 character. |
+| Ctrl-A/E, Ctrl-B/F | Start/end, previous/next character. |
+| Ctrl-H/D | Delete previous/next character. |
+| Alt-B/F | Previous/next word. |
+| Ctrl-U/K, Ctrl-W, Alt-D | Cut to start/end, previous whitespace-delimited word, or through next word. |
+| Ctrl-Y | Paste the last program cut. These Readline bindings also work in Diagnostics and Help; F4 has a separate cut buffer. |
 | Ctrl-Left/Right | Jump between instruction starts in the editor, Diagnostics and Help. Invalid rules use whitespace-separated words instead. |
 | Up/Down | Inspect rows without moving the program caret. |
 | Page Up/Down | Move by the visible listing height. |
@@ -423,7 +428,7 @@ are already implemented.
 
 ### Program editing, completion and contextual help
 
-Extend Readline shortcuts to the main program and make cursor movement and
+Make cursor movement and
 deletion grapheme-aware. Consider argument hints, contextual F5 help,
 mnemonic completion and templates with Tab stops. Show ambiguous choices
 without modifying text. Respect quoted commas and generators such as

@@ -97,6 +97,7 @@ suspended session, or use Esc or Ctrl-C to exit.
   executes in Diagnostics.
 - In the editor, Diagnostics and Help, Left/Right move the caret and
   Ctrl-Left/Right jump between instructions (by word for invalid rules).
+  [Readline shortcuts](docs/mrn-tui.md#main-editor) work in all three views.
 - Esc closes all panels and discards unaccepted drafts. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
 - **[F4 edits the selected filename](#manual-filename-corrections)** (including its extension) before the
