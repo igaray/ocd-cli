@@ -101,7 +101,8 @@ suspended session, or use Esc or Ctrl-C to exit.
 - Esc closes all panels and discards unaccepted drafts. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
 - **[F4 edits the selected filename](#manual-filename-corrections)** (including its extension) before the
-  program runs. Enter stages the edit; Esc discards the draft. F3 shows
+  program runs. Enter stages the edit; Esc discards the draft. To remove a
+  staged correction, select its row and press **F4 → Ctrl-R → Enter**. F3 shows
   original, edited and final names. Only Enter in the main editor applies
   the reviewed plan. An empty program can apply filename edits alone.
   Sorting keeps edits attached to their original paths. Rescanning or
@@ -578,7 +579,7 @@ there is no per-file override after the last instruction: for example,
 | --- | --- |
 | Edit or clear the program, change sorting, or edit another file | Keep them attached to the original paths. |
 | Press Esc in F4 | Discard all open drafts; keep previously staged corrections. |
-| Press Ctrl-R **in F4**, then Enter | Remove the selected correction. |
+| Select the file, then press **F4 → Ctrl-R → Enter** | Restore the original basename and rerun the program. Keep all other corrections. |
 | Press Ctrl-R **in the main editor** or change the selection scope | Rescan and clear all corrections. |
 | Exit without applying | Discard all staged corrections. |
 
