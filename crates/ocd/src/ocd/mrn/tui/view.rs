@@ -90,6 +90,21 @@ impl App {
 
     fn rows(&self, f: &mut Frame, area: Rect) {
         let (left, right) = listing_frame(f, area);
+        let total = self.files().len();
+        let current = self.selected.saturating_add(1).min(total);
+        let position = format!(" {current}/{total} ");
+        let width = u16::try_from(position.len()).unwrap_or(u16::MAX);
+        if width < left.width {
+            f.render_widget(
+                position,
+                Rect::new(
+                    left.right().saturating_sub(width.saturating_add(1)),
+                    left.bottom(),
+                    width,
+                    1,
+                ),
+            );
+        }
         let height = usize::from(left.height);
         let start = self.selected.saturating_add(1).saturating_sub(height);
         let width = self.files().len().to_string().len();

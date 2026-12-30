@@ -22,7 +22,7 @@ with underscores. No Enter is needed to refresh the preview.
 │  1 Hello World.TXT                 │ hello_world.TXT                   │
 │  2 My Notes.txt                    │ my_notes.txt                      │
 │  3 archive.zip                     │ archive.zip                       │
-╰────────────────────────────────────┴───────────────────────────────────╯
+╰────────────────────────────── 1/3 ─┴───────────────────────────────────╯
 READY    CHANGES: 2    FILE                  DRY SORT: EXT ↑    ./photos
 › s l,r s u
 ```
@@ -56,6 +56,7 @@ Previewing creates no folders and never sorts rows by their destinations.
 Original and final paths are relative to the selected root. Rows stay
 aligned in collection order, including unchanged inputs. The one-based
 index counts sources, not successful matches or generated sequence numbers.
+The bottom border shows current/total position (0/0 when empty).
 The separator spans the full list height. Long paths clip from the left
 to retain the basename. Control characters are escaped.
 
@@ -435,7 +436,7 @@ on root changes.
 
 ### Inspection, navigation and conflict details
 
-Add main-list paging, current/total position, accessible non-color change
+Add main-list paging, accessible non-color change
 markers, highlighted differences and a stacked narrow layout. Mark affected
 rows and let users cycle through off-screen conflicts without moving focus
 while typing. Consider clearer previous-result labels, inline hints and

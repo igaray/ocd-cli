@@ -926,7 +926,7 @@ fn listing_frame_encloses_both_columns_and_keeps_the_footer_outside() {
     }
     assert_eq!(
         lines.next().unwrap(),
-        format!("╰{}┴{}╯", "─".repeat(35), "─".repeat(34))
+        format!("╰{} 1/1 ─┴{}╯", "─".repeat(29), "─".repeat(34))
     );
     assert!(lines.next().unwrap().starts_with("READY"));
     assert!(lines.next().unwrap().starts_with("› s l"));
