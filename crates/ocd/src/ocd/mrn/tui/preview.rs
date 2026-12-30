@@ -2,9 +2,12 @@
 use super::super::{
     diagnostics::Diagnostic,
     discover,
+    interpreter::trace::Inputs,
     interpreter::{Dates, Effects, Interpreter, SystemEffects},
     name::Kind,
-    order, parse_program, root, validate,
+    order, parse_program,
+    program::Program,
+    root, validate,
 };
 use super::{MassRenameArgs, Plan};
 use crate::ocd::ordering::SortOptions;
@@ -83,6 +86,7 @@ pub(super) enum Problem {
 }
 
 pub(super) struct Preview {
+    pub evidence: Option<(Program, Inputs)>,
     pub snapshot: Option<Arc<Snapshot>>,
     pub plan: Option<Plan>,
     pub error: Option<Problem>,
@@ -116,6 +120,7 @@ fn work(rx: &mpsc::Receiver<Request>, tx: &mpsc::Sender<(u64, Preview)>) {
             job = newer;
         }
         let mut preview = Preview {
+            evidence: None,
             snapshot: None,
             plan: None,
             error: None,
@@ -215,9 +220,7 @@ impl Session {
         let mut dates = Dates::default();
         let snapshot = self.collection(job, &output, &mut dates)?;
         result.snapshot = Some(snapshot.clone());
-        if job.text.trim().is_empty() && job.names.is_empty() {
-            return Ok(());
-        }
+
         let program = match parse_program(&job.text) {
             Ok(program) => program,
             Err(diagnostic) => {
@@ -226,20 +229,32 @@ impl Session {
             }
         };
         validate(c, &program)?;
+        if program.instructions().is_empty() && job.names.is_empty() {
+            result.evidence = Some((program, Inputs::default()));
+            return Ok(());
+        }
         let mut interpreter = Interpreter {
             output: &output,
             effects: &mut self.effects,
         };
-        let plan = interpreter
-            .evaluate_with_names(
-                root(c),
-                &program,
-                snapshot.files.clone(),
-                dates,
-                &job.names,
-                |i, path| snapshot.kind(i).context("missing source type")?.name(path),
-            )?
-            .with_git(c.execution.git);
+        let plan = interpreter.evaluate_with_names(
+            root(c),
+            &program,
+            snapshot.files.clone(),
+            dates,
+            &job.names,
+            |i, path| snapshot.kind(i).context("missing source type")?.name(path),
+        );
+        let inputs = std::mem::take(&mut self.effects.inputs);
+        if plan.is_ok()
+            || inputs.failure.is_some()
+            || self.effects.started
+            || program.instructions().is_empty()
+        {
+            result.evidence = Some((program, inputs));
+        }
+        self.effects.started = false;
+        let plan = plan?.with_git(c.execution.git);
         let checked = check(&plan, c);
         result.plan = Some(plan);
         checked
@@ -251,6 +266,9 @@ type DrawKey = ((usize, usize, usize), RangeInclusive<usize>);
 #[derive(Default)]
 struct PreviewEffects {
     system: SystemEffects,
+    inputs: Inputs,
+    row: usize,
+    started: bool,
     ids: Vec<usize>,
     position: (usize, usize, usize),
     draws: HashMap<DrawKey, usize>,
@@ -263,17 +281,33 @@ impl PreviewEffects {
 }
 impl Effects for PreviewEffects {
     fn begin_file(&mut self, step: usize, file: usize) {
+        self.started = true;
+        self.row = file;
         self.position = (step, self.id(file), 0);
+    }
+    fn failed(&mut self, step: usize, file: usize) {
+        self.inputs.failure = Some((step, file));
+    }
+    fn sequence(&mut self, index: usize) -> usize {
+        self.inputs.rank(self.position.0, self.row, index);
+        index
+    }
+    fn date_result(&mut self, date: Option<(crate::ocd::date::DateSource, chrono::NaiveDate)>) {
+        self.inputs.date(self.position.0, self.row, date);
     }
     fn random(&mut self, range: RangeInclusive<usize>) -> usize {
         self.position.2 = self.position.2.saturating_add(1);
-        *self
+        let value = *self
             .draws
             .entry((self.position, range.clone()))
-            .or_insert_with(|| self.system.random(range))
+            .or_insert_with(|| self.system.random(range));
+        self.inputs.draw(self.position.0, self.row, value);
+        value
     }
     fn sha256(&mut self, p: &Path) -> Result<String> {
-        self.system.sha256(p)
+        let digest = self.system.sha256(p)?;
+        self.inputs.hash(self.row, digest.clone());
+        Ok(digest)
     }
     fn exif_date(&mut self, p: &Path) -> Option<chrono::NaiveDate> {
         self.system.exif_date(p)
