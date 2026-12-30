@@ -18,16 +18,18 @@ const REPORT_LIMIT: usize = 10;
 
 /// Fails when executing `plan` could overwrite or lose a file.
 pub fn check(plan: &Plan) -> Result<()> {
+    inspect(plan, |_, _| {})
+}
+
+/// Associate every problem with the affected paths before limiting the text
+/// report. Consumers need not parse filenames out of human-readable errors.
+pub fn inspect(plan: &Plan, mut report: impl FnMut(&Path, &str)) -> Result<()> {
     let moves = plan.final_destinations().collect();
-    let mut problems = conflicts(&moves);
-    let directories: BTreeSet<_> = plan
-        .changes
-        .iter()
-        .filter_map(|(src, change)| change.required_directory(src))
-        .collect();
-    let blocked = blocked_directories(&directories, &mut problems);
+    let mut problems = conflicts(&moves, &mut report);
+    let directories = required_by(&moves);
+    let blocked = blocked_directories(&directories, &mut problems, &mut report);
     // Never inspect destinations through a rejected directory symlink.
-    problems.extend(occupied(&moves, &blocked));
+    problems.extend(occupied(&moves, &blocked, &mut report));
     if problems.is_empty() {
         return Ok(());
     }
@@ -42,39 +44,70 @@ pub fn check(plan: &Plan) -> Result<()> {
     )
 }
 
+fn annotate<'a>(
+    report: &mut impl FnMut(&Path, &str),
+    paths: impl IntoIterator<Item = &'a Path>,
+    message: String,
+) -> String {
+    for path in paths {
+        report(path, &message);
+    }
+    message
+}
+
+type Required<'a> = BTreeMap<&'a Path, Vec<&'a Path>>;
+fn required_by<'a>(moves: &Destinations<'a>) -> Required<'a> {
+    let mut directories = Required::new();
+    for (&src, &dst) in moves {
+        if src.parent() != dst.parent()
+            && let Some(parent) = dst.parent()
+        {
+            directories.entry(parent).or_default().push(src);
+        }
+    }
+    directories
+}
+
 /// The problems that follow from the plan alone, without looking at the disk.
 /// `moves` maps every source to its final destination.
-fn conflicts(moves: &Destinations<'_>) -> Vec<String> {
+fn conflicts(moves: &Destinations<'_>, report: &mut impl FnMut(&Path, &str)) -> Vec<String> {
     let mut problems = Vec::new();
 
     // Two sources with one destination: the second rename replaces the first file.
     let mut claimed: BTreeMap<&Path, &Path> = BTreeMap::new();
     for (src, dst) in moves {
         if let Some(first) = claimed.insert(dst, src) {
-            problems.push(format!(
-                "{} and {} would both become {}",
-                quoted(first),
-                quoted(src),
-                quoted(dst)
+            problems.push(annotate(
+                report,
+                [first, *src],
+                format!(
+                    "{} and {} would both become {}",
+                    quoted(first),
+                    quoted(src),
+                    quoted(dst)
+                ),
             ));
         }
     }
 
     // An output cannot also serve as a directory, and moving a directory
     // away would invalidate any destination below it.
-    let parents: BTreeSet<_> = moves
-        .iter()
-        .filter(|(src, dst)| src.parent() != dst.parent())
-        .filter_map(|(_, dst)| dst.parent())
-        .collect();
-    for parent in parents {
+    for (parent, mut sources) in required_by(moves) {
         if let Some(path) = parent
             .ancestors()
             .find(|path| claimed.contains_key(path) || moves.contains_key(path))
         {
-            problems.push(format!(
-                "{} is needed as a directory but is also a planned source or destination",
-                quoted(path)
+            sources.extend(claimed.get(path).copied());
+            if moves.contains_key(path) {
+                sources.push(path);
+            }
+            problems.push(annotate(
+                report,
+                sources,
+                format!(
+                    "{} is needed as a directory but is also a planned source or destination",
+                    quoted(path)
+                ),
             ));
         }
     }
@@ -83,10 +116,14 @@ fn conflicts(moves: &Destinations<'_>) -> Vec<String> {
     // on the order of execution. This covers chains and swaps.
     for (src, dst) in moves {
         if src != dst && moves.contains_key(dst) {
-            problems.push(format!(
-                "{} would become {}, which the plan also renames",
-                quoted(src),
-                quoted(dst)
+            problems.push(annotate(
+                report,
+                [*src, *dst],
+                format!(
+                    "{} would become {}, which the plan also renames",
+                    quoted(src),
+                    quoted(dst)
+                ),
             ));
         }
     }
@@ -99,10 +136,14 @@ fn conflicts(moves: &Destinations<'_>) -> Vec<String> {
             .skip(1)
             .find(|outer| moves.contains_key(*outer))
         {
-            problems.push(format!(
-                "{} is inside {}, which the plan also renames",
-                quoted(src),
-                quoted(outer)
+            problems.push(annotate(
+                report,
+                [*src, outer],
+                format!(
+                    "{} is inside {}, which the plan also renames",
+                    quoted(src),
+                    quoted(outer)
+                ),
             ));
         }
     }
@@ -112,11 +153,12 @@ fn conflicts(moves: &Destinations<'_>) -> Vec<String> {
 /// Only a changed parent (the date folder) is created by execution. Check
 /// each once, without following symbolic links out of the selected root.
 fn blocked_directories<'a>(
-    directories: &BTreeSet<&'a Path>,
+    directories: &Required<'a>,
     problems: &mut Vec<String>,
+    report: &mut impl FnMut(&Path, &str),
 ) -> BTreeSet<&'a Path> {
     let mut blocked = BTreeSet::new();
-    for &dir in directories {
+    for (&dir, sources) in directories {
         let problem = match dir.symlink_metadata() {
             Ok(meta) if meta.is_dir() => continue,
             Ok(meta) if meta.is_symlink() => {
@@ -126,7 +168,7 @@ fn blocked_directories<'a>(
             Err(error) if error.kind() == ErrorKind::NotFound => continue,
             Err(error) => format!("cannot inspect required directory {}: {error}", quoted(dir)),
         };
-        problems.push(problem);
+        problems.push(annotate(report, sources.iter().copied(), problem));
         blocked.insert(dir);
     }
     blocked
@@ -134,16 +176,24 @@ fn blocked_directories<'a>(
 
 /// The destinations that already exist on disk and belong to another file.
 /// A destination the plan also renames is reported by [`conflicts`] instead.
-fn occupied(moves: &Destinations<'_>, blocked: &BTreeSet<&Path>) -> Vec<String> {
+fn occupied(
+    moves: &Destinations<'_>,
+    blocked: &BTreeSet<&Path>,
+    report: &mut impl FnMut(&Path, &str),
+) -> Vec<String> {
     moves
         .iter()
         .filter(|(_, dst)| !dst.parent().is_some_and(|dir| blocked.contains(dir)))
         .filter(|(src, dst)| !moves.contains_key(*dst) && is_other_file(src, dst))
         .map(|(src, dst)| {
-            format!(
-                "{} would overwrite {}, which already exists",
-                quoted(src),
-                quoted(dst)
+            annotate(
+                report,
+                [*src, *dst],
+                format!(
+                    "{} would overwrite {}, which already exists",
+                    quoted(src),
+                    quoted(dst)
+                ),
             )
         })
         .collect()
@@ -175,14 +225,14 @@ mod tests {
     #[test]
     fn distinct_free_destinations_have_no_conflicts() {
         let plan = moves(&[("a", "x"), ("b", "y"), ("dir/c", "dir/z")]);
-        assert_eq!(conflicts(&plan), Vec::<String>::new());
+        assert_eq!(conflicts(&plan, &mut |_, _| {}), Vec::<String>::new());
     }
 
     #[test]
     fn a_shared_destination_is_a_conflict() {
         let plan = moves(&[("a", "x"), ("b", "x"), ("c", "x")]);
         assert_eq!(
-            conflicts(&plan),
+            conflicts(&plan, &mut |_, _| {}),
             [
                 "`a` and `b` would both become `x`",
                 "`b` and `c` would both become `x`"
@@ -195,7 +245,7 @@ mod tests {
         for other in [("x", "day"), ("day", "new")] {
             let plan = moves(&[("a", "day/renamed"), other]);
             assert!(
-                conflicts(&plan)
+                conflicts(&plan, &mut |_, _| {})
                     .iter()
                     .any(|problem| problem.contains("`day` is needed as a directory"))
             );
@@ -206,7 +256,7 @@ mod tests {
     fn a_chain_is_a_conflict() {
         let plan = moves(&[("a", "b"), ("b", "c")]);
         assert_eq!(
-            conflicts(&plan),
+            conflicts(&plan, &mut |_, _| {}),
             ["`a` would become `b`, which the plan also renames"]
         );
     }
@@ -215,7 +265,7 @@ mod tests {
     fn a_swap_is_a_conflict_in_both_directions() {
         let plan = moves(&[("a", "b"), ("b", "a")]);
         assert_eq!(
-            conflicts(&plan),
+            conflicts(&plan, &mut |_, _| {}),
             [
                 "`a` would become `b`, which the plan also renames",
                 "`b` would become `a`, which the plan also renames"
@@ -227,7 +277,7 @@ mod tests {
     fn a_source_inside_another_source_is_a_conflict() {
         let plan = moves(&[("dir", "new"), ("dir/sub/file", "dir/sub/other")]);
         assert_eq!(
-            conflicts(&plan),
+            conflicts(&plan, &mut |_, _| {}),
             ["`dir/sub/file` is inside `dir`, which the plan also renames"]
         );
     }
@@ -235,7 +285,7 @@ mod tests {
     #[test]
     fn a_file_that_stays_where_it_is_does_not_conflict_with_itself() {
         let plan = moves(&[("2024-02-29/a.jpg", "2024-02-29/a.jpg")]);
-        assert_eq!(conflicts(&plan), Vec::<String>::new());
+        assert_eq!(conflicts(&plan, &mut |_, _| {}), Vec::<String>::new());
     }
 
     #[test]
@@ -247,13 +297,19 @@ mod tests {
         }
         let (src, dst) = (at("a"), at("free"));
         let free = Destinations::from([(src.as_path(), dst.as_path())]);
-        assert_eq!(occupied(&free, &BTreeSet::new()), Vec::<String>::new());
+        assert_eq!(
+            occupied(&free, &BTreeSet::new(), &mut |_, _| {}),
+            Vec::<String>::new()
+        );
         let (src, dst) = (at("a"), at("a"));
         let stays = Destinations::from([(src.as_path(), dst.as_path())]);
-        assert_eq!(occupied(&stays, &BTreeSet::new()), Vec::<String>::new());
+        assert_eq!(
+            occupied(&stays, &BTreeSet::new(), &mut |_, _| {}),
+            Vec::<String>::new()
+        );
         let (src, dst) = (at("a"), at("taken"));
         let taken = Destinations::from([(src.as_path(), dst.as_path())]);
-        assert_eq!(occupied(&taken, &BTreeSet::new()).len(), 1);
+        assert_eq!(occupied(&taken, &BTreeSet::new(), &mut |_, _| {}).len(), 1);
     }
 
     #[cfg(unix)]
@@ -265,7 +321,7 @@ mod tests {
         std::os::unix::fs::symlink(at("nowhere"), at("link")).unwrap();
         let (src, dst) = (at("a"), at("link"));
         let plan = Destinations::from([(src.as_path(), dst.as_path())]);
-        assert_eq!(occupied(&plan, &BTreeSet::new()).len(), 1);
+        assert_eq!(occupied(&plan, &BTreeSet::new(), &mut |_, _| {}).len(), 1);
     }
 
     #[test]
@@ -275,7 +331,13 @@ mod tests {
             let path = PathBuf::from("same");
             plan.insert(PathBuf::from(format!("file{index:02}")), path, None);
         }
-        let error = check(&plan).unwrap_err().to_string();
+        let mut affected = BTreeSet::new();
+        let error = inspect(&plan, |p, _| {
+            affected.insert(p.to_owned());
+        })
+        .unwrap_err()
+        .to_string();
+        assert_eq!(affected.len(), 15);
         assert_eq!(error.lines().count(), 12, "{error}");
         assert!(error.ends_with("\n  and 4 more"), "{error}");
     }
