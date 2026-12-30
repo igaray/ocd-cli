@@ -971,3 +971,41 @@ fn trace_replays_batch_generators_after_sources_disappear() {
     assert!(steps.first().unwrap().path.starts_with("2-"));
     assert_eq!(dir.path().join(&steps.last().unwrap().path), *destination);
 }
+
+#[test]
+fn trace_stops_at_the_failed_instruction_and_keeps_later_results_blank() {
+    let (_dir, mut app) = app("i 0 '20230229 ',tss p,s u");
+    ready(&mut app);
+    press(&mut app, super::KeyCode::F(2));
+    let shown = screen(&mut app);
+    assert!(shown.contains("invalid calendar date"));
+    assert!(shown.contains("20230229 Example.txt"));
+    assert!(
+        shown
+            .lines()
+            .any(|l| l.contains("tss p") && l.contains("ERROR"))
+    );
+    assert!(
+        shown
+            .lines()
+            .any(|l| l.contains("s u") && !l.contains("Example") && !l.contains("ERROR"))
+    );
+    assert!(!shown.contains("not evaluated"));
+}
+#[test]
+fn trace_survives_preflight_errors_but_not_syntax_errors() {
+    let (dir, mut app) = app("s l,r 'example' 'other'");
+    fs::write(dir.path().join("other.txt"), "occupied").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    press(&mut app, super::KeyCode::F(2));
+    assert!(app.diagnostic().is_some());
+    assert!(
+        screen(&mut app)
+            .lines()
+            .any(|l| l.contains("r 'example'") && l.contains("other.txt"))
+    );
+    app.edit(Event::Paste(",r".into()));
+    ready(&mut app);
+    assert!(!screen(&mut app).contains("Instruction"));
+}

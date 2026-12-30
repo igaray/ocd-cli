@@ -50,7 +50,8 @@ impl App {
                 .transpose()?;
         }
         let steps = inputs.inspect(program, root(&self.config), self.selected, source, name)?;
-        let mut previous = rows.last().map(|r| r.0.clone()).unwrap_or_default();
+        let mut previous = rows.last().map_or_else(String::new, |r| r.0.clone());
+        let completed = steps.len();
         for step in steps {
             let path = safe(&step.path);
             let style = if path == previous {
@@ -67,6 +68,13 @@ impl App {
             };
             let value = if path.is_empty() { "(empty)" } else { &path };
             rows.push((format!("{value}{note}"), style));
+        }
+        for step in completed..program.spans.len() {
+            rows.push(if inputs.failure == Some((step, self.selected)) {
+                ("ERROR".to_owned(), Style::new().red())
+            } else {
+                (String::new(), Style::new())
+            });
         }
         Ok(rows)
     }
@@ -126,9 +134,7 @@ impl Table {
         let initial = self.rows.len().saturating_sub(program.spans.len());
         for (i, (path, style)) in self.rows.iter().enumerate() {
             let step = i.checked_sub(initial);
-            let number = step
-                .map(|n| n.saturating_add(1).to_string())
-                .unwrap_or_default();
+            let number = step.map_or_else(String::new, |n| n.saturating_add(1).to_string());
             let label = step
                 .and_then(|n| program.spans.get(n))
                 .and_then(|r| text.get(r.clone()))
