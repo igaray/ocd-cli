@@ -268,6 +268,13 @@ impl App {
             .unwrap_or_default();
     }
 
+    fn conflict(&self, path: &std::path::Path) -> Option<&str> {
+        if self.excluded.contains(source_key(path)) {
+            return None;
+        }
+        self.preview.as_ref()?.conflicts.get(path)
+    }
+
     fn diagnostic(&self) -> Option<&Problem> {
         self.message
             .as_ref()
@@ -312,7 +319,7 @@ impl App {
             .as_ref()
             .context("missing source snapshot")
             .and_then(|s| s.check())
-            .and_then(|()| preview::check(&plan, &self.config));
+            .and_then(|()| preview::check(&plan, &self.config, &self.excluded, &mut p.conflicts));
         p.error = check.err().map(|e| Problem::Message(format!("{e:#}")));
         if p.error.is_none() {
             self.last_good = None;
@@ -589,7 +596,7 @@ impl App {
         let snapshot = p.snapshot.as_ref().context("missing source snapshot")?;
         if let Err(e) = snapshot
             .check()
-            .and_then(|()| preview::check(plan, &self.config))
+            .and_then(|()| preview::check(plan, &self.config, &self.excluded, &mut p.conflicts))
         {
             p.error = Some(Problem::Message(format!("{e:#} · Ctrl-R refresh")));
             return Ok(Action::Stay);

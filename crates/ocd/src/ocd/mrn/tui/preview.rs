@@ -72,8 +72,60 @@ impl Snapshot {
     }
 }
 
-pub(super) fn check(plan: &Plan, c: &MassRenameArgs) -> Result<()> {
-    preflight::check(plan)?;
+#[derive(Default)]
+pub(super) struct Conflicts(HashMap<PathBuf, String>);
+
+impl Conflicts {
+    pub fn get(&self, path: &Path) -> Option<&str> {
+        self.0.get(super::source_key(path)).map(String::as_str)
+    }
+
+    fn record(&mut self, path: &Path, message: &str) {
+        self.0
+            .entry(super::source_key(path).to_owned())
+            .or_insert_with(|| message.to_owned());
+    }
+
+    // Moving an included directory must not silently relocate excluded children.
+    fn protect(&mut self, plan: &Plan, excluded: &super::Exclusions) -> Result<()> {
+        if excluded.is_empty() {
+            return Ok(());
+        }
+        let mut protected = std::collections::BTreeMap::new();
+        for child in excluded.iter() {
+            for parent in child.ancestors().skip(1) {
+                protected
+                    .entry(parent)
+                    .and_modify(|prior: &mut &PathBuf| *prior = child.min(*prior))
+                    .or_insert(child);
+            }
+        }
+        let mut first = None;
+        for path in plan.changes.keys() {
+            let source = super::source_key(path);
+            if let Some(child) = protected.get(source) {
+                let message = format!("{} would move excluded {}", path.display(), child.display());
+                self.record(path, &message);
+                first.get_or_insert(message);
+            }
+        }
+        if let Some(message) = first {
+            bail!("unsafe plan, nothing was changed: {message}");
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn check(
+    plan: &Plan,
+    c: &MassRenameArgs,
+    excluded: &super::Exclusions,
+    conflicts: &mut Conflicts,
+) -> Result<()> {
+    conflicts.0.clear();
+    let checked = preflight::inspect(plan, |path, message| conflicts.record(path, message));
+    conflicts.protect(plan, excluded)?;
+    checked?;
     if c.execution.undo && !c.execution.dry_run && !plan.changes.is_empty() {
         execution::undo_is_possible(plan)?;
     }
@@ -86,6 +138,7 @@ pub(super) enum Problem {
 }
 
 pub(super) struct Preview {
+    pub conflicts: Conflicts,
     pub evidence: Option<(Program, Inputs)>,
     pub snapshot: Option<Arc<Snapshot>>,
     pub plan: Option<Plan>,
@@ -121,6 +174,7 @@ fn work(rx: &mpsc::Receiver<Request>, tx: &mpsc::Sender<(u64, Preview)>) {
             job = newer;
         }
         let mut preview = Preview {
+            conflicts: Conflicts::default(),
             evidence: None,
             snapshot: None,
             plan: None,
@@ -261,7 +315,7 @@ impl Session {
         }
         self.effects.started = false;
         let plan = plan?.with_git(c.execution.git);
-        let checked = check(&plan, c);
+        let checked = check(&plan, c, &job.excluded, &mut result.conflicts);
         result.plan = Some(plan);
         checked
     }

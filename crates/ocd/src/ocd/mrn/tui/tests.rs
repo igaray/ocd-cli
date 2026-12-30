@@ -1446,3 +1446,27 @@ fn excluded_rows_report_status_and_edits_stay_inactive_until_reincluded() {
     exclude(&mut app);
     assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "later.txt");
 }
+
+#[test]
+fn collision_markers_follow_the_current_plan_and_excluded_paths_stay_occupied() {
+    use super::KeyCode::{Enter, F};
+    let (dir, mut app) = app("");
+    fs::write(dir.path().join("Occupied.txt"), "other").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    draft_filename(&mut app, "Occupied.txt");
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert_eq!(screen(&mut app).matches('⊗').count(), 2);
+    press(&mut app, F(3));
+    assert!(screen(&mut app).contains("Proposed    Occupied.txt"));
+    press(&mut app, F(2));
+    assert!(screen(&mut app).contains("Conflict:"));
+    press(&mut app, super::KeyCode::Down);
+    exclude(&mut app);
+    press(&mut app, F(2));
+    let shown = screen(&mut app);
+    assert!(shown.contains("⊘ 2 Occupied.txt"));
+    assert!(shown.contains("⊗ 1 Example.txt"));
+    assert!(matches!(app.enter().unwrap(), Action::Stay));
+}

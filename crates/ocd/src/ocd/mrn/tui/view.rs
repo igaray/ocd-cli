@@ -89,8 +89,7 @@ impl App {
         (original, target, change.is_some())
     }
 
-    fn rows(&self, f: &mut Frame, area: Rect) {
-        let (left, right) = listing_frame(f, area);
+    fn listing_counts(&self, f: &mut Frame, left: Rect) {
         let total = self.files().len();
         let current = self.selected.saturating_add(1).min(total);
         let position = format!(" {current}/{total} ");
@@ -114,6 +113,10 @@ impl App {
                 Rect::new(left.x.saturating_add(1), left.bottom(), available, 1),
             );
         }
+    }
+    fn rows(&self, f: &mut Frame, area: Rect) {
+        let (left, right) = listing_frame(f, area);
+        self.listing_counts(f, left);
         let height = usize::from(left.height);
         let start = self.first;
         let width = self.files().len().to_string().len();
@@ -134,7 +137,10 @@ impl App {
             let excluded = self.excluded.contains(super::source_key(path));
             let base = if excluded { base.dim() } else { base };
             let result = if changed { base.green() } else { base };
-            let marker = if excluded {
+            let conflict = self.conflict(path).is_some();
+            let marker = if conflict {
+                "⊗"
+            } else if excluded {
                 "⊘"
             } else if changed {
                 "●"
@@ -142,7 +148,7 @@ impl App {
                 "○"
             };
             originals.push(Line::from(vec![
-                Span::styled(marker, result),
+                Span::styled(marker, if conflict { base.red() } else { result }),
                 Span::styled(
                     padded(
                         format!(" {:>width$} {a}", i.saturating_add(1)),
@@ -169,7 +175,13 @@ impl App {
         let (title, lines) = match dialog {
             Dialog::Details => ("Details".to_owned(), self.details(width)),
             Dialog::Diagnostic => {
-                let message = if let Some(problem) = self.diagnostic() {
+                let message = if let Some(problem) = self
+                    .files()
+                    .get(self.selected)
+                    .and_then(|p| self.conflict(p))
+                {
+                    format!("Conflict: {}", safe(problem))
+                } else if let Some(problem) = self.diagnostic() {
                     problem.description(&self.editor.text, width)
                 } else if self.preview.is_some() {
                     "valid program".to_owned()
@@ -251,7 +263,19 @@ impl App {
         } else if let Some(name) = self.names.get(path) {
             details.push(("Edited", safe(&name.file_name())));
         }
-        details.push((label, result));
+        if let Some(conflict) = self.conflict(path) {
+            if let Some(change) = self
+                .preview
+                .as_ref()
+                .and_then(|p| p.plan.as_ref())
+                .and_then(|plan| plan.changes.get(path))
+            {
+                details.push(("Proposed", self.name(&change.destination)));
+            }
+            details.push(("Conflict", safe(conflict)));
+        } else {
+            details.push((label, result));
+        }
         for (title, value) in details {
             let mut label = title;
             for mut line in wrap_line(value, width.saturating_sub(12)) {
