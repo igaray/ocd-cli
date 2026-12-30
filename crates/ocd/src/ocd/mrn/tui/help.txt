@@ -3,6 +3,10 @@ Rules run left to right on the stem. Separate rules with commas.
 Quote text with single quotes. Only files set aside an extension.
 Example: s l,r s u,em 'jpg'    Summer Trip.JPG -> summer_trip.jpg
 
+In the editor, F2 and Help, Left/Right move the caret.
+Ctrl-Left/Right jump by instruction (by word for invalid rules).
+In F2, Up/Down change files and Shift-Left/Right scroll results.
+
 s                  Join ASCII letter/digit runs with spaces.
 s CASE             Change case without splitting or joining words.
 s CASE JOIN        Split into words, change case, then join.

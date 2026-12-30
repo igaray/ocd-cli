@@ -69,6 +69,7 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | --- | --- |
 | Printable characters, including `?` and `q` | Insert into the program. |
 | Left/Right, Home/End, Backspace/Delete | Move or edit the caret without splitting a UTF-8 character. |
+| Ctrl-Left/Right | Jump between instruction starts in the editor, Diagnostics and Help. Invalid rules use whitespace-separated words instead. |
 | Up/Down | Inspect rows without moving the program caret. |
 | F1 | Edit options and browse directories. |
 | F2 | Toggle live diagnostics and the selected file’s trace. |
@@ -151,8 +152,9 @@ names need not be valid destinations; `(empty)` marks an empty result.
 |---|---|
 | Type, paste, Backspace, Delete | Edit the program and refresh the preview and trace together. |
 | Up/Down | Inspect another file in preview order. |
-| Left/Right | Scroll long results horizontally without moving the caret. |
-| Ctrl-Left/Right, Home/End | Move the program caret by character or to the start/end. |
+| Shift-Left/Right | Scroll long results horizontally without moving the caret. |
+| Left/Right, Home/End | Move the program caret by character or to the start/end. |
+| Ctrl-Left/Right | Jump between instruction starts and highlight the active instruction. |
 | Page Up/Down, Ctrl-Home/End | Scroll vertically by page or jump to the top/bottom. |
 | Enter | Never execute. |
 | F2 / Esc | Toggle Diagnostics / close all panels. |

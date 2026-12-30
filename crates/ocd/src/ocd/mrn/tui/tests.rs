@@ -1012,7 +1012,7 @@ fn trace_survives_preflight_errors_but_not_syntax_errors() {
 
 #[test]
 fn diagnostics_edit_navigate_scroll_and_never_execute() {
-    use super::KeyCode::{Down, Enter, F, Left, Right, Up};
+    use super::KeyCode::{Down, Enter, F, Right, Up};
     let (dir, mut app) = app("s l");
     let long = format!("Z{}end.txt", "a".repeat(52));
     fs::write(dir.path().join(&long), "test").unwrap();
@@ -1022,11 +1022,9 @@ fn diagnostics_edit_navigate_scroll_and_never_execute() {
     press(&mut app, Down);
     assert!(sized(&mut app, 72, 20).contains("Diagnostics · 2/2"));
     for _ in 0..20 {
-        press(&mut app, Right);
+        modified_arrow(&mut app, Right, super::KeyModifiers::SHIFT);
     }
     assert!(sized(&mut app, 72, 20).contains("end.txt"));
-    press(&mut app, Left);
-    assert_eq!(app.editor.cursor, 3);
     press(&mut app, Up);
     app.input(Event::Paste(",em 'zip'".to_owned())).unwrap();
     assert!(screen(&mut app).contains("checking program"));
@@ -1093,4 +1091,74 @@ fn trace_keeps_intermediate_empty_stems_and_original_operand_spelling() {
             .lines()
             .any(|l| l.contains("r  ',' '_'") && l.contains("x_y.txt"))
     );
+}
+
+fn modified_arrow(app: &mut App, code: super::KeyCode, mods: super::KeyModifiers) {
+    app.input(Event::Key(super::KeyEvent::new(code, mods)))
+        .unwrap();
+}
+
+#[test]
+fn instruction_jumps_share_exact_spans_across_program_views() {
+    use super::{
+        KeyCode::{F, Home, Left, Right},
+        KeyModifiers as Mods,
+    };
+    let (_dir, mut app) = app("s l,  r '界, x' '_',em 'jpg'");
+    let revision = app.revision;
+    press(&mut app, Home);
+    modified_arrow(&mut app, Right, Mods::CONTROL);
+    assert_eq!(app.editor.prefix(), "s l,  ");
+    ready(&mut app);
+    for panel in [None, Some(F(2)), Some(F(5))] {
+        if let Some(key) = panel {
+            press(&mut app, key);
+        }
+        press(&mut app, Home);
+        for prefix in ["s l,  ", "s l,  r '界, x' '_',"] {
+            modified_arrow(&mut app, Right, Mods::CONTROL);
+            assert_eq!(app.editor.prefix(), prefix);
+        }
+        modified_arrow(&mut app, Left, Mods::CONTROL);
+        assert_eq!(app.editor.prefix(), "s l,  ");
+        modified_arrow(&mut app, Left, Mods::CONTROL);
+        assert_eq!(app.editor.cursor, 0);
+    }
+    assert_eq!(app.revision, revision);
+}
+
+#[test]
+fn invalid_program_jumps_by_word_without_using_old_spans() {
+    use super::{
+        KeyCode::{F, Left, Right},
+        KeyModifiers as Mods,
+    };
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    press(&mut app, F(2));
+    app.input(Event::Paste(",i 0 界字 next".into())).unwrap();
+    ready(&mut app);
+    modified_arrow(&mut app, Left, Mods::CONTROL);
+    assert_eq!(app.editor.prefix(), "s l,i 0 界字 ");
+    modified_arrow(&mut app, Left, Mods::CONTROL);
+    assert_eq!(app.editor.prefix(), "s l,i 0 ");
+    modified_arrow(&mut app, Right, Mods::CONTROL);
+    assert_eq!(app.editor.prefix(), "s l,i 0 界字 ");
+}
+
+#[test]
+fn plain_diagnostic_arrows_edit_by_character_not_result_offset() {
+    use super::KeyCode::{F, Left, Right};
+    let (_dir, mut app) = app("s l");
+    ready(&mut app);
+    press(&mut app, F(2));
+    modified_arrow(&mut app, Right, super::KeyModifiers::SHIFT);
+    assert_eq!(app.editor.cursor, 3);
+    press(&mut app, Left);
+    assert_eq!(app.editor.cursor, 2);
+    assert_eq!(app.trace.offset, 1);
+    modified_arrow(&mut app, Left, super::KeyModifiers::SHIFT);
+    assert_eq!(app.trace.offset, 0);
+    press(&mut app, Right);
+    assert_eq!(app.editor.cursor, 3);
 }

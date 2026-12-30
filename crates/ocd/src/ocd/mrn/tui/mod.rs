@@ -411,6 +411,26 @@ impl App {
     }
 
     fn edit(&mut self, event: Event) {
+        if let Event::Key(key) = event
+            && key.modifiers == KeyModifiers::CONTROL
+            && matches!(key.code, KeyCode::Left | KeyCode::Right)
+        {
+            let current = self
+                .preview
+                .as_ref()
+                .and_then(|p| p.evidence.as_ref())
+                .map(|(program, _)| program);
+            // The worker may still be checking the edit. Never use stale spans.
+            let parsed;
+            let program = if current.is_some() {
+                current
+            } else {
+                parsed = super::parse_program(&self.editor.text).ok();
+                parsed.as_ref()
+            };
+            self.editor.jump(key.code == KeyCode::Right, program);
+            return;
+        }
         match self.editor.edit(event) {
             Ok(true) => self.refresh(false),
             Err(e) => self.message = Some(Problem::Message(e.to_string())),

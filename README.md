@@ -91,8 +91,10 @@ suspended session, or use Esc or Ctrl-C to exit.
   Enter cannot execute until you return to the main editor.
 - Up/Down inspect rows; F3 shows full paths. [F2 Diagnostics](docs/mrn-tui.md#f2-diagnostics)
   shows the selected file after each instruction. Edit the program live;
-  Up/Down change files, Left/Right scroll results and Ctrl-Left/Right move
-  the caret. Enter never executes in Diagnostics.
+  Up/Down change files and Shift-Left/Right scroll results. Enter never
+  executes in Diagnostics.
+- In the editor, Diagnostics and Help, Left/Right move the caret and
+  Ctrl-Left/Right jump between instructions (by word for invalid rules).
 - Esc closes all panels and discards unaccepted drafts. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
 - **[F4 edits the selected filename](#manual-filename-corrections)** (including its extension) before the

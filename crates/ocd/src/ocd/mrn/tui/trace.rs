@@ -38,8 +38,12 @@ impl App {
             KeyCode::PageDown => self.dialog_offset = self.dialog_offset.saturating_add(page),
             KeyCode::Home if ctrl => self.dialog_offset = 0,
             KeyCode::End if ctrl => self.dialog_offset = usize::MAX,
-            KeyCode::Left if !ctrl => self.trace.offset = self.trace.offset.saturating_sub(1),
-            KeyCode::Right if !ctrl => self.trace.offset = self.trace.offset.saturating_add(1),
+            KeyCode::Left if key.modifiers == KeyModifiers::SHIFT => {
+                self.trace.offset = self.trace.offset.saturating_sub(1);
+            }
+            KeyCode::Right if key.modifiers == KeyModifiers::SHIFT => {
+                self.trace.offset = self.trace.offset.saturating_add(1);
+            }
             KeyCode::Up | KeyCode::Down => {
                 self.dialog_offset = 0;
                 return self.main_input(event);
