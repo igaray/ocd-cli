@@ -1349,3 +1349,54 @@ fn exclusions_recompute_sequence_without_moving_draws_or_trace_indexes() {
     ready(&mut app);
     assert_eq!(app.pair(&last).1, before);
 }
+
+#[test]
+fn exclusions_follow_exact_sources_across_sort_filter_and_refresh_until_root_changes() {
+    let (dir, mut app) = app("s l");
+    let first = dir.path().join("Example.txt");
+    let other = dir.path().join("Other.jpg");
+    fs::write(&other, "").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    let excluded = app.files().first().unwrap().clone();
+    exclude(&mut app);
+    let mut config = app.config.clone();
+    config.ordering.reverse = true;
+    app.accept_options(config.clone());
+    ready(&mut app);
+    assert!(!app.pair(&excluded).2);
+    config.glob = Some(if excluded == first { "*.jpg" } else { "*.txt" }.to_owned());
+    app.accept_options(config.clone());
+    ready(&mut app);
+    assert!(!app.files().contains(&excluded));
+    config.glob = None;
+    app.accept_options(config.clone());
+    ready(&mut app);
+    app.refresh(true);
+    ready(&mut app);
+    assert!(app.files().contains(&excluded));
+    assert!(!app.pair(&excluded).2);
+    let next = tempfile::tempdir().unwrap();
+    config.traversal.dir = next.path().to_owned();
+    app.accept_options(config);
+    ready(&mut app);
+    assert!(app.excluded.is_empty());
+}
+
+#[test]
+fn exclusions_suspend_staged_corrections_and_reset_after_done() {
+    let (dir, mut app) = app("");
+    ready(&mut app);
+    draft_filename(&mut app, "New.txt");
+    press(&mut app, super::KeyCode::Enter);
+    ready(&mut app);
+    exclude(&mut app);
+    assert!(app.reviewed_plan().unwrap().changes.is_empty());
+    exclude(&mut app);
+    assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "New.txt");
+    exclude(&mut app);
+    app.completed = true;
+    app.refresh(false);
+    ready(&mut app);
+    assert!(app.excluded.is_empty());
+}
