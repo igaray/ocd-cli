@@ -7,6 +7,7 @@ use std::ops::RangeInclusive;
 use std::path::Path;
 
 pub trait Effects {
+    fn date_result(&mut self, _date: Option<(crate::ocd::date::DateSource, chrono::NaiveDate)>) {}
     fn failed(&mut self, _step: usize, _file: usize) {}
     fn sequence(&mut self, index: usize) -> usize {
         index

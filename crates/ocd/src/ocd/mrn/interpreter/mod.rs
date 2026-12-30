@@ -11,6 +11,7 @@ use chrono::NaiveDate;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 mod dates;
+pub(super) mod trace;
 pub use dates::Dates;
 mod effects;
 pub(super) use effects::Effects;
@@ -159,14 +160,15 @@ impl Interpreter<'_> {
         dates: &mut Dates,
     ) -> Result<Outcome> {
         let name = file.name.as_ref().map(Name::file_name);
-        let Some((source, day)) = dates.find(
+        let result = dates.find(
             self,
             &file.source,
             sources,
             name.as_deref(),
             file.folder.map(|(_, day)| day),
-        )?
-        else {
+        )?;
+        self.effects.date_result(result);
+        let Some((source, day)) = result else {
             self.output.skipped(&file.source, "no date");
             return Ok(Outcome::NoDate);
         };
