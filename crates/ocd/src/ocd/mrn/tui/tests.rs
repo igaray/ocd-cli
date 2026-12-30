@@ -1267,3 +1267,20 @@ fn program_readline_shares_a_kill_buffer_across_views_not_filename_drafts() {
     control(&mut app, 'y');
     assert_eq!(app.editor.text, "s l,r s u l,r s u");
 }
+
+#[test]
+fn program_edits_whole_graphemes_and_keeps_combining_words_together() {
+    use super::{
+        KeyCode::{Backspace, Char, Delete, Left},
+        KeyModifiers as M,
+    };
+    let (_dir, mut app) = app("cafe\u{301}👩‍💻");
+    press(&mut app, Left);
+    assert_eq!(app.editor.prefix(), "cafe\u{301}");
+    press(&mut app, Delete);
+    modified_arrow(&mut app, Char('b'), M::ALT);
+    assert_eq!(app.editor.cursor, 0);
+    modified_arrow(&mut app, Char('f'), M::ALT);
+    press(&mut app, Backspace);
+    assert_eq!(app.editor.text, "caf");
+}

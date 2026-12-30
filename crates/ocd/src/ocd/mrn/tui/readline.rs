@@ -1,5 +1,6 @@
 use super::{Event, KeyCode, KeyModifiers, editor::Editor};
 use anyhow::Result;
+use unicode_segmentation::UnicodeSegmentation;
 
 pub(super) struct Readline<'a> {
     pub editor: &'a mut Editor,
@@ -43,11 +44,7 @@ impl Readline<'_> {
             'u' | 'k' | 'w' => {
                 let start = match c {
                     'u' => 0,
-                    'w' => e
-                        .prefix()
-                        .trim_end()
-                        .trim_end_matches(|c: char| !c.is_whitespace())
-                        .len(),
+                    'w' => previous_word(e.prefix(), |c| !c.is_whitespace()),
                     _ => e.cursor,
                 };
                 self.kill(
@@ -74,27 +71,21 @@ impl Readline<'_> {
         if start < end {
             *self.killed = self.editor.text.drain(start..end).collect();
             self.editor.cursor = start;
+            self.editor.align_cursor();
         }
     }
 
     fn word(&mut self, c: char) {
         let e = &mut *self.editor;
-        let separator = |c: char| !c.is_alphanumeric();
         let suffix = e.text.get(e.cursor..).unwrap_or_default();
-        let end = e.text.len().saturating_sub(
-            suffix
-                .trim_start_matches(separator)
-                .trim_start_matches(char::is_alphanumeric)
-                .len(),
-        );
+        let word = |g: &&str| g.chars().next().is_some_and(char::is_alphanumeric);
+        let end = suffix
+            .graphemes(true)
+            .skip_while(|g| !word(g))
+            .take_while(word)
+            .fold(e.cursor, |n, g| n.saturating_add(g.len()));
         match c {
-            'b' => {
-                e.cursor = e
-                    .prefix()
-                    .trim_end_matches(separator)
-                    .trim_end_matches(char::is_alphanumeric)
-                    .len();
-            }
+            'b' => e.cursor = previous_word(e.prefix(), char::is_alphanumeric),
             'f' => e.cursor = end,
             'd' => {
                 let start = e.cursor;
@@ -103,4 +94,14 @@ impl Readline<'_> {
             _ => {}
         }
     }
+}
+
+fn previous_word(text: &str, is_word: impl Fn(char) -> bool) -> usize {
+    let word = |g: &&str| g.chars().next().is_some_and(&is_word);
+    text.grapheme_indices(true)
+        .rev()
+        .skip_while(|(_, g)| !word(g))
+        .take_while(|(_, g)| word(g))
+        .last()
+        .map_or(0, |(i, _)| i)
 }

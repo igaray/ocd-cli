@@ -71,7 +71,7 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | Key | Action |
 | --- | --- |
 | Printable characters, including `?` and `q` | Insert into the program. |
-| Left/Right, Home/End, Backspace/Delete | Move or edit the caret without splitting a UTF-8 character. |
+| Left/Right, Home/End, Backspace/Delete | Move or edit the caret by grapheme cluster (MRN rule offsets still count Unicode scalars). |
 | Ctrl-A/E, Ctrl-B/F | Start/end, previous/next character. |
 | Ctrl-H/D | Delete previous/next character. |
 | Alt-B/F | Previous/next word. |
@@ -428,8 +428,7 @@ are already implemented.
 
 ### Program editing, completion and contextual help
 
-Make cursor movement and
-deletion grapheme-aware. Consider argument hints, contextual F5 help,
+Consider argument hints, contextual F5 help,
 mnemonic completion and templates with Tab stops. Show ambiguous choices
 without modifying text. Respect quoted commas and generators such as
 `{sng10+2,3}`; never insert punctuation during ordinary typing.
