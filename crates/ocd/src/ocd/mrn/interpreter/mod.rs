@@ -16,6 +16,14 @@ mod effects;
 pub(super) use effects::Effects;
 pub use effects::SystemEffects;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Outcome {
+    Applied,
+    NoMatch,
+    NoDate,
+    Directory,
+}
+
 pub(super) struct WorkingFile {
     pub source: PathBuf,
     // Date-only programs retain the original OS filename without UTF-8 decoding.
@@ -122,7 +130,18 @@ impl Interpreter<'_> {
             let mut matched = 0;
             for (index, file) in working.iter_mut().enumerate() {
                 self.effects.begin_file(step, index);
-                self.apply_instruction(root, &mut dates, index, &mut matched, instruction, file)?;
+                let result = self.apply_instruction(
+                    root,
+                    &mut dates,
+                    index,
+                    &mut matched,
+                    instruction,
+                    file,
+                );
+                if result.is_err() {
+                    self.effects.failed(step, index);
+                }
+                result?;
             }
         }
         let mut plan = Plan::new();
@@ -138,7 +157,7 @@ impl Interpreter<'_> {
         file: &mut WorkingFile,
         sources: &[DateSource],
         dates: &mut Dates,
-    ) -> Result<()> {
+    ) -> Result<Outcome> {
         let name = file.name.as_ref().map(Name::file_name);
         let Some((source, day)) = dates.find(
             self,
@@ -149,13 +168,13 @@ impl Interpreter<'_> {
         )?
         else {
             self.output.skipped(&file.source, "no date");
-            return Ok(());
+            return Ok(Outcome::NoDate);
         };
         if file.source.parent() == Some(root.join(day.to_string()).as_path()) {
             self.output.skipped(&file.source, "already sorted");
         }
         file.folder = Some((source, day));
-        Ok(())
+        Ok(Outcome::Applied)
     }
 
     fn apply_instruction(
@@ -166,7 +185,7 @@ impl Interpreter<'_> {
         matched: &mut usize,
         instruction: &Instruction,
         file: &mut WorkingFile,
-    ) -> Result<()> {
+    ) -> Result<Outcome> {
         if let Some(name) = &file.name {
             self.output
                 .instruction(index, &file.source, || name.file_name(), instruction);
@@ -194,24 +213,29 @@ impl Interpreter<'_> {
                 let Some(updated) =
                     pattern_match::apply(self, *matched, file, match_pattern, replace_pattern)?
                 else {
-                    return Ok(());
+                    return Ok(Outcome::NoMatch);
                 };
                 *matched = matched
                     .checked_add(1)
                     .ok_or_else(|| anyhow::anyhow!("too many pattern matches"))?;
                 updated
             }
+            (Instruction::ExtensionModify(_) | Instruction::ExtensionRemove, Some(name))
+                if name.is_directory() =>
+            {
+                return Ok(Outcome::Directory);
+            }
             (Instruction::ExtensionModify(extension), Some(name)) => {
                 name.set_extension(extension);
-                return Ok(());
+                return Ok(Outcome::Applied);
             }
             (Instruction::ExtensionRemove, Some(name)) => {
                 name.set_extension("");
-                return Ok(());
+                return Ok(Outcome::Applied);
             }
         };
         file.text()?.stem = updated;
-        Ok(())
+        Ok(Outcome::Applied)
     }
 }
 

@@ -57,6 +57,9 @@ pub struct Name {
     kind: Kind,
 }
 impl Name {
+    pub(super) const fn is_directory(&self) -> bool {
+        matches!(self.kind, Kind::Directory)
+    }
     #[cfg(test)]
     pub fn of(path: &Path) -> Result<Self> {
         Kind::File.name(path)

@@ -7,6 +7,10 @@ use std::ops::RangeInclusive;
 use std::path::Path;
 
 pub trait Effects {
+    fn failed(&mut self, _step: usize, _file: usize) {}
+    fn sequence(&mut self, index: usize) -> usize {
+        index
+    }
     fn begin_file(&mut self, _instruction: usize, _file: usize) {}
     fn exif_date(&mut self, source: &Path) -> Option<chrono::NaiveDate>;
     fn filesystem_date(&mut self, source: &Path) -> Option<chrono::NaiveDate>;
