@@ -187,10 +187,7 @@ impl Panel {
         }
         let enabled = self.enabled(field);
         let heading = style(enabled, false).bold();
-        let accelerator = super::ACCELERATORS
-            .iter()
-            .find(|(group, _)| *group == field)
-            .map(|(_, key)| *key);
+        let accelerator = super::accelerator(field);
         let mut highlighted = false;
         let spans = title
             .chars()

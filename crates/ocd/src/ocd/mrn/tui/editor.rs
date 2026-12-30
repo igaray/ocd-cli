@@ -1,4 +1,4 @@
-use super::{Event, KeyCode, KeyModifiers};
+use super::{Command, Event, Scope};
 use anyhow::{Result, bail};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -71,48 +71,47 @@ impl Editor {
     }
 
     pub fn edit(&mut self, event: Event) -> Result<bool> {
-        let insert = match event {
-            Event::Paste(text) => paste_text(&text).to_owned(),
-            Event::Key(k) => match k.code {
-                KeyCode::Char(c)
-                    if !k
-                        .modifiers
-                        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
-                {
-                    c.to_string()
-                }
-                KeyCode::Backspace if self.cursor > 0 => {
-                    let end = self.cursor;
-                    self.cursor = self.left();
-                    self.text.drain(self.cursor..end);
-                    self.align_cursor();
-                    return Ok(true);
-                }
-                KeyCode::Delete if self.cursor < self.text.len() => {
-                    self.text.drain(self.cursor..self.right());
-                    self.align_cursor();
-                    return Ok(true);
-                }
-                code => {
-                    self.cursor = match code {
-                        KeyCode::Left => self.left(),
-                        KeyCode::Right => self.right(),
-                        KeyCode::Home => 0,
-                        KeyCode::End => self.text.len(),
-                        _ => self.cursor,
-                    };
-                    return Ok(false);
-                }
-            },
-            _ => return Ok(false),
-        };
+        match event {
+            Event::Paste(text) => self.insert(paste_text(&text)),
+            Event::Key(key) => self.command(Scope::Text.resolve(key)),
+            _ => Ok(false),
+        }
+    }
+    pub(super) fn command(&mut self, command: Command) -> Result<bool> {
+        match command {
+            Command::Insert(c) => self.insert(&c.to_string()),
+            Command::Backspace if self.cursor > 0 => {
+                let end = self.cursor;
+                self.cursor = self.left();
+                self.text.drain(self.cursor..end);
+                self.align_cursor();
+                Ok(true)
+            }
+            Command::Delete if self.cursor < self.text.len() => {
+                self.text.drain(self.cursor..self.right());
+                self.align_cursor();
+                Ok(true)
+            }
+            code => {
+                self.cursor = match code {
+                    Command::CharLeft => self.left(),
+                    Command::CharRight => self.right(),
+                    Command::Start => 0,
+                    Command::End => self.text.len(),
+                    _ => self.cursor,
+                };
+                Ok(false)
+            }
+        }
+    }
+    fn insert(&mut self, insert: &str) -> Result<bool> {
         if insert.is_empty() {
             return Ok(false);
         }
         if insert.chars().any(char::is_control) {
             bail!("Paste one line only; edit to resume");
         }
-        self.text.insert_str(self.cursor, &insert);
+        self.text.insert_str(self.cursor, insert);
         self.cursor = self.cursor.saturating_add(insert.len());
         self.align_cursor();
         Ok(true)

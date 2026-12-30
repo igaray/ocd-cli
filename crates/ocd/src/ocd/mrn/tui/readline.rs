@@ -1,4 +1,4 @@
-use super::{Event, KeyCode, KeyModifiers, editor::Editor};
+use super::{Command, Event, Scope, editor::Editor};
 use anyhow::Result;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -16,54 +16,33 @@ impl Readline<'_> {
     }
 
     fn apply(&mut self, event: Event) -> Result<()> {
-        if let Event::Key(key) = event
-            && let KeyCode::Char(c) = key.code
-        {
-            match key.modifiers {
-                KeyModifiers::CONTROL => return self.control(c),
-                KeyModifiers::ALT => {
-                    self.word(c);
-                    return Ok(());
-                }
-                _ => {}
-            }
-        }
-        self.editor.edit(event)?;
-        Ok(())
-    }
-
-    fn control(&mut self, c: char) -> Result<()> {
+        let command = Scope::Readline.event(&event);
         let e = &mut *self.editor;
-        let code = match c {
-            'a' => KeyCode::Home,
-            'e' => KeyCode::End,
-            'b' => KeyCode::Left,
-            'f' => KeyCode::Right,
-            'h' => KeyCode::Backspace,
-            'd' => KeyCode::Delete,
-            'u' | 'k' | 'w' => {
-                let start = match c {
-                    'u' => 0,
-                    'w' => previous_word(e.prefix(), |c| !c.is_whitespace()),
+        match command {
+            Command::Unbound => {
+                e.edit(event)?;
+            }
+            Command::PreviousWord | Command::NextWord | Command::CutNext => self.word(command),
+            Command::CutStart | Command::CutEnd | Command::CutPrevious => {
+                let start = match command {
+                    Command::CutStart => 0,
+                    Command::CutPrevious => previous_word(e.prefix(), |c| !c.is_whitespace()),
                     _ => e.cursor,
                 };
-                self.kill(
-                    start,
-                    if c == 'k' {
-                        self.editor.text.len()
-                    } else {
-                        self.editor.cursor
-                    },
-                );
-                return Ok(());
+                let end = if command == Command::CutEnd {
+                    e.text.len()
+                } else {
+                    e.cursor
+                };
+                self.kill(start, end);
             }
-            'y' => {
+            Command::Yank => {
                 e.edit(Event::Paste(self.killed.clone()))?;
-                return Ok(());
             }
-            _ => return Ok(()),
-        };
-        e.edit(Event::Key(super::KeyEvent::new(code, KeyModifiers::NONE)))?;
+            other => {
+                e.command(other)?;
+            }
+        }
         Ok(())
     }
 
@@ -75,7 +54,7 @@ impl Readline<'_> {
         }
     }
 
-    fn word(&mut self, c: char) {
+    fn word(&mut self, command: Command) {
         let e = &mut *self.editor;
         let suffix = e.text.get(e.cursor..).unwrap_or_default();
         let word = |g: &&str| g.chars().next().is_some_and(char::is_alphanumeric);
@@ -84,10 +63,10 @@ impl Readline<'_> {
             .skip_while(|g| !word(g))
             .take_while(word)
             .fold(e.cursor, |n, g| n.saturating_add(g.len()));
-        match c {
-            'b' => e.cursor = previous_word(e.prefix(), char::is_alphanumeric),
-            'f' => e.cursor = end,
-            'd' => {
+        match command {
+            Command::PreviousWord => e.cursor = previous_word(e.prefix(), char::is_alphanumeric),
+            Command::NextWord => e.cursor = end,
+            Command::CutNext => {
                 let start = e.cursor;
                 self.kill(start, end);
             }

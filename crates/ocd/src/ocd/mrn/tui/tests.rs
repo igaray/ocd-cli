@@ -1284,3 +1284,32 @@ fn program_edits_whole_graphemes_and_keeps_combining_words_together() {
     press(&mut app, Backspace);
     assert_eq!(app.editor.text, "caf");
 }
+
+#[test]
+fn cancel_keeps_staged_name_and_restore_removes_only_that_correction() {
+    use super::{
+        KeyCode::{Down, Enter, Esc, F, Tab},
+        KeyModifiers,
+    };
+    let (dir, mut app) = app("s l");
+    fs::write(dir.path().join("Zulu.txt"), "other").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    draft_filename(&mut app, "First.txt");
+    press(&mut app, Enter);
+    ready(&mut app);
+    press(&mut app, Down);
+    draft_filename(&mut app, "Second.txt");
+    press(&mut app, Enter);
+    ready(&mut app);
+    draft_filename(&mut app, "Discard.txt");
+    press(&mut app, Esc);
+    assert_eq!(app.pair(&dir.path().join("Zulu.txt")).1, "second.txt");
+    press(&mut app, F(4));
+    press(&mut app, Tab);
+    filename_key(&mut app, 'r', KeyModifiers::CONTROL);
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert_eq!(app.pair(&dir.path().join("Zulu.txt")).1, "zulu.txt");
+    assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "first.txt");
+}

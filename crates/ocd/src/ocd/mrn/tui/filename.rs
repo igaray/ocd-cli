@@ -1,5 +1,5 @@
 //! Draft a single input basename. Only the main editor can authorize writes.
-use super::{App, Event, KeyCode, KeyModifiers, editor::Editor, view::draw_input};
+use super::{App, Command, Event, Scope, editor::Editor, view::draw_input};
 use crate::ocd::mrn::name::{Kind, Name};
 use anyhow::{Result, ensure};
 mod reorder;
@@ -78,7 +78,7 @@ impl App {
             return;
         };
         match event {
-            Event::Key(key) if key.code == KeyCode::Enter => {
+            Event::Key(key) if Scope::Filename.resolve(key) == Command::Accept => {
                 let name = match panel.validate() {
                     Ok(name) => name,
                     Err(e) => {
@@ -126,14 +126,12 @@ impl Filename {
 
     fn edit(&mut self, event: Event) -> Result<()> {
         if let Event::Key(key) = event {
-            match key.code {
-                KeyCode::Tab | KeyCode::BackTab => {
-                    self.focus = self.focus.next(
-                        key.code == KeyCode::BackTab || key.modifiers.contains(KeyModifiers::SHIFT),
-                    );
+            match Scope::Filename.resolve(key) {
+                command @ (Command::FocusNext | Command::FocusPrevious) => {
+                    self.focus = self.focus.next(command == Command::FocusPrevious);
                     return self.check_order();
                 }
-                _ if super::ctrl(key, 'r') => {
+                Command::Restore => {
                     self.editor = Editor::new(
                         self.source
                             .file_name()
@@ -162,7 +160,7 @@ impl Filename {
             Focus::Tokens => {
                 self.check_order()?;
                 if let Event::Key(key) = event
-                    && let Some(text) = self.reorder.navigate(key.code, key.modifiers)
+                    && let Some(text) = self.reorder.navigate(Scope::Tokens.resolve(key))
                 {
                     self.editor = Editor::new(text);
                 }

@@ -85,8 +85,9 @@ tss p,d 0 9,s l u    20240229 Trip.jpg -> 2024-02-29/trip.jpg
 
 EDIT ONE FILENAME
 F4 edits one basename before rules run. Enter stages the edit;
-Esc cancels. Ctrl-R in the filename editor restores the original.
-F3 shows the correction. Ctrl-R in the main editor clears edits.
+Esc cancels the draft and keeps any previously staged correction.
+To remove one staged edit: F4, Ctrl-R, Enter. F3 shows the result.
+Ctrl-R in the main editor rescans and clears ALL staged edits.
 Ctrl-A/E start/end  Ctrl-B/F back/forward  Alt-B/F prev/next word
 Ctrl-U/K cut to start/end  Ctrl-W cut prev word  Ctrl-Y paste cut
 Ctrl-H/D delete before/at cursor    Alt-D cut through next word

@@ -3,7 +3,9 @@ mod diagnostic;
 mod editor;
 mod filename;
 mod help;
+mod keymap;
 mod layout;
+use keymap::{Command, Scope};
 mod options;
 mod preview;
 mod readline;
@@ -85,7 +87,9 @@ fn session(app: &mut App, terminal: &mut ratatui::DefaultTerminal) -> Result<Opt
             if key.kind == KeyEventKind::Release {
                 continue;
             }
-            if key.code == KeyCode::Enter && key.kind != KeyEventKind::Press {
+            if matches!(Scope::Listing.resolve(key), Command::Apply)
+                && key.kind != KeyEventKind::Press
+            {
                 continue;
             }
         }
@@ -307,10 +311,10 @@ impl App {
             && (self.panel.is_none() || matches!(self.foreground, Draft::Filename))
     }
 
-    fn switch_panel(&mut self, number: u8) {
+    fn switch_panel(&mut self, command: Command) {
         self.dialog_offset = 0;
-        match number {
-            5 => {
+        match command {
+            Command::Help => {
                 self.help = if self.help.is_some() {
                     None
                 } else {
@@ -319,12 +323,14 @@ impl App {
                 self.dialog = None;
                 return;
             }
-            2 => {
+            Command::Diagnostics => {
                 self.dialog = (!matches!(self.dialog, Some(Dialog::Diagnostic)))
                     .then_some(Dialog::Diagnostic);
             }
-            3 if self.files().get(self.selected).is_some() => self.dialog = Some(Dialog::Details),
-            1 => {
+            Command::Details if self.files().get(self.selected).is_some() => {
+                self.dialog = Some(Dialog::Details);
+            }
+            Command::Options => {
                 self.panel.get_or_insert_with(|| {
                     self.saved_panel
                         .as_ref()
@@ -333,7 +339,7 @@ impl App {
                 self.foreground = Draft::Options;
                 self.dialog = None;
             }
-            4 => {
+            Command::Filename => {
                 if self.filename.is_none() {
                     self.open_filename();
                 }
@@ -349,28 +355,17 @@ impl App {
     }
 
     fn input(&mut self, event: Event) -> Result<Action> {
-        if matches!(event, Event::Key(key) if ctrl(key, 'c')) {
-            return Ok(Action::Quit);
+        match Scope::Global.event(&event) {
+            Command::Quit => Ok(Action::Quit),
+            Command::Escape if !self.visible => Ok(Action::Quit),
+            _ if !self.visible => Ok(Action::Stay),
+            Command::Escape => Ok(self.escape()),
+            Command::Unbound => self.panel_input(event),
+            command => {
+                self.switch_panel(command);
+                Ok(Action::Stay)
+            }
         }
-        if !self.visible {
-            return Ok(
-                if matches!(event, Event::Key(key) if key.code == KeyCode::Esc) {
-                    Action::Quit
-                } else {
-                    Action::Stay
-                },
-            );
-        }
-        if matches!(event, Event::Key(key) if key.code == KeyCode::Esc) {
-            return Ok(self.escape());
-        }
-        if let Event::Key(key) = event
-            && let KeyCode::F(number @ 1..=5) = key.code
-        {
-            self.switch_panel(number);
-            return Ok(Action::Stay);
-        }
-        self.panel_input(event)
     }
 
     fn escape(&mut self) -> Action {
@@ -391,7 +386,7 @@ impl App {
     fn panel_input(&mut self, event: Event) -> Result<Action> {
         if let Some(help) = &mut self.help {
             match event {
-                Event::Key(key) if key.code == KeyCode::Enter || help.scroll(key) => {}
+                Event::Key(key) if help.scroll(key) => {}
                 _ => self.edit(event),
             }
             return Ok(Action::Stay);
@@ -401,9 +396,9 @@ impl App {
         }
         if self.dialog.is_some() {
             if let Event::Key(key) = event {
-                match key.code {
-                    KeyCode::Down => self.dialog_offset = self.dialog_offset.saturating_add(1),
-                    KeyCode::Up => self.dialog_offset = self.dialog_offset.saturating_sub(1),
+                match Scope::Details.resolve(key) {
+                    Command::Next => self.dialog_offset = self.dialog_offset.saturating_add(1),
+                    Command::Previous => self.dialog_offset = self.dialog_offset.saturating_sub(1),
                     _ => self.dialog = None,
                 }
             }
@@ -426,25 +421,24 @@ impl App {
         self.main_input(event)
     }
 
-    fn navigate(&mut self, key: KeyEvent) {
+    fn navigate(&mut self, command: Command) {
         let last = self.files().len().saturating_sub(1);
-        let shift = key.modifiers.contains(KeyModifiers::SHIFT);
-        self.selected = match key.code {
-            KeyCode::Up | KeyCode::Down if shift => self
-                .next_change(key.code == KeyCode::Down)
+        self.selected = match command {
+            Command::PreviousChange | Command::NextChange => self
+                .next_change(command == Command::NextChange)
                 .unwrap_or(self.selected),
-            KeyCode::Up => self.selected.saturating_sub(1),
-            KeyCode::Down => self.selected.saturating_add(1).min(last),
-            KeyCode::PageUp => {
+            Command::Previous => self.selected.saturating_sub(1),
+            Command::Next => self.selected.saturating_add(1).min(last),
+            Command::PageBack => {
                 self.first = self.first.saturating_sub(self.page);
                 self.selected.saturating_sub(self.page)
             }
-            KeyCode::PageDown => {
+            Command::PageForward => {
                 self.first = self.first.saturating_add(self.page);
                 self.selected.saturating_add(self.page).min(last)
             }
-            KeyCode::Home => 0,
-            KeyCode::End => last,
+            Command::First => 0,
+            Command::Last => last,
             _ => self.selected,
         };
     }
@@ -464,29 +458,21 @@ impl App {
     }
 
     fn main_input(&mut self, event: Event) -> Result<Action> {
-        if let Event::Key(k) = event {
-            match k.code {
-                KeyCode::Enter => return self.enter(),
-                KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
-                    self.navigate(k);
-                }
-                KeyCode::Home | KeyCode::End if k.modifiers.contains(KeyModifiers::CONTROL) => {
-                    self.navigate(k);
-                }
-                _ if ctrl(k, 'r') => self.refresh(true),
-                _ => self.edit(event),
-            }
-        } else if matches!(event, Event::Paste(_)) {
-            self.edit(event);
+        match Scope::Listing.event(&event) {
+            Command::Apply => return self.enter(),
+            Command::Refresh => self.refresh(true),
+            Command::Unbound => self.edit(event),
+            command => self.navigate(command),
         }
         Ok(Action::Stay)
     }
 
     fn edit(&mut self, event: Event) {
-        if let Event::Key(key) = event
-            && key.modifiers == KeyModifiers::CONTROL
-            && matches!(key.code, KeyCode::Left | KeyCode::Right)
-        {
+        let command = Scope::Program.event(&event);
+        if matches!(
+            command,
+            Command::NextInstruction | Command::PreviousInstruction
+        ) {
             let current = self
                 .preview
                 .as_ref()
@@ -500,7 +486,8 @@ impl App {
                 parsed = super::parse_program(&self.editor.text).ok();
                 parsed.as_ref()
             };
-            self.editor.jump(key.code == KeyCode::Right, program);
+            self.editor
+                .jump(command == Command::NextInstruction, program);
             return;
         }
         let mut input = readline::Readline {
@@ -564,8 +551,4 @@ impl App {
         }
         Ok(Action::Apply)
     }
-}
-
-fn ctrl(key: KeyEvent, c: char) -> bool {
-    key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char(c)
 }

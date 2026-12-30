@@ -1,5 +1,5 @@
 //! Fixed-width reference. Only scroll keys belong to Help, not the program.
-use super::{KeyCode, KeyEvent, KeyModifiers, layout, view::panel_block};
+use super::{Command, KeyEvent, Scope, layout, view::panel_block};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -19,14 +19,13 @@ pub(super) struct Help {
 impl Help {
     pub(super) fn scroll(&mut self, key: KeyEvent) -> bool {
         let page = self.height.saturating_sub(1).max(1);
-        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        self.offset = match key.code {
-            KeyCode::Up => self.offset.saturating_sub(1),
-            KeyCode::Down => self.offset.saturating_add(1),
-            KeyCode::PageUp => self.offset.saturating_sub(page),
-            KeyCode::PageDown => self.offset.saturating_add(page),
-            KeyCode::Home if ctrl => 0,
-            KeyCode::End if ctrl => usize::MAX,
+        self.offset = match Scope::Help.resolve(key) {
+            Command::Previous => self.offset.saturating_sub(1),
+            Command::Next => self.offset.saturating_add(1),
+            Command::PageBack => self.offset.saturating_sub(page),
+            Command::PageForward => self.offset.saturating_add(page),
+            Command::First => 0,
+            Command::Last => usize::MAX,
             _ => return false,
         };
         true

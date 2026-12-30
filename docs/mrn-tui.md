@@ -477,7 +477,8 @@ and freshness checks.
 
 ### Deferred interface ideas
 
-Custom keymaps, a visual rule builder, a general file browser beyond the
+The built-in bindings are defined by context in `tui/keymap.rs`. A user
+configuration file for custom bindings is still deferred. A visual rule builder, a general file browser beyond the
 directory selector, and in-UI filesystem undo/redo are outside the current
 scope. A separate log view was proposed; there is no commitment to add a
 tracing subscriber or event system.

@@ -1,7 +1,7 @@
 //! A transactional draft. Editing a field never launches discovery or execution.
 mod browser;
 mod view;
-use super::{Editor, Event, KeyCode, MassRenameArgs, ctrl};
+use super::{Command, Editor, Event, MassRenameArgs, Scope, keymap::accelerator};
 use crate::ocd::{
     options::{Mode, Verbosity},
     ordering::SortBy,
@@ -11,7 +11,7 @@ use anyhow::{Result, anyhow, bail};
 use std::num::NonZeroUsize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Field {
+pub(super) enum Field {
     Directory,
     Filter,
     Extensions,
@@ -25,15 +25,6 @@ enum Field {
     Ok,
     Reset,
 }
-
-const ACCELERATORS: [(Field, char); 6] = [
-    (Field::Selection, 's'),
-    (Field::Traversal, 't'),
-    (Field::Execution, 'e'),
-    (Field::Sort, 'r'),
-    (Field::Ordering, 'o'),
-    (Field::Output, 'p'),
-];
 
 const TABS: [Field; 12] = [
     Field::Directory,
@@ -163,18 +154,27 @@ impl Panel {
         }
         if let Event::Key(key) = ev {
             self.error = None;
-            match key.code {
-                KeyCode::Char(c) if key.modifiers.contains(super::KeyModifiers::ALT) => {
-                    self.accelerate(c);
+            let scope = if self.editor().is_some() {
+                Scope::OptionText
+            } else {
+                Scope::Options
+            };
+            match scope.resolve(key) {
+                Command::Group(field) if self.enabled(field) => {
+                    self.focus = field;
+                    self.check_row = 0;
                 }
-                KeyCode::Enter => return self.enter(),
-                KeyCode::Char(' ') if self.focus == Field::Ok => return self.accept(),
-                KeyCode::Char(' ') if self.focus == Field::Reset => {
+                Command::Accept => return self.enter(),
+                Command::Activate if self.focus == Field::Ok => return self.accept(),
+                Command::Activate if self.focus == Field::Reset => {
                     *self = Self::new(launch);
                     self.focus = Field::Ok;
                 }
-                KeyCode::Tab | KeyCode::BackTab => self.tab(key.code == KeyCode::BackTab),
-                _ => self.navigate(key),
+                Command::Activate => self.toggle(),
+                Command::FocusNext => self.tab(false),
+                Command::FocusPrevious => self.tab(true),
+                Command::Unbound => self.edit(ev),
+                command => self.navigate(command),
             }
         } else if matches!(ev, Event::Paste(_)) {
             self.edit(ev);
@@ -198,7 +198,7 @@ impl Panel {
             return Outcome::Edit;
         };
 
-        match browser.input(key.code) {
+        match browser.input(Scope::Browser.resolve(key)) {
             browser::Choice::Stay => {}
             browser::Choice::Select(dir) => {
                 self.draft.traversal.dir = dir;
@@ -209,51 +209,31 @@ impl Panel {
         Outcome::Edit
     }
 
-    fn accelerate(&mut self, c: char) {
-        let key = match c.to_ascii_lowercase() {
-            'b' => 'r', // Also accept Alt+B for "sort by".
-            other => other,
-        };
-        if let Some(&(field, _)) = ACCELERATORS
-            .iter()
-            .find(|&&(field, k)| k == key && self.enabled(field))
-        {
-            self.focus = field;
-            self.check_row = 0;
-        }
-    }
-
     fn edit(&mut self, ev: Event) {
         let Some(editor) = self.editor() else { return };
         self.error = editor.edit(ev).err().map(|e| e.to_string());
     }
 
-    fn navigate(&mut self, key: super::KeyEvent) {
-        let code = key.code;
-        if self.focus == Field::Depth && matches!(code, KeyCode::Up | KeyCode::Down) {
-            self.focus = Field::Traversal;
-            self.step(code == KeyCode::Up);
-            return;
-        }
-        if let Some(editor) = self.editor() {
-            if ctrl(key, 'u') {
-                *editor = Editor::new(String::new());
-            } else {
-                self.edit(Event::Key(key));
+    fn navigate(&mut self, command: Command) {
+        match command {
+            Command::Clear => {
+                if let Some(editor) = self.editor() {
+                    *editor = Editor::new(String::new());
+                }
             }
-            return;
-        }
-        match code {
-            KeyCode::Left | KeyCode::Right => self.horizontal(code == KeyCode::Left),
-            KeyCode::Up | KeyCode::Down => self.step(code == KeyCode::Up),
-            KeyCode::Char(' ') => self.toggle(),
-            KeyCode::Char(c) if super::KeyModifiers::SHIFT.contains(key.modifiers) => {
-                self.accelerate(c);
+            Command::LeftGroup => self.horizontal(true),
+            Command::RightGroup => self.horizontal(false),
+            Command::Previous | Command::Next => {
+                if self.focus == Field::Depth {
+                    self.focus = Field::Traversal;
+                }
+                if self.editor().is_none() {
+                    self.step(command == Command::Previous);
+                }
             }
             _ => {}
         }
     }
-
     fn horizontal(&mut self, back: bool) {
         let row: &[Field] = match self.focus {
             Field::Selection | Field::Traversal | Field::Execution => {
@@ -401,7 +381,10 @@ mod tests {
             assert_eq!(panel.focus, expected);
         }
         panel.filter = super::Editor::new(String::new());
-        panel.accelerate('t');
+        panel.input(
+            Event::Key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE)),
+            &config,
+        );
         assert_eq!(panel.focus, Field::Traversal);
         assert_eq!(panel.draft.ordering, config.ordering);
         assert_eq!(panel.draft.traversal.dir, config.traversal.dir);

@@ -1,5 +1,5 @@
 //! A stable dictionary of stem tokens and a list of occurrences into it.
-use super::{Editor, KeyCode, KeyModifiers, Kind};
+use super::{Command, Editor, Kind};
 use anyhow::{Result, ensure};
 use ratatui::{style::Style, text::Span};
 use std::path::Path;
@@ -83,23 +83,25 @@ impl Reorder {
         result
     }
 
-    pub fn navigate(&mut self, code: KeyCode, mods: KeyModifiers) -> Option<String> {
+    pub fn navigate(&mut self, command: Command) -> Option<String> {
         let last = self.order.len().saturating_sub(1);
-        let moving = mods.contains(KeyModifiers::CONTROL);
-        let edge = moving && mods.contains(KeyModifiers::SHIFT);
-        let next = match code {
-            KeyCode::Home => {
+        let moving = matches!(
+            command,
+            Command::MoveFirst | Command::MoveLast | Command::MoveLeft | Command::MoveRight
+        );
+        let next = match command {
+            Command::First => {
                 self.selected = 0;
                 return None;
             }
-            KeyCode::End => {
+            Command::Last => {
                 self.selected = last;
                 return None;
             }
-            KeyCode::Left if edge => 0,
-            KeyCode::Right if edge => last,
-            KeyCode::Left => self.selected.saturating_sub(1),
-            KeyCode::Right => self.selected.saturating_add(1).min(last),
+            Command::MoveFirst => 0,
+            Command::MoveLast => last,
+            Command::PreviousToken | Command::MoveLeft => self.selected.saturating_sub(1),
+            Command::NextToken | Command::MoveRight => self.selected.saturating_add(1).min(last),
             _ => return None,
         };
         let old = std::mem::replace(&mut self.selected, next);
@@ -165,15 +167,13 @@ mod tests {
     #[test]
     fn visual_moves_keep_occurrence_and_identity() {
         let mut r = Reorder::new("A-B.jpg", Kind::File);
-        let ctrl = KeyModifiers::CONTROL;
-        let edge = ctrl | KeyModifiers::SHIFT;
-        r.navigate(KeyCode::Right, KeyModifiers::NONE);
-        assert_eq!(r.navigate(KeyCode::Left, ctrl).as_deref(), Some("-AB.jpg"));
+        r.navigate(Command::NextToken);
+        assert_eq!(r.navigate(Command::MoveLeft).as_deref(), Some("-AB.jpg"));
         assert_eq!(r.indexes.text, "2 1 3");
-        assert_eq!(r.navigate(KeyCode::Right, edge).as_deref(), Some("AB-.jpg"));
+        assert_eq!(r.navigate(Command::MoveLast).as_deref(), Some("AB-.jpg"));
         assert_eq!(r.indexes.text, "1 3 2");
-        assert_eq!(r.navigate(KeyCode::Left, edge).as_deref(), Some("-AB.jpg"));
-        assert_eq!(r.navigate(KeyCode::Right, ctrl).as_deref(), Some("A-B.jpg"));
+        assert_eq!(r.navigate(Command::MoveFirst).as_deref(), Some("-AB.jpg"));
+        assert_eq!(r.navigate(Command::MoveRight).as_deref(), Some("A-B.jpg"));
     }
 
     #[test]

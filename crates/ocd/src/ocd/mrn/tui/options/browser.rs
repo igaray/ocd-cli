@@ -1,5 +1,5 @@
 //! Browse directories without changing the process working directory.
-use super::super::KeyCode;
+use super::super::Command;
 use super::super::view::panel_block;
 use ratatui::{
     Frame,
@@ -73,7 +73,7 @@ impl Browser {
         }
     }
 
-    pub(super) fn input(&mut self, key: KeyCode) -> Choice {
+    pub(super) fn input(&mut self, key: Command) -> Choice {
         let i = self.state.selected().unwrap_or_default();
         let Some(path) = self.entries.get(i).cloned() else {
             return Choice::Stay;
@@ -81,22 +81,22 @@ impl Browser {
         let last = self.entries.len().saturating_sub(1);
         self.error = None;
         match key {
-            KeyCode::Char(' ') => return Choice::Select(path),
-            KeyCode::Enter if i == 0 => return Choice::Select(path),
-            KeyCode::Enter | KeyCode::Right => self.visit(path),
-            KeyCode::Backspace | KeyCode::Left => {
+            Command::SelectDirectory => return Choice::Select(path),
+            Command::OpenDirectory if i == 0 => return Choice::Select(path),
+            Command::OpenDirectory | Command::Descend => self.visit(path),
+            Command::Parent => {
                 if let Some(parent) = self.path.parent() {
                     self.visit(parent.to_owned());
                 }
             }
-            KeyCode::Up => self.state.select(Some(i.saturating_sub(1))),
-            KeyCode::Down => self.state.select(Some(i.saturating_add(1).min(last))),
-            KeyCode::PageUp => self.state.select(Some(i.saturating_sub(self.page))),
-            KeyCode::PageDown => self
+            Command::Previous => self.state.select(Some(i.saturating_sub(1))),
+            Command::Next => self.state.select(Some(i.saturating_add(1).min(last))),
+            Command::PageBack => self.state.select(Some(i.saturating_sub(self.page))),
+            Command::PageForward => self
                 .state
                 .select(Some(i.saturating_add(self.page).min(last))),
-            KeyCode::Home => self.state.select(Some(0)),
-            KeyCode::End => self.state.select(Some(last)),
+            Command::First => self.state.select(Some(0)),
+            Command::Last => self.state.select(Some(last)),
             _ => {}
         }
         Choice::Stay
