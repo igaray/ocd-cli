@@ -89,8 +89,11 @@ suspended session, or use Esc or Ctrl-C to exit.
   generators. Scroll with Up/Down or Page Up/Down, jump with Ctrl-Home/End
   and close with Esc or F5. You can edit the program while reading Help.
   Enter cannot execute until you return to the main editor.
-- Up/Down inspect rows; F3 shows full paths. F2 shows the diagnostic
-  or `valid program` after a successful check. Esc closes all panels and discards unaccepted drafts. The last valid preview stays visible
+- Up/Down inspect rows; F3 shows full paths. [F2 Diagnostics](docs/mrn-tui.md#f2-diagnostics)
+  shows the selected file after each instruction. Edit the program live;
+  Up/Down change files, Left/Right scroll results and Ctrl-Left/Right move
+  the caret. Enter never executes in Diagnostics.
+- Esc closes all panels and discards unaccepted drafts. The last valid preview stays visible
   during CHECKING or ERROR but cannot be applied.
 - **[F4 edits the selected filename](#manual-filename-corrections)** (including its extension) before the
   program runs. Enter stages the edit; Esc discards the draft. F3 shows

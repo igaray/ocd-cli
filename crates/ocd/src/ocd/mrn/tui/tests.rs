@@ -1056,3 +1056,41 @@ fn trace_follows_the_caret_without_resubmitting_or_overriding_manual_scrolling()
     .unwrap();
     assert_eq!(app.revision, revision);
 }
+
+#[test]
+fn trace_includes_corrections_date_folders_and_skips() {
+    use super::KeyCode::{Enter, F};
+    let (_dir, mut app) = app("tss p,d 0 9,p '{N}' 'track',s l");
+    ready(&mut app);
+    draft_filename(&mut app, "20240229 Trip.txt");
+    press(&mut app, Enter);
+    ready(&mut app);
+    press(&mut app, F(2));
+    let shown = screen(&mut app);
+    for expected in [
+        "Original",
+        "Edited",
+        "2024-02-29/20240229 Trip.txt",
+        "2024-02-29/Trip.txt (no match)",
+        "2024-02-29/trip.txt",
+    ] {
+        assert!(shown.contains(expected), "{shown}");
+    }
+}
+#[test]
+fn trace_keeps_intermediate_empty_stems_and_original_operand_spelling() {
+    let (_dir, mut app) = app("d 0 end,i 0 'x,y',r  ',' '_'");
+    ready(&mut app);
+    press(&mut app, super::KeyCode::F(2));
+    let shown = screen(&mut app);
+    assert!(
+        shown
+            .lines()
+            .any(|l| l.contains("d 0 end") && l.contains("  .txt"))
+    );
+    assert!(
+        shown
+            .lines()
+            .any(|l| l.contains("r  ',' '_'") && l.contains("x_y.txt"))
+    );
+}

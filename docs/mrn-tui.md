@@ -71,7 +71,7 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | Left/Right, Home/End, Backspace/Delete | Move or edit the caret without splitting a UTF-8 character. |
 | Up/Down | Inspect rows without moving the program caret. |
 | F1 | Edit options and browse directories. |
-| F2 | Show the current diagnostic or validation status. |
+| F2 | Toggle live diagnostics and the selected file’s trace. |
 | F3 | Inspect the selected paths. |
 | F4 | Correct or reorder the selected input filename. |
 | F5 | Toggle MRN help. |
@@ -99,7 +99,7 @@ minimum dimensions. Esc or Ctrl-C quits; resizing restores the draft.
 The bottom two rows always show status and program. The listings share a rounded frame and center divider. All panels start
 immediately below the top border, inside the frame. Options is horizontally
 centered; the others use the full interior width. Diagnostics
-and Details fit their contents; Up/Down scroll overflow. The directory
+and Details fit their contents; Page Up/Down scroll Diagnostics, Up/Down scroll Details. The directory
 browser uses the full available panel area.
 
 ### F5 Help
@@ -122,6 +122,54 @@ part of the program, a pointer, an explanation and any available help.
 The excerpt accounts for display widths and clips long rules around the
 error. The TUI omits the CLI's source header, line numbers and offsets.
 Planning failures and conflicts also appear here, even for off-screen rows.
+
+The title shows the selected row and collection size. Below the diagnostic,
+the table shows the original relative path, any staged correction, then
+the working path after each instruction. For example:
+
+```text
+valid program
+
+#  Instruction  Result
+────────────────────────────────────────────────────────
+   Original     summer.JPG
+   Edited       20240229 Trip.JPG
+1  tss p        2024-02-29/20240229 Trip.JPG
+2  d 0 9        2024-02-29/Trip.JPG
+3  s l          2024-02-29/trip.JPG
+4  em 'jpg'     2024-02-29/trip.jpg
+```
+
+The parser preserves the instruction spelling and measures the widest
+instruction in terminal cells. Only instructions too wide to leave room
+for the result wrap. The instruction at the program caret is highlighted.
+Green means changed **from the previous row**; dim means unchanged.
+Skipped steps add `(no match)`, `(no date)` or `(directory)`. Intermediate
+names need not be valid destinations; `(empty)` marks an empty result.
+
+| Key | While Diagnostics is open |
+|---|---|
+| Type, paste, Backspace, Delete | Edit the program and refresh the preview and trace together. |
+| Up/Down | Inspect another file in preview order. |
+| Left/Right | Scroll long results horizontally without moving the caret. |
+| Ctrl-Left/Right, Home/End | Move the program caret by character or to the start/end. |
+| Page Up/Down, Ctrl-Home/End | Scroll vertically by page or jump to the top/bottom. |
+| Enter | Never execute. |
+| F2 / Esc | Toggle Diagnostics / close all panels. |
+
+Syntax errors show only the diagnostic, never a previous trace or a parsed
+prefix. Evaluation stops at the first failure in instruction and file order.
+The failing cell shows `ERROR`; unreached cells are blank, including on
+other files. Final-name validation and preflight errors leave all completed
+steps visible. The diagnostic above the table applies to the whole collection.
+
+Each preview retains match ranks for sequential generators, random values,
+digests and resolved date assignments (including misses) as needed. Opening
+F2 replays the selected source with these inputs, not the collection. It
+doesn't read files, draw new random numbers, or replace the reviewed plan.
+Only one source's intermediate strings are cached. Editing the program
+still evaluates the collection normally; execution requires a fresh Enter
+in the main editor.
 
 ### F3 Details
 
@@ -391,9 +439,9 @@ rows and let users cycle through off-screen conflicts without moving focus
 while typing. Consider clearer previous-result labels, inline hints and
 empty/no-change feedback without adding permanent screen clutter.
 
-Show the winning date source and a per-instruction trace for the inspected
-file. Use the original batch context so counters and random values agree
-with the reviewed plan. A trace must never become an executable prefix.
+Show the winning date source for each successful date assignment. Consider
+character-level diff highlighting between successive F2 results, including
+a way to represent deletions and reordered text.
 
 ### Reorder conveniences
 
