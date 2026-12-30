@@ -447,6 +447,9 @@ impl App {
     fn navigate(&mut self, command: Command) {
         let last = self.files().len().saturating_sub(1);
         self.selected = match command {
+            Command::PreviousConflict | Command::NextConflict => self
+                .conflict_row(command == Command::NextConflict)
+                .unwrap_or(self.selected),
             Command::PreviousChange | Command::NextChange => self
                 .next_change(command == Command::NextChange)
                 .unwrap_or(self.selected),
@@ -464,6 +467,25 @@ impl App {
             Command::Last => last,
             _ => self.selected,
         };
+    }
+
+    fn conflict_row(&self, forward: bool) -> Option<usize> {
+        let mut rows = self
+            .files()
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| self.conflict(p).is_some())
+            .map(|(i, _)| i);
+        if forward {
+            rows.clone()
+                .find(|&i| i > self.selected)
+                .or_else(|| rows.next())
+        } else {
+            rows.clone()
+                .rev()
+                .find(|&i| i < self.selected)
+                .or_else(|| rows.next_back())
+        }
     }
 
     fn next_change(&self, forward: bool) -> Option<usize> {

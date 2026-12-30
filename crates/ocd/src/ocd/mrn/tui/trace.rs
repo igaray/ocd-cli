@@ -43,6 +43,8 @@ impl App {
                 Command::Apply => {}
                 Command::Previous
                 | Command::Next
+                | Command::PreviousConflict
+                | Command::NextConflict
                 | Command::PreviousChange
                 | Command::NextChange => {
                     self.dialog_offset = 0;

@@ -1470,3 +1470,41 @@ fn collision_markers_follow_the_current_plan_and_excluded_paths_stay_occupied() 
     assert!(shown.contains("⊗ 1 Example.txt"));
     assert!(matches!(app.enter().unwrap(), Action::Stay));
 }
+
+#[test]
+fn conflict_keys_cycle_beyond_report_limit_and_exclusion_rechecks_the_plan() {
+    use super::KeyCode::F;
+    let (dir, mut app) = app("p '{X}' 'same'");
+    for i in 0..20 {
+        fs::write(dir.path().join(format!("{i}.txt")), "").unwrap();
+    }
+    app.refresh(true);
+    ready(&mut app);
+    let revision = app.revision;
+    modified_arrow(&mut app, F(6), super::KeyModifiers::SHIFT);
+    assert_eq!(app.selected, 20);
+    press(&mut app, F(2));
+    let detail = screen(&mut app);
+    assert!(detail.contains("Example.txt"));
+    assert!(detail.contains("would both become"));
+    press(&mut app, F(6));
+    assert_eq!(app.selected, 0);
+    assert_eq!(app.revision, revision);
+    assert_eq!(app.editor.text, "p '{X}' 'same'");
+    exclude(&mut app);
+    press(&mut app, F(6));
+    assert_eq!(app.selected, 1);
+}
+#[test]
+fn excluding_one_duplicate_releases_only_the_surviving_move() {
+    let (dir, mut app) = app("p '{X}' 'same'");
+    let last = dir.path().join("Zulu.txt");
+    fs::write(&last, "").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    assert!(matches!(app.enter().unwrap(), Action::Stay));
+    exclude(&mut app);
+    assert!(matches!(app.enter().unwrap(), Action::Apply));
+    assert_eq!(app.reviewed_plan().unwrap().changes.len(), 1);
+    assert!(app.reviewed_plan().unwrap().changes.contains_key(&last));
+}
