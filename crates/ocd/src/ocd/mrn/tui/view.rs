@@ -257,7 +257,6 @@ impl App {
         // Only the filter and root share spare columns. An edit must never
         // move any field, including when the count or state disappears.
         let gap = if width < 92 { "" } else { " " };
-        let fixed = "STATUS: ";
         let mode = format!(" {mode:<4} ");
         let sort = if width >= 80 { "SORT:" } else { "" };
         let options = format!("{flags} {sort}{gap}{:<8}", c.ordering.label());
@@ -269,9 +268,8 @@ impl App {
             .max(4)
             .saturating_add(9);
         let state_width = 9_usize;
-        let reserved = fixed
+        let reserved = mode
             .width()
-            .saturating_add(mode.width())
             .saturating_add(options.width())
             .saturating_add(state_width)
             .saturating_add(count_width);
@@ -295,7 +293,7 @@ impl App {
         };
         let root_width = spare.saturating_sub(filter_width).saturating_sub(1);
         let root = fit(&safe(&c.traversal.dir.display().to_string()), root_width);
-        let mut line = Line::from(fixed);
+        let mut line = Line::default();
         let padding = state_width.saturating_sub(state.width());
         line.push_span(state);
         line.push_span(" ".repeat(padding));

@@ -113,17 +113,17 @@ fn bar(app: &App) -> String {
 fn fixed_fields_stay_put_and_errors_use_a_dialog() {
     let (_dir, mut app) = app("s l");
     let pending = bar(&app);
-    assert!(pending.contains("STATUS: CHECKING"));
+    assert!(pending.contains("CHECKING"));
     ready(&mut app);
     let valid = bar(&app);
-    assert!(valid.starts_with("STATUS: READY    CHANGES: 1    FILE "));
+    assert!(valid.starts_with("READY    CHANGES: 1    FILE "));
     app.edit(Event::Paste(",r".into()));
     ready(&mut app);
     let invalid = bar(&app);
-    assert!(invalid.contains("STATUS: ERROR"));
+    assert!(invalid.contains("ERROR"));
     assert!(!invalid.contains("CHANGES:"));
     assert!(!invalid.contains("too early"));
-    for field in ["FILE", "SORT:", "STATUS:"] {
+    for field in ["FILE", "SORT:"] {
         assert_eq!(pending.find(field), valid.find(field));
         assert_eq!(valid.find(field), invalid.find(field));
     }
@@ -829,7 +829,7 @@ fn minimum_screen_preserves_editor_and_options() {
     press(&mut app, Char('t'));
     let shown = sized(&mut app, 72, 20);
     assert!(shown.contains("╭─TRAVERSAL"));
-    assert!(shown.contains("STATUS: READY"));
+    assert!(shown.contains("READY"));
     assert!(shown.contains("› s l"));
     assert!(shown.contains("Directories first"));
     assert!(shown.contains("Modified"));
@@ -887,14 +887,7 @@ fn help_centers_the_reference_and_keeps_both_bottom_rows() {
             Some(start)
         );
         assert!(shown.lines().nth(1).unwrap().contains("MRN Help"));
-        assert!(
-            shown
-                .lines()
-                .rev()
-                .nth(1)
-                .unwrap()
-                .contains("STATUS: READY")
-        );
+        assert!(shown.lines().rev().nth(1).unwrap().contains("READY"));
         assert!(shown.lines().last().unwrap().contains("› s l"));
     }
 }
@@ -935,7 +928,7 @@ fn listing_frame_encloses_both_columns_and_keeps_the_footer_outside() {
         lines.next().unwrap(),
         format!("╰{}┴{}╯", "─".repeat(35), "─".repeat(34))
     );
-    assert!(lines.next().unwrap().starts_with("STATUS:"));
+    assert!(lines.next().unwrap().starts_with("READY"));
     assert!(lines.next().unwrap().starts_with("› s l"));
 }
 

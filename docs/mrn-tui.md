@@ -23,7 +23,7 @@ with underscores. No Enter is needed to refresh the preview.
 │  2 My Notes.txt                    │ my_notes.txt                      │
 │  3 archive.zip                     │ archive.zip                       │
 ╰────────────────────────────────────┴───────────────────────────────────╯
-STATUS: READY    CHANGES: 2    FILE                  DRY SORT: EXT ↑    ./photos
+READY    CHANGES: 2    FILE                  DRY SORT: EXT ↑    ./photos
 › s l,r s u
 ```
 
