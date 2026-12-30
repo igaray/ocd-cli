@@ -115,6 +115,17 @@ impl App {
         let Some((program, _)) = self.preview.as_ref().and_then(|p| p.evidence.as_ref()) else {
             return;
         };
+        if let Some(source) = self.files().get(self.selected)
+            && self.excluded.contains(super::source_key(source))
+        {
+            lines.push(Line::default());
+            lines.extend(super::view::wrap_line(
+                format!("Original    {}", self.name(source)),
+                width,
+            ));
+            lines.push(Line::from("Status      Excluded").dim());
+            return;
+        }
         if self.trace.selected != Some(self.selected) {
             let Ok(rows) = self.trace_rows() else {
                 lines.push(Line::from("Trace unavailable"));

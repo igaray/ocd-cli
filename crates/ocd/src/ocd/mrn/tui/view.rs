@@ -246,7 +246,9 @@ impl App {
         let label = self.last_good.as_ref().map_or("Final", |_| "Last valid");
         let mut lines = Vec::new();
         let mut details = vec![("Original", original)];
-        if let Some(name) = self.names.get(path) {
+        if self.excluded.contains(super::source_key(path)) {
+            details.push(("Status", "Excluded".to_owned()));
+        } else if let Some(name) = self.names.get(path) {
             details.push(("Edited", safe(&name.file_name())));
         }
         details.push((label, result));
@@ -435,7 +437,7 @@ impl App {
         if self.filename_active()
             && let Some(panel) = &self.filename
         {
-            panel.draw(f);
+            panel.draw(f, &self.excluded);
             return;
         }
         if let Some(panel) = &mut self.panel {

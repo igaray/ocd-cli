@@ -1425,3 +1425,24 @@ fn listing_marks_changed_unchanged_and_excluded_without_hiding_rows() {
                 && line.matches("Example.txt").count() == 2)
     );
 }
+
+#[test]
+fn excluded_rows_report_status_and_edits_stay_inactive_until_reincluded() {
+    use super::KeyCode::{Enter, F};
+    let (dir, mut app) = app("s l");
+    ready(&mut app);
+    press(&mut app, F(2));
+    exclude(&mut app);
+    let trace = screen(&mut app);
+    assert!(trace.contains("Status      Excluded"));
+    assert!(!trace.contains("Instruction"));
+    press(&mut app, F(3));
+    assert!(screen(&mut app).contains("Status      Excluded"));
+    draft_filename(&mut app, "Later.txt");
+    assert!(screen(&mut app).contains("Edit Filename · Excluded"));
+    press(&mut app, Enter);
+    ready(&mut app);
+    assert!(app.reviewed_plan().unwrap().changes.is_empty());
+    exclude(&mut app);
+    assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "later.txt");
+}

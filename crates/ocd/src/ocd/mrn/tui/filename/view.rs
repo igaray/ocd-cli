@@ -19,13 +19,22 @@ fn border(title: &'static str, active: bool) -> Block<'static> {
 }
 
 impl Filename {
-    pub(in crate::ocd::mrn::tui) fn draw(&self, f: &mut Frame) {
+    pub(in crate::ocd::mrn::tui) fn draw(
+        &self,
+        f: &mut Frame,
+        excluded: &super::super::Exclusions,
+    ) {
         let area = super::super::layout::filename(f.area());
         f.render_widget(Clear, area);
         let [name, reorder, error, ok] =
             Layout::vertical([3, 6, 1, 1].map(Constraint::Length)).areas(area);
         let active = self.focus == Focus::Filename;
-        let block = border("Edit Filename", active);
+        let title = if excluded.contains(super::super::source_key(&self.source)) {
+            "Edit Filename · Excluded"
+        } else {
+            "Edit Filename"
+        };
+        let block = border(title, active);
         draw_input(f, block.inner(name), &self.editor, active);
         f.render_widget(block, name);
         let block = border("Reorder", !active);
