@@ -19,9 +19,34 @@ pub(super) struct Table {
     selected: Option<usize>,
     rows: Vec<(String, Style)>,
     pub offset: usize,
+    pub page: usize,
 }
 
 impl App {
+    pub(super) fn trace_input(&mut self, event: super::Event) -> anyhow::Result<super::Action> {
+        use super::{Action, Event, KeyCode, KeyModifiers};
+        let Event::Key(key) = event else {
+            return self.main_input(event);
+        };
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let page = self.trace.page.max(1);
+        match key.code {
+            KeyCode::Enter => {}
+            KeyCode::PageUp => self.dialog_offset = self.dialog_offset.saturating_sub(page),
+            KeyCode::PageDown => self.dialog_offset = self.dialog_offset.saturating_add(page),
+            KeyCode::Home if ctrl => self.dialog_offset = 0,
+            KeyCode::End if ctrl => self.dialog_offset = usize::MAX,
+            KeyCode::Left if !ctrl => self.trace.offset = self.trace.offset.saturating_sub(1),
+            KeyCode::Right if !ctrl => self.trace.offset = self.trace.offset.saturating_add(1),
+            KeyCode::Up | KeyCode::Down => {
+                self.dialog_offset = 0;
+                return self.main_input(event);
+            }
+            _ => return self.main_input(event),
+        }
+        Ok(Action::Stay)
+    }
+
     fn trace_rows(&self) -> anyhow::Result<Vec<(String, Style)>> {
         let Some((program, inputs)) = self.preview.as_ref().and_then(|p| p.evidence.as_ref())
         else {
@@ -92,6 +117,7 @@ impl App {
                 selected: Some(self.selected),
                 rows,
                 offset: 0,
+                page: 0,
             };
         }
         if self.trace.rows.is_empty() {

@@ -155,14 +155,37 @@ impl App {
         let limit = lines
             .len()
             .saturating_sub(usize::from(area.height.saturating_sub(2)));
+        let page = usize::from(area.height.saturating_sub(2));
+        self.trace.page = page;
         let offset = self.dialog_offset.min(limit);
         self.dialog_offset = offset;
         f.render_widget(
-            Paragraph::new(lines)
-                .scroll((u16::try_from(offset).unwrap_or(u16::MAX), 0))
-                .block(block),
+            Paragraph::new(
+                lines
+                    .into_iter()
+                    .skip(offset)
+                    .take(page)
+                    .collect::<Vec<_>>(),
+            )
+            .block(block),
             area,
         );
+        if limit > 0 && matches!(dialog, Dialog::Diagnostic) {
+            use ratatui::widgets::{Scrollbar, ScrollbarOrientation, ScrollbarState};
+            let mut state = ScrollbarState::new(limit.saturating_add(page))
+                .viewport_content_length(page)
+                .position(offset);
+            let track = Rect {
+                y: area.y.saturating_add(1),
+                height: area.height.saturating_sub(2),
+                ..area
+            };
+            f.render_stateful_widget(
+                Scrollbar::new(ScrollbarOrientation::VerticalRight),
+                track,
+                &mut state,
+            );
+        }
     }
 
     fn details(&self, width: usize) -> Vec<Line<'static>> {
@@ -344,6 +367,7 @@ impl App {
             input,
             &self.editor,
             self.help.is_some()
+                || matches!(self.dialog, Some(Dialog::Diagnostic))
                 || (self.panel.is_none() && self.filename.is_none() && self.dialog.is_none()),
         );
         if let Some(help) = &mut self.help {

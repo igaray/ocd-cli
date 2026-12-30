@@ -172,6 +172,7 @@ impl App {
 
     fn refresh(&mut self, rescan: bool) {
         let rescan = rescan || self.completed;
+        self.dialog_offset = 0;
         self.trace = trace::Table::default();
         self.completed = false;
         if let Some(previous) = self.preview.take().filter(|p| p.error.is_none()) {
@@ -282,7 +283,10 @@ impl App {
                 self.dialog = None;
                 return;
             }
-            2 => self.dialog = Some(Dialog::Diagnostic),
+            2 => {
+                self.dialog =
+                    (!matches!(self.dialog, Some(Dialog::Diagnostic))).then_some(Dialog::Diagnostic)
+            }
             3 if self.files().get(self.selected).is_some() => self.dialog = Some(Dialog::Details),
             1 => {
                 self.panel.get_or_insert_with(|| {
@@ -355,6 +359,9 @@ impl App {
                 _ => self.edit(event),
             }
             return Ok(Action::Stay);
+        }
+        if matches!(self.dialog, Some(Dialog::Diagnostic)) {
+            return self.trace_input(event);
         }
         if self.dialog.is_some() {
             if let Event::Key(key) = event {

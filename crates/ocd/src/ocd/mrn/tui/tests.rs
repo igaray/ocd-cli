@@ -1009,3 +1009,30 @@ fn trace_survives_preflight_errors_but_not_syntax_errors() {
     ready(&mut app);
     assert!(!screen(&mut app).contains("Instruction"));
 }
+
+#[test]
+fn diagnostics_edit_navigate_scroll_and_never_execute() {
+    use super::KeyCode::{Down, Enter, F, Left, Right, Up};
+    let (dir, mut app) = app("s l");
+    let long = format!("Z{}end.txt", "a".repeat(52));
+    fs::write(dir.path().join(&long), "test").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    press(&mut app, F(2));
+    press(&mut app, Down);
+    assert!(sized(&mut app, 72, 20).contains("Diagnostics · 2/2"));
+    for _ in 0..20 {
+        press(&mut app, Right);
+    }
+    assert!(sized(&mut app, 72, 20).contains("end.txt"));
+    press(&mut app, Left);
+    assert_eq!(app.editor.cursor, 3);
+    press(&mut app, Up);
+    app.input(Event::Paste(",em 'zip'".to_owned())).unwrap();
+    assert!(screen(&mut app).contains("checking program"));
+    ready(&mut app);
+    assert!(screen(&mut app).contains("example.zip"));
+    assert!(matches!(app.input(key(Enter)).unwrap(), Action::Stay));
+    press(&mut app, F(2));
+    assert!(app.dialog.is_none());
+}
