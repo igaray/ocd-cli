@@ -1508,3 +1508,39 @@ fn excluding_one_duplicate_releases_only_the_surviving_move() {
     assert_eq!(app.reviewed_plan().unwrap().changes.len(), 1);
     assert!(app.reviewed_plan().unwrap().changes.contains_key(&last));
 }
+
+#[test]
+fn excluded_descendant_blocks_an_implicit_directory_move() {
+    let (dir, mut app) = app("s l");
+    let parent = dir.path().join("Folder");
+    fs::create_dir(&parent).unwrap();
+    let child = parent.join("Child.txt");
+    fs::write(&child, "").unwrap();
+    app.config.mode = crate::ocd::options::Mode::All;
+    app.config.traversal.recurse = true;
+    app.refresh(true);
+    ready(&mut app);
+    app.selected = app.files().iter().position(|p| p == &child).unwrap();
+    exclude(&mut app);
+    assert!(
+        app.conflict(&parent)
+            .unwrap()
+            .contains("would move excluded")
+    );
+    assert!(matches!(app.enter().unwrap(), Action::Stay));
+    assert!(child.exists());
+}
+
+#[test]
+fn excluded_dates_are_never_evaluated() {
+    let (dir, mut app) = app("tss p");
+    let bad = dir.path().join("20230229.txt");
+    fs::write(&bad, "").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    assert!(app.diagnostic().is_some());
+    app.selected = app.files().iter().position(|p| p == &bad).unwrap();
+    exclude(&mut app);
+    assert!(app.diagnostic().is_none());
+    assert!(!app.reviewed_plan().unwrap().changes.contains_key(&bad));
+}

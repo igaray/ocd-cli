@@ -7,6 +7,9 @@ In the editor, F2 and Help, Left/Right move the caret.
 Ctrl-Left/Right jump by instruction (by word for invalid rules).
 In F2, Up/Down change files and Shift-Left/Right scroll results.
 Shift-Up/Down jump between changes in the listings and F2.
+Ctrl-X toggles exclusion. Ctrl-L includes all. F6 / Shift-F6 cycle
+conflicts. ○ unchanged  ● changed  ⊘ excluded  ⊗ conflict
+Excluded rows stay occupied and do not consume sequence numbers.
 In the listings, Page Up/Down page, Ctrl-Home/End go to first/last.
 Ctrl-A/E start/end. Ctrl-B/F move. Ctrl-H/D delete. Alt-B/F words.
 Ctrl-U/K cut to start/end. Ctrl-W cuts the previous word, Alt-D the

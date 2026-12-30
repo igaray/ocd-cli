@@ -19,9 +19,9 @@ with underscores. No Enter is needed to refresh the preview.
 
 ```text
 ╭────────────────────────────────────┬───────────────────────────────────╮
-│  1 Hello World.TXT                 │ hello_world.TXT                   │
-│  2 My Notes.txt                    │ my_notes.txt                      │
-│  3 archive.zip                     │ archive.zip                       │
+│● 1 Hello World.TXT                 │ hello_world.TXT                   │
+│● 2 My Notes.txt                    │ my_notes.txt                      │
+│○ 3 archive.zip                     │ archive.zip                       │
 ╰────────────────────────────── 1/3 ─┴───────────────────────────────────╯
 READY    CHANGES: 2    FILE                  DRY SORT: EXT ↑    ./photos
 › s l,r s u
@@ -82,6 +82,8 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | Page Up/Down | Move by the visible listing height. |
 | Ctrl-Home/End | Select the first/last file. |
 | Shift-Up/Down | Previous/next changed row in the displayed preview, also in F2. Stops at the ends. |
+| Ctrl-X / Ctrl-L | Toggle exclusion of this row / include all, also in F2. |
+| F6 / Shift-F6 | Next/previous conflict, also in F2. |
 | F1 | Edit options and browse directories. |
 | F2 | Toggle live diagnostics and the selected file’s trace. |
 | F3 | Inspect the selected paths. |
@@ -195,6 +197,36 @@ Original    odd.jpg
 Edited      Trip-7.jpg
 Final       7 Trip.jpg
 ```
+
+## Exclusions and conflicts
+
+| Marker | Meaning |
+| --- | --- |
+| ○ | Unchanged in the displayed comparison. |
+| ● | Changed in the displayed comparison. |
+| ⊘ | Excluded. Both columns show the original path, dimmed. |
+| ⊗ | Conflict in the current plan. Execution is blocked. |
+
+Ctrl-X toggles the selected row without advancing. Ctrl-L includes all.
+The bottom-left border counts remembered exclusions, including paths hidden
+by a filter. They follow exact original paths through sorting, filtering
+and rescans within the same root. Changing roots, starting a fresh operation
+after DONE, or exiting clears them. They aren't saved to disk.
+
+Excluded rows keep their listing indexes but skip every instruction,
+including generators, hashes and date sorting. For example, excluding
+Beta from Alpha, Beta, Gamma with `p '{X}' '{sng}-{1}'` produces
+`1-Alpha`, `Beta`, `2-Gamma`. F4 can still stage a correction; it stays
+inactive until reinclusion. Rescans still clear corrections. F2 and F3
+identify excluded rows instead of showing a transformation that won't run.
+
+Exclusion never frees a destination or permits moving an excluded child by
+renaming its parent. The excluded row keeps ⊘; the conflicting move shows
+⊗. F6 and Shift-F6 wrap through affected included rows in listing order,
+including conflicts beyond the summary limit. Use F2 for the reason and
+instruction trace, F3 for the proposed destination. The main comparison may
+still show the last valid result during ERROR. Recheck numbering and
+destinations before pressing Enter on a fresh READY plan.
 
 ## F1 Options
 
@@ -437,17 +469,11 @@ without modifying text. Respect quoted commas and generators such as
 
 Consider a named `--glob` for launching without a positional program; reject
 two glob sources. Add directory completion, filter history and optional sort
-shortcuts using the same F1 settings. Allow individual exclusions without hiding rows:
-recompute numbering for included sources, but treat excluded paths as
-occupied. Track exclusions by exact source within a root and clear them
-on root changes.
+shortcuts using the same F1 settings.
 
 ### Inspection, navigation and conflict details
 
-Add accessible non-color change
-markers, highlighted differences and a stacked narrow layout. Mark affected
-rows and let users cycle through off-screen conflicts without moving focus
-while typing. Consider clearer previous-result labels, inline hints and
+Consider character-level differences and a stacked narrow layout. Consider clearer previous-result labels, inline hints and
 empty/no-change feedback without adding permanent screen clutter.
 
 Show the winning date source for each successful date assignment. Consider

@@ -109,6 +109,12 @@ suspended session, or use Esc or Ctrl-C to exit.
   changing the selection scope clears them.
   Tab cycles through filename, tokens and indexes; Shift-Tab goes back.
   See [Interactive reorder](#interactive-reorder) for the controls.
+- **Ctrl-X** excludes or includes the selected source. **Ctrl-L** clears
+  all exclusions. The bottom-left border counts excluded paths.
+  **F6 / Shift-F6** cycle through conflicts. These keys also work in F2.
+  See [Exclusions and conflicts](docs/mrn-tui.md#exclusions-and-conflicts):
+  ○ unchanged, ● changed, ⊘ excluded, ⊗ conflict. Excluded files stay on
+  disk and don't consume sequence numbers. Review renumbered results.
 - **F1 opens Options** for selection, traversal, sorting, execution and output.
   Tab/Shift-Tab move between groups, arrows select items, Space toggles a
   checkbox and Ctrl-U clears a text field. Focus starts on Directory.
