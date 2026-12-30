@@ -938,3 +938,36 @@ fn listing_frame_encloses_both_columns_and_keeps_the_footer_outside() {
     assert!(lines.next().unwrap().starts_with("STATUS:"));
     assert!(lines.next().unwrap().starts_with("› s l"));
 }
+
+#[test]
+fn trace_replays_batch_generators_after_sources_disappear() {
+    let (dir, mut app) = app("p '{X}' '{sng}-{rng}-{rng}-{sha}',s u");
+    fs::write(dir.path().join("Beta.txt"), "other").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    let preview = app.preview.as_ref().unwrap();
+    let (program, inputs) = preview.evidence.as_ref().unwrap();
+    let source = app.files().get(1).unwrap();
+    let destination = &preview
+        .plan
+        .as_ref()
+        .unwrap()
+        .changes
+        .get(source)
+        .unwrap()
+        .destination;
+    fs::remove_file(source).unwrap();
+    let name = app
+        .sources
+        .as_ref()
+        .unwrap()
+        .kind(1)
+        .unwrap()
+        .name(source)
+        .unwrap();
+    let steps = inputs
+        .inspect(program, dir.path(), 1, source, Some(name))
+        .unwrap();
+    assert!(steps.first().unwrap().path.starts_with("2-"));
+    assert_eq!(dir.path().join(&steps.last().unwrap().path), *destination);
+}

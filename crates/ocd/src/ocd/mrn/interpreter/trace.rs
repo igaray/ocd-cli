@@ -118,6 +118,17 @@ impl WorkingFile {
 }
 
 impl Inputs {
+    fn assign_date(&self, step: usize, index: usize, file: &mut WorkingFile) -> Result<Outcome> {
+        let Some(&(i, date)) = values(&self.dates, step, index).first() else {
+            anyhow::bail!("missing date observation")
+        };
+        anyhow::ensure!(i == index, "missing date observation");
+        if date.is_none() {
+            return Ok(Outcome::NoDate);
+        }
+        file.folder = date;
+        Ok(Outcome::Applied)
+    }
     pub fn inspect(
         &self,
         program: &Program,
@@ -148,16 +159,7 @@ impl Inputs {
             replay.step = step;
             replay.draw = 0;
             let outcome = if matches!(instruction, Instruction::DateSort(_)) {
-                let Some(&(i, date)) = values(&self.dates, step, index).first() else {
-                    anyhow::bail!("missing date observation")
-                };
-                anyhow::ensure!(i == index, "missing date observation");
-                if date.is_some() {
-                    file.folder = date;
-                    Outcome::Applied
-                } else {
-                    Outcome::NoDate
-                }
+                self.assign_date(step, index, &mut file)?
             } else {
                 Interpreter {
                     output: &output,

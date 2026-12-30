@@ -139,10 +139,7 @@ impl Interpreter<'_> {
                     instruction,
                     file,
                 );
-                if result.is_err() {
-                    self.effects.failed(step, index);
-                }
-                result?;
+                result.inspect_err(|_| self.effects.failed(step, index))?;
             }
         }
         let mut plan = Plan::new();
