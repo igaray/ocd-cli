@@ -1313,3 +1313,39 @@ fn cancel_keeps_staged_name_and_restore_removes_only_that_correction() {
     assert_eq!(app.pair(&dir.path().join("Zulu.txt")).1, "zulu.txt");
     assert_eq!(app.pair(&dir.path().join("Example.txt")).1, "first.txt");
 }
+
+fn exclude(app: &mut App) {
+    modified_arrow(app, super::KeyCode::Char('x'), super::KeyModifiers::CONTROL);
+    ready(app);
+}
+#[test]
+fn exclusions_recompute_sequence_without_moving_draws_or_trace_indexes() {
+    let (dir, mut app) = app("p '{X}' '{sng}-{rng}-{1}'");
+    let last = dir.path().join("Zulu.txt");
+    fs::write(&last, "").unwrap();
+    app.refresh(true);
+    ready(&mut app);
+    let before = app.pair(&last).1;
+    exclude(&mut app);
+    assert_eq!(app.selected, 0);
+    let after = app.pair(&last).1;
+    assert_eq!(after, before.replacen("2-", "1-", 1));
+    assert_eq!(app.reviewed_plan().unwrap().changes.len(), 1);
+    press(&mut app, super::KeyCode::Down);
+    press(&mut app, super::KeyCode::F(2));
+    assert!(
+        screen(&mut app)
+            .lines()
+            .any(|l| l.contains("{sng}") && l.contains(&after))
+    );
+    exclude(&mut app);
+    assert!(app.reviewed_plan().unwrap().changes.is_empty());
+    assert!(matches!(app.enter().unwrap(), Action::Stay));
+    modified_arrow(
+        &mut app,
+        super::KeyCode::Char('l'),
+        super::KeyModifiers::CONTROL,
+    );
+    ready(&mut app);
+    assert_eq!(app.pair(&last).1, before);
+}

@@ -93,6 +93,7 @@ pub(super) struct Preview {
 }
 
 pub(super) struct Request {
+    pub excluded: super::Exclusions,
     pub names: super::filename::Names,
     pub config: MassRenameArgs,
     pub text: String,
@@ -240,7 +241,12 @@ impl Session {
         let plan = interpreter.evaluate_with_names(
             root(c),
             &program,
-            snapshot.files.iter().cloned().enumerate(),
+            snapshot
+                .files
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| !job.excluded.contains(super::source_key(p)))
+                .map(|(i, p)| (i, p.clone())),
             dates,
             &job.names,
             |i, path| snapshot.kind(i).context("missing source type")?.name(path),

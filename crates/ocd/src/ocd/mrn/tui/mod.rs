@@ -117,7 +117,15 @@ enum Dialog {
     Diagnostic,
 }
 
+type Exclusions = std::sync::Arc<std::collections::HashSet<std::path::PathBuf>>;
+
+// A glob may omit the leading "./" of the same walk source.
+fn source_key(path: &std::path::Path) -> &std::path::Path {
+    path.strip_prefix(".").unwrap_or(path)
+}
+
 struct App {
+    excluded: Exclusions,
     launch: MassRenameArgs,
     names: filename::Names,
     filename: Option<filename::Filename>,
@@ -151,6 +159,7 @@ struct App {
 impl App {
     fn new(c: &MassRenameArgs) -> Self {
         let mut app = Self {
+            excluded: Exclusions::default(),
             launch: c.clone(),
             names: filename::Names::default(),
             filename: None,
@@ -184,6 +193,9 @@ impl App {
     }
 
     fn refresh(&mut self, rescan: bool) {
+        if self.completed {
+            self.excluded = Exclusions::default();
+        }
         let rescan = rescan || self.completed;
         self.dialog_offset = 0;
         self.trace = trace::Table::default();
@@ -206,6 +218,7 @@ impl App {
             self.scan = self.revision;
         }
         let job = Request {
+            excluded: self.excluded.clone(),
             names: self.names.clone(),
             config: self.config.clone(),
             text: self.editor.text.clone(),
@@ -270,6 +283,9 @@ impl App {
             || old.extensions != c.extensions
         {
             let new_root = old.traversal.dir != c.traversal.dir;
+            if new_root {
+                self.excluded = Exclusions::default();
+            }
             self.refresh(true);
             if new_root {
                 self.anchor = None;
@@ -457,10 +473,39 @@ impl App {
         }
     }
 
+    fn exclusions(&mut self, clear: bool) {
+        if self.completed {
+            return;
+        }
+        if clear {
+            if self.excluded.is_empty() {
+                return;
+            }
+            self.excluded = Exclusions::default();
+        } else {
+            let Some(path) = self
+                .files()
+                .get(self.selected)
+                .map(|p| source_key(p).to_owned())
+            else {
+                return;
+            };
+            let set = std::sync::Arc::make_mut(&mut self.excluded);
+            if !set.remove(&path) {
+                set.insert(path);
+            }
+        }
+        self.refresh(false);
+        // A previous plan may number a different set of participants.
+        self.last_good = None;
+    }
+
     fn main_input(&mut self, event: Event) -> Result<Action> {
         match Scope::Listing.event(&event) {
             Command::Apply => return self.enter(),
             Command::Refresh => self.refresh(true),
+            Command::ToggleExclusion => self.exclusions(false),
+            Command::IncludeAll => self.exclusions(true),
             Command::Unbound => self.edit(event),
             command => self.navigate(command),
         }
