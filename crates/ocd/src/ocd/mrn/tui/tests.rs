@@ -674,7 +674,7 @@ fn f4_syncs_indexes_and_tokens_before_staging() {
     assert!(screen(&mut app).contains("1 3 2"));
     press(&mut app, Tab);
     filename_key(&mut app, 'u', M::CONTROL);
-    app.input(Event::Paste("3 2 1 3".into())).unwrap();
+    app.input(Event::Paste("3-1 3".into())).unwrap();
     assert!(screen(&mut app).contains("Beta AlphaBeta.jpg"));
     press(&mut app, BackTab);
     press(&mut app, Enter);

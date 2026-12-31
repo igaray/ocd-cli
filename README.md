@@ -641,7 +641,8 @@ each separator is a separate token. A space is displayed as `␠`.
 - Ctrl-Left/Right move it one place. Ctrl-Shift-Left/Right move it to
   the beginning/end. Its original one-based index moves with it.
 - Tab again to edit the space-separated indexes. Omit indexes to remove
-  parts, repeat them to duplicate parts. No separators are inserted.
+  parts, repeat them to duplicate parts. Inclusive ranges work in either
+  direction: `3-1 3` means `3 2 1 3`. No separators are inserted.
 - Both methods update the filename live. Editing the filename directly
   creates a new set of tokens. Enter stages the result, Esc cancels.
 

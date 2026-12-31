@@ -49,19 +49,37 @@ impl Reorder {
         }
     }
 
-    pub fn parse_indexes(&self) -> Result<Vec<usize>> {
+    fn index(&self, text: &str) -> Result<usize> {
         let count = self.tokens.len();
+        let index = text.parse::<usize>().ok().and_then(|n| n.checked_sub(1));
+        let Some(i) = index.filter(|&i| i < count && text.bytes().all(|b| b.is_ascii_digit()))
+        else {
+            anyhow::bail!("Expected a token index from 1 to {count}");
+        };
+        Ok(i)
+    }
+
+    pub fn parse_indexes(&self) -> Result<Vec<usize>> {
         let mut order = Vec::new();
         let mut bytes = 0usize;
         for part in self.indexes.text.split_whitespace() {
-            let index = part.parse::<usize>().ok().and_then(|n| n.checked_sub(1));
-            let Some(i) = index.filter(|&i| i < count && part.bytes().all(|b| b.is_ascii_digit()))
-            else {
-                anyhow::bail!("Expected a token index from 1 to {count}");
+            let (start, end) = if let Some((left, right)) = part.split_once('-') {
+                (self.index(left)?, self.index(right)?)
+            } else {
+                let i = self.index(part)?;
+                (i, i)
             };
-            bytes = bytes.saturating_add(self.tokens.get(i).map_or(0, String::len));
-            ensure!(bytes <= 65_536, "Reordered filename is too long");
-            order.push(i);
+            let offset = order.len();
+            for i in start.min(end)..=start.max(end) {
+                bytes = bytes.saturating_add(self.tokens.get(i).map_or(0, String::len));
+                ensure!(bytes <= 65_536, "Reordered filename is too long");
+                order.push(i);
+            }
+            if start > end
+                && let Some(range) = order.get_mut(offset..)
+            {
+                range.reverse();
+            }
         }
         ensure!(!order.is_empty(), "Enter at least one token index");
         Ok(order)
@@ -162,6 +180,31 @@ mod tests {
         ] {
             assert_eq!(Reorder::new(name, Kind::File).filename(), name);
         }
+    }
+
+    #[test]
+    fn ranges_expand_in_place_and_leave_the_last_valid_order_on_error() {
+        let mut r = Reorder::new("A-B_C.txt", Kind::File);
+        r.indexes = Editor::new("3-5 2 3-1 5-5".into());
+        assert_eq!(r.update().unwrap(), "B_C-B-AC.txt");
+        for invalid in [
+            "1-",
+            "-2",
+            "0-2",
+            "1-6",
+            "2--1",
+            "1-2-3",
+            "1 - 2",
+            "1-18446744073709551616",
+        ] {
+            r.indexes = Editor::new(invalid.into());
+            assert!(r.update().is_err(), "{invalid}");
+        }
+        r.indexes = Editor::new("5-1 ".repeat(14_000));
+        assert!(r.update().is_err());
+        assert_eq!(r.filename(), "B_C-B-AC.txt");
+        r.navigate(Command::MoveRight);
+        assert_eq!(r.indexes.text, "4 3 5 2 3 2 1 5");
     }
 
     #[test]

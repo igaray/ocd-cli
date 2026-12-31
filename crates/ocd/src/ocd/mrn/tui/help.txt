@@ -102,6 +102,7 @@ REORDER IN F4
 Tab: filename, tokens, indexes. Shift-Tab reverses. Enter stages.
 Left/Right focus a token. Home/End jump. Ctrl-Left/Right shift one
 place. Ctrl-Shift-Left/Right move to either end. Spaces show as ␠.
+Ranges include both ends: 1-3 = 1 2 3, 3-1 = 3 2 1.
 Separate indexes with spaces. Omit or repeat tokens. Files keep
 their extension separate. Directories use the whole name.
 Editing the filename itself resets the token numbers.

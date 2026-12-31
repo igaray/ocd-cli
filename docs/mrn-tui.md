@@ -331,7 +331,10 @@ reverses. Left/Right focus, Home/End jump, Ctrl-Left/Right shift one
 place and Ctrl-Shift-Left/Right move to the corresponding edge.
 
 The index editor accepts whitespace-separated indexes with omissions and
-repetitions. Concatenate exactly, without adding separators. Token moves
+repetitions. Inclusive ranges use a hyphen with no spaces: `1-3` selects
+`1 2 3`, `3-1` reverses them and `3-1 3` repeats token 3. Both endpoints
+must be valid original indexes. Visual moves expand ranges to individual
+indexes. Concatenate exactly, without adding separators. Token moves
 rewrite the indexes and both methods update the filename live. Invalid or
 empty orders keep the last valid result but block OK. Editing the filename
 directly rebuilds the tokens. Enter activates OK from any area.
@@ -485,7 +488,7 @@ a way to represent deletions and reordered text.
 
 ### Reorder conveniences
 
-Consider index ranges and a position indicator for long token lists.
+Consider a position indicator for long token lists.
 Keep reorder local to a single file; the old collection-wide prompt and
 automatic reuse of permutations are not planned.
 
