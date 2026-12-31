@@ -94,6 +94,9 @@ suspended session, or use Esc or Ctrl-C to exit.
   Page Up/Down move by a page and Ctrl-Home/End select the first/last file
   in the main listing. F3 shows full paths. [F2 Diagnostics](docs/mrn-tui.md#f2-diagnostics)
   shows each result and the winning date source for each `tss`. Edit live;
+  after 250 ms without edits, dark red and green backgrounds mark removed
+  and added characters across the listings and the active F2 step.
+  Highlighting runs independently of preview validation and execution.
   Up/Down change files and Shift-Left/Right scroll results. Enter never
   executes in Diagnostics.
 - In the editor, Diagnostics and Help, Left/Right move the caret and

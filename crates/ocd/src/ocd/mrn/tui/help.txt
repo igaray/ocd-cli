@@ -7,6 +7,8 @@ In the editor, F2 and Help, Left/Right move the caret.
 Ctrl-Left/Right jump by instruction (by word for invalid rules).
 Main Up/Down: files, or older/newer programs with history on.
 Down past newest restores the draft. Alt-Up/Down select files.
+Red/green backgrounds: removed/added text after a 250 ms pause.
+F2 compares the active instruction with its preceding result.
 F2 shows the winning source for each tss: path, EXIF or filesystem.
 In F2, Up/Down change files and Shift-Left/Right scroll results.
 Shift-Up/Down jump between changes in the listings and F2.

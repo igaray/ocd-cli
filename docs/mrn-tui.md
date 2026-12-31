@@ -62,9 +62,23 @@ roots or losing that source selects the first available row.
 The separator spans the full list height. Long paths clip from the left
 to retain the basename. Control characters are escaped.
 
-The selected row has a black background across both columns. Changed
-results are green; other selected text is white. There is no arrow marker. Other
-text uses terminal defaults. The borderless status row reserves space for
+The selected row has a black background across both columns and white text.
+Changed results initially appear green. After the program has been stable for
+250 ms and the preview is available, a background worker compares every
+changed path, including offscreen rows. Unchanged and excluded rows have
+nothing to highlight. Dark red marks removed graphemes in the original;
+dark green marks inserted graphemes in the result. This includes spaces.
+Unchanged portions return to the normal row style. No padding or deletion
+markers are inserted into filenames. A move within a name can appear as a
+removal and an insertion. F4's interactive token editor has no diff view.
+
+Highlights are display-only. They never gate Enter, rerun instructions or
+read files. A new preview revision discards stale results and cancels old
+collection work between files. The comparison uses Myers on extended
+grapheme clusters with a per-pair time budget; unusually expensive pairs
+can have coarser highlights. This does not change MRN character offsets.
+
+There is no arrow marker. Other text uses terminal defaults. The borderless status row reserves space for
 state, change count, mode, filter, Git, undo, dry run, sort and direction.
 The root is right-aligned, keeping its tail visible. ERROR is red.
 
@@ -158,6 +172,11 @@ valid program
 The parser preserves the instruction spelling and measures the widest
 instruction in terminal cells. Only instructions too wide to leave room
 for the result wrap. The instruction at the program caret is highlighted.
+A separate worker compares its input and output, independent of the listing
+worker. Dark red marks removals on the preceding row (Original or Edited for
+the first instruction); dark green marks additions on the active result.
+Ctrl-Left/Right changes the transition without restarting the program
+settling timer. Notes, errors and unreached results are not diff inputs.
 Green means changed **from the previous row**; dim means unchanged.
 Each successful `tss` shows its recorded winner: `(path)`, `(EXIF)` or
 `(filesystem)`, even if the folder stays the same. A miss keeps the prior
@@ -480,11 +499,8 @@ shortcuts using the same F1 settings.
 
 ### Inspection, navigation and conflict details
 
-Consider character-level differences and a stacked narrow layout. Consider clearer previous-result labels, inline hints and
+Consider a stacked narrow layout, clearer previous-result labels, inline hints and
 empty/no-change feedback without adding permanent screen clutter.
-
-Consider character-level diff highlighting between successive F2 results, including
-a way to represent deletions and reordered text.
 
 ### Reorder conveniences
 
