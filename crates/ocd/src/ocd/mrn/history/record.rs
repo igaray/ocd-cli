@@ -43,7 +43,7 @@ impl Pending {
             (
                 state,
                 o.completed,
-                o.executed.is_err() && !o.display_error,
+                o.executed.is_err() && !o.outside_move,
                 undo,
             )
         });
@@ -87,8 +87,20 @@ impl Run<'_> {
         }
         let mut db = database::open(&path)?;
         let tx = db.transaction()?;
-        tx.execute("INSERT INTO runs(started_at,ocd_version,language_version,invocation,program,dry_run,outcome,selected_count,excluded_count,changed_count)
-            VALUES(?,?,1,?,?,?,'incomplete',?,0,?)",params![Utc::now().to_rfc3339(),env!("VERSION_STR"),if c.batch||c.noui{"batch"}else{"tui"},self.text,c.execution.dry_run,i64::try_from(self.files.len())?,i64::try_from(self.plan.changes.len())?])?;
+        tx.execute(
+            "INSERT INTO runs(started_at,ocd_version,language_version,invocation,program,
+                dry_run,outcome,selected_count,excluded_count,changed_count)
+             VALUES(?,?,1,?,?,?,'incomplete',?,0,?)",
+            params![
+                Utc::now().to_rfc3339(),
+                env!("VERSION_STR"),
+                if c.batch || c.noui { "batch" } else { "tui" },
+                self.text,
+                c.execution.dry_run,
+                i64::try_from(self.files.len())?,
+                i64::try_from(self.plan.changes.len())?
+            ],
+        )?;
         let id = tx.last_insert_rowid();
         self.options(&tx, id)?;
         self.instructions(&tx, id)?;

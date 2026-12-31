@@ -64,11 +64,11 @@ pub(super) fn execute_checked(
 ) -> Outcome {
     let mut journal = Journal::default();
     let mut completed = 0;
-    let mut display_error = false;
+    let mut outside_move = false;
     let mut progress = progress;
     let executed = plan.execute_with_progress(&mut journal, |n| {
         completed = n;
-        progress(n).inspect_err(|_| display_error = true)
+        progress(n).inspect_err(|_| outside_move = true)
     });
     let written = (undo && !journal.is_empty()).then(|| {
         journal
@@ -77,7 +77,7 @@ pub(super) fn execute_checked(
     });
     Outcome {
         completed,
-        display_error,
+        outside_move,
         executed,
         written,
     }
@@ -86,12 +86,23 @@ pub(super) fn execute_checked(
 /// Defer messages until the TUI has restored the terminal.
 pub(super) struct Outcome {
     pub(super) completed: usize,
-    pub(super) display_error: bool,
+    pub(super) outside_move: bool,
     pub(super) executed: Result<()>,
     pub(super) written: Option<Result<()>>,
 }
 
 impl Outcome {
+    /// History persistence can take time. A changed destination or snapshot
+    /// discovered afterwards aborts before the first move, not during it.
+    pub(super) const fn blocked(error: anyhow::Error) -> Self {
+        Self {
+            completed: 0,
+            outside_move: true,
+            executed: Err(error),
+            written: None,
+        }
+    }
+
     pub(super) fn report(self, output: &Output) -> Result<()> {
         let Self {
             executed, written, ..

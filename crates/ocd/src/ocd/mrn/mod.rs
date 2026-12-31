@@ -79,8 +79,19 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         excluded: &|_| false,
     };
     let pending = run.begin();
-    let result =
-        (!options.dry_run).then(|| execution::execute_checked(&plan, options.undo, |_| Ok(())));
+    let result = (!options.dry_run).then(|| {
+        crate::ocd::preflight::check(&plan)
+            .and_then(|()| {
+                if options.undo && !plan.changes.is_empty() {
+                    execution::undo_is_possible(&plan)
+                } else {
+                    Ok(())
+                }
+            })
+            .map_or_else(execution::Outcome::blocked, |()| {
+                execution::execute_checked(&plan, options.undo, |_| Ok(()))
+            })
+    });
     history::finish(pending, result.as_ref());
     result.map_or(Ok(()), |o| o.report(&output))
 }

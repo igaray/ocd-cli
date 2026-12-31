@@ -602,6 +602,19 @@ impl App {
         }
     }
 
+    fn revalidate(&self, plan: &Plan) -> Result<()> {
+        self.sources
+            .as_ref()
+            .context("missing source snapshot")?
+            .check()?;
+        preview::check(
+            plan,
+            &self.config,
+            &self.excluded,
+            &mut preview::Conflicts::default(),
+        )
+    }
+
     fn record(&self) -> Result<Option<history::Pending>> {
         if !self.config.history.enabled() {
             return Ok(None);
@@ -636,6 +649,13 @@ impl App {
         let plan = self.reviewed_plan()?;
         if self.config.execution.dry_run {
             return Ok(Review { execution: None });
+        }
+        if self.config.history.enabled()
+            && let Err(error) = self.revalidate(plan)
+        {
+            return Ok(Review {
+                execution: Some(execution::Outcome::blocked(error)),
+            });
         }
         let total = plan.changes.len();
         let mut last = Instant::now();
