@@ -1,3 +1,4 @@
+mod history;
 use super::{Action, App, Event, MassRenameArgs};
 use clap::Parser;
 use std::{fs, time::Duration};

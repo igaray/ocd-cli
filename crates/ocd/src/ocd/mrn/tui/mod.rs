@@ -9,6 +9,7 @@ use keymap::{Command, Scope};
 mod options;
 mod preview;
 mod readline;
+mod recall;
 #[cfg(test)]
 mod tests;
 mod trace;
@@ -61,6 +62,9 @@ pub(super) fn run(config: &MassRenameArgs) -> Result<()> {
         result.report(&output)?;
         // Keep the completed comparison for inspection only. A subsequent
         // evaluation must rediscover the files, not reuse pre-rename stamps.
+        if app.config.history.enabled() {
+            app.recall.accepted(&app.editor.text);
+        }
         app.completed = true;
     }
 }
@@ -142,6 +146,7 @@ struct App {
     recheck: bool,
     config: MassRenameArgs,
     editor: Editor,
+    recall: recall::Recall,
     killed: String,
     worker: Worker,
     revision: u64,
@@ -177,6 +182,7 @@ impl App {
             recheck: false,
             config: c.clone(),
             editor: Editor::new(c.input.clone().unwrap_or_default()),
+            recall: recall::Recall::load(&c.history),
             worker: Worker::start(),
             revision: 0,
             scan: 0,
@@ -538,6 +544,19 @@ impl App {
     }
 
     fn main_input(&mut self, event: Event) -> Result<Action> {
+        if self.config.history.enabled() && self.dialog.is_none() {
+            match Scope::History.event(&event) {
+                Command::Older => {
+                    self.recall(true);
+                    return Ok(Action::Stay);
+                }
+                Command::Newer => {
+                    self.recall(false);
+                    return Ok(Action::Stay);
+                }
+                _ => {}
+            }
+        }
         match Scope::Listing.event(&event) {
             Command::Apply => return self.enter(),
             Command::Refresh => self.refresh(true),

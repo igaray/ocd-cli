@@ -6,6 +6,7 @@ use super::{Event, KeyCode, KeyEvent, KeyModifiers, options::Field};
 pub(super) enum Scope {
     Global,
     Listing,
+    History,
     Program,
     Help,
     Diagnostics,
@@ -32,6 +33,8 @@ pub(super) enum Command {
     Help,
     Apply,
     Refresh,
+    Older,
+    Newer,
     ToggleExclusion,
     IncludeAll,
     Previous,
@@ -133,6 +136,7 @@ impl Scope {
 
 #[derive(Clone, Copy)]
 enum Mods {
+    Plain,
     Any,
     Control,
     Shift,
@@ -145,6 +149,7 @@ enum Mods {
 impl Mods {
     fn accepts(self, mods: KeyModifiers) -> bool {
         match self {
+            Self::Plain => mods.is_empty(),
             Self::Any => true,
             Self::Control => mods.contains(KeyModifiers::CONTROL),
             Self::Shift => mods.contains(KeyModifiers::SHIFT),
@@ -173,6 +178,10 @@ const BINDINGS: &[(Scope, KeyCode, Mods, Command)] = {
         (S::Listing, K::F(6), M::Any, C::NextConflict),
         (S::Listing, K::Enter, M::Any, C::Apply),
         (S::Listing, K::Char('r'), M::Control, C::Refresh),
+        (S::History, K::Up, M::Plain, C::Older),
+        (S::History, K::Down, M::Plain, C::Newer),
+        (S::Listing, K::Up, M::OnlyAlt, C::Previous),
+        (S::Listing, K::Down, M::OnlyAlt, C::Next),
         (S::Listing, K::Up, M::Shift, C::PreviousChange),
         (S::Listing, K::Down, M::Shift, C::NextChange),
         (S::Listing, K::Up, M::Any, C::Previous),
@@ -293,7 +302,7 @@ mod tests {
                 Mods::Shift | Mods::OnlyShift => KeyModifiers::SHIFT,
                 Mods::ControlShift => KeyModifiers::CONTROL | KeyModifiers::SHIFT,
                 Mods::OnlyAlt => KeyModifiers::ALT,
-                Mods::Any => KeyModifiers::NONE,
+                Mods::Any | Mods::Plain => KeyModifiers::NONE,
             };
             assert_eq!(
                 scope.resolve(KeyEvent::new(code, modifiers)),

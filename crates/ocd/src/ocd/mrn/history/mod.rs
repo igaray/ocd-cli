@@ -50,6 +50,11 @@ impl Settings {
         self.enabled_history || self.history_db.is_some()
     }
 
+    pub(super) fn programs(&self) -> Result<Vec<String>> {
+        self.path()?
+            .map_or_else(|| Ok(Vec::new()), |p| database::programs(&p))
+    }
+
     fn path(&self) -> Result<Option<PathBuf>> {
         if self.no_history {
             return Ok(None);
