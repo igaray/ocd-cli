@@ -1,5 +1,8 @@
 //! Local MRN history. No database access unless the invocation opts in.
+mod database;
+mod record;
 use anyhow::{Context, Result, ensure};
+pub(super) use record::Run;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, clap::Args)]
@@ -26,6 +29,10 @@ pub(super) struct Settings {
 }
 
 impl Settings {
+    pub(super) const fn enabled(&self) -> bool {
+        self.enabled_history || self.history_db.is_some()
+    }
+
     fn path(&self) -> Result<Option<PathBuf>> {
         if self.no_history {
             return Ok(None);
@@ -67,9 +74,18 @@ impl Settings {
 }
 
 fn location(path: &Path) -> PathBuf {
-    path.canonicalize()
-        .or_else(|_| std::path::absolute(path))
-        .unwrap_or_else(|_| path.to_owned())
+    for prefix in path.ancestors() {
+        if let Ok(base) = prefix.canonicalize()
+            && let Ok(tail) = path.strip_prefix(prefix)
+        {
+            return if tail.as_os_str().is_empty() {
+                base
+            } else {
+                base.join(tail)
+            };
+        }
+    }
+    std::path::absolute(path).unwrap_or_else(|_| path.to_owned())
 }
 
 fn reserved_paths(path: &Path) -> Vec<PathBuf> {
@@ -81,6 +97,16 @@ fn reserved_paths(path: &Path) -> Vec<PathBuf> {
             PathBuf::from(name)
         })
         .into()
+}
+
+pub(super) fn finish(
+    pending: Result<Option<record::Pending>>,
+    result: Option<&crate::ocd::execution::Outcome>,
+) {
+    let saved = pending.and_then(|p| p.map_or(Ok(()), |p| p.finish(result)));
+    if let Err(error) = saved {
+        super::Output::warning(&error.context("could not save MRN history"));
+    }
 }
 
 #[cfg(test)]

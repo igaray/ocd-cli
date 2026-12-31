@@ -19,6 +19,46 @@ pub(in crate::ocd::mrn) struct Inputs {
 }
 
 impl Inputs {
+    pub fn observations(
+        &self,
+        digests: bool,
+        mut emit: impl FnMut(usize, usize, usize, &str, Option<String>) -> Result<()>,
+    ) -> Result<()> {
+        for (kind, (&step, values)) in self
+            .ranks
+            .iter()
+            .map(|v| ("sequence_rank", v))
+            .chain(self.draws.iter().map(|v| ("random", v)))
+        {
+            let mut previous = None;
+            let mut occurrence = 0usize;
+            for &(file, value) in values {
+                occurrence = previous
+                    .filter(|i| *i == file)
+                    .map_or(1, |_| occurrence.saturating_add(1));
+                previous = Some(file);
+                emit(file, step, occurrence, kind, Some(value.to_string()))?;
+            }
+        }
+        for (&step, values) in &self.dates {
+            for &(file, date) in values {
+                let kind = match date.map(|v| v.0) {
+                    Some(DateSource::Path) => "date_path",
+                    Some(DateSource::Filesystem) => "date_filesystem",
+                    Some(DateSource::Exif) => "date_exif",
+                    None => "date_miss",
+                };
+                emit(file, step, 1, kind, date.map(|v| v.1.to_string()))?;
+            }
+        }
+        if digests {
+            for (&file, (step, digest)) in &self.hashes {
+                emit(file, *step, 1, "sha256", Some(digest.clone()))?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn rank(&mut self, step: usize, file: usize, index: usize) {
         let column = self.ranks.entry(step).or_default();
         if column.last().is_none_or(|&(i, _)| i != file) {

@@ -63,24 +63,39 @@ pub(super) fn execute_checked(
     progress: impl FnMut(usize) -> Result<()>,
 ) -> Outcome {
     let mut journal = Journal::default();
-    let executed = plan.execute_with_progress(&mut journal, progress);
+    let mut completed = 0;
+    let mut display_error = false;
+    let mut progress = progress;
+    let executed = plan.execute_with_progress(&mut journal, |n| {
+        completed = n;
+        progress(n).inspect_err(|_| display_error = true)
+    });
     let written = (undo && !journal.is_empty()).then(|| {
         journal
             .undo_script(plan.uses_git())
             .and_then(|script| write_undo_script(&script))
     });
-    Outcome { executed, written }
+    Outcome {
+        completed,
+        display_error,
+        executed,
+        written,
+    }
 }
 
 /// Defer messages until the TUI has restored the terminal.
 pub(super) struct Outcome {
-    executed: Result<()>,
-    written: Option<Result<()>>,
+    pub(super) completed: usize,
+    pub(super) display_error: bool,
+    pub(super) executed: Result<()>,
+    pub(super) written: Option<Result<()>>,
 }
 
 impl Outcome {
     pub(super) fn report(self, output: &Output) -> Result<()> {
-        let Self { executed, written } = self;
+        let Self {
+            executed, written, ..
+        } = self;
         let Some(written) = written else {
             return executed;
         };

@@ -4,7 +4,7 @@
 //! common filename manipulation actions.
 
 use crate::ocd::date::{DEFAULT_SOURCES, IMAGE_EXTENSIONS};
-use crate::ocd::execution::carry_out;
+use crate::ocd::execution::{self, carry_out};
 use crate::ocd::mrn::args::MassRenameArgs;
 use crate::ocd::mrn::diagnostics::Diagnostic;
 use crate::ocd::mrn::program::Program;
@@ -46,17 +46,41 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
     validate(config, &program)?;
     let output = Output::new(config.output.verbosity());
     output.program(&program);
+    let mut system = SystemEffects::default();
+    let mut recording = interpreter::recording::Recording::default();
+    let capture = config.history.enabled();
     let mut interpreter = Interpreter {
         output: &output,
-        effects: &mut SystemEffects::default(),
+        effects: if capture { &mut recording } else { &mut system },
     };
     let mut dates = interpreter::Dates::default();
     let files = discover(config, &mut interpreter, &mut dates)?;
-    let plan = interpreter
-        .evaluate_at(root(config), &program, files, dates)?
-        .with_git(config.execution.git);
     let options = config.execution.options();
-    carry_out(&plan, &output, options)
+    if !capture {
+        let plan = interpreter
+            .evaluate_at(root(config), &program, files, dates)?
+            .with_git(config.execution.git);
+        return carry_out(&plan, &output, options);
+    }
+    let plan = interpreter
+        .evaluate_at(root(config), &program, files.clone(), dates)?
+        .with_git(config.execution.git);
+    if !execution::approved(&plan, &output, options)? {
+        return Ok(());
+    }
+    let run = history::Run {
+        config,
+        text: input,
+        program: &program,
+        plan: &plan,
+        files: &files,
+        inputs: &recording.inputs,
+    };
+    let pending = run.begin();
+    let result =
+        (!options.dry_run).then(|| execution::execute_checked(&plan, options.undo, |_| Ok(())));
+    history::finish(pending, result.as_ref());
+    result.map_or(Ok(()), |o| o.report(&output))
 }
 
 fn validate(config: &MassRenameArgs, program: &Program) -> Result<()> {
