@@ -163,11 +163,11 @@ impl Inputs {
             anyhow::bail!("missing date observation")
         };
         anyhow::ensure!(i == index, "missing date observation");
-        if date.is_none() {
+        let Some((source, _)) = date else {
             return Ok(Outcome::NoDate);
-        }
+        };
         file.folder = date;
-        Ok(Outcome::Applied)
+        Ok(Outcome::Date(source))
     }
     pub fn inspect(
         &self,

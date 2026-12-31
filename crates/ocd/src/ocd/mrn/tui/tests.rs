@@ -1050,6 +1050,31 @@ fn trace_follows_the_caret_without_resubmitting_or_overriding_manual_scrolling()
 }
 
 #[test]
+fn trace_reports_each_recorded_winner_even_if_the_folder_is_unchanged() {
+    use crate::ocd::date::DateSource;
+    let (_dir, mut app) = app("tss,tss,tss,tss,s l");
+    ready(&mut app);
+    let (_, inputs) = app.preview.as_mut().unwrap().evidence.as_mut().unwrap();
+    *inputs = crate::ocd::mrn::interpreter::trace::Inputs::default();
+    let day = chrono::NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
+    for (i, source) in [DateSource::Exif, DateSource::Filesystem, DateSource::Path]
+        .into_iter()
+        .enumerate()
+    {
+        inputs.date(i, 0, Some((source, day)));
+    }
+    inputs.date(3, 0, None);
+    press(&mut app, super::KeyCode::F(2));
+    let shown = screen(&mut app);
+    let notes: Vec<_> = shown
+        .lines()
+        .filter(|l| l.contains("tss") && l.contains("2024-02-29/"))
+        .map(|l| l.split_once('(').unwrap().1.split_once(')').unwrap().0)
+        .collect();
+    assert_eq!(notes, ["EXIF", "filesystem", "path", "no date"]);
+}
+
+#[test]
 fn trace_includes_corrections_date_folders_and_skips() {
     use super::KeyCode::{Enter, F};
     let (_dir, mut app) = app("tss p,d 0 9,p '{N}' 'track',s l");
@@ -1062,7 +1087,7 @@ fn trace_includes_corrections_date_folders_and_skips() {
     for expected in [
         "Original",
         "Edited",
-        "2024-02-29/20240229 Trip.txt",
+        "2024-02-29/20240229 Trip.txt (path)",
         "2024-02-29/Trip.txt (no match)",
         "2024-02-29/trip.txt",
     ] {

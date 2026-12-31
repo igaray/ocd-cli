@@ -149,7 +149,7 @@ valid program
 ────────────────────────────────────────────────────────
    Original     summer.JPG
    Edited       20240229 Trip.JPG
-1  tss p        2024-02-29/20240229 Trip.JPG
+1  tss p        2024-02-29/20240229 Trip.JPG (path)
 2  d 0 9        2024-02-29/Trip.JPG
 3  s l          2024-02-29/trip.JPG
 4  em 'jpg'     2024-02-29/trip.jpg
@@ -159,6 +159,9 @@ The parser preserves the instruction spelling and measures the widest
 instruction in terminal cells. Only instructions too wide to leave room
 for the result wrap. The instruction at the program caret is highlighted.
 Green means changed **from the previous row**; dim means unchanged.
+Each successful `tss` shows its recorded winner: `(path)`, `(EXIF)` or
+`(filesystem)`, even if the folder stays the same. A miss keeps the prior
+folder but does not inherit its label.
 Skipped steps add `(no match)`, `(no date)` or `(directory)`. Intermediate
 names need not be valid destinations; `(empty)` marks an empty result.
 
@@ -477,8 +480,7 @@ shortcuts using the same F1 settings.
 Consider character-level differences and a stacked narrow layout. Consider clearer previous-result labels, inline hints and
 empty/no-change feedback without adding permanent screen clutter.
 
-Show the winning date source for each successful date assignment. Consider
-character-level diff highlighting between successive F2 results, including
+Consider character-level diff highlighting between successive F2 results, including
 a way to represent deletions and reordered text.
 
 ### Reorder conveniences

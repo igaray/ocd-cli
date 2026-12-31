@@ -21,6 +21,7 @@ pub use effects::SystemEffects;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Outcome {
     Applied,
+    Date(DateSource),
     NoMatch,
     NoDate,
     Directory,
@@ -184,7 +185,7 @@ impl Interpreter<'_> {
             self.output.skipped(&file.source, "already sorted");
         }
         file.folder = Some((source, day));
-        Ok(Outcome::Applied)
+        Ok(Outcome::Date(source))
     }
 
     fn apply_instruction(

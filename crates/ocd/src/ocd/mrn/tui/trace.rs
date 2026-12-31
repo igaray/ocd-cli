@@ -8,6 +8,7 @@ use super::{
     App,
     view::{padded, safe, wrap_line},
 };
+use crate::ocd::date::DateSource;
 use ratatui::{
     style::{Style, Stylize},
     text::{Line, Span},
@@ -96,6 +97,9 @@ impl App {
             previous.clone_from(&path);
             let note = match step.outcome {
                 Outcome::Applied => "",
+                Outcome::Date(DateSource::Path) => " (path)",
+                Outcome::Date(DateSource::Exif) => " (EXIF)",
+                Outcome::Date(DateSource::Filesystem) => " (filesystem)",
                 Outcome::NoMatch => " (no match)",
                 Outcome::NoDate => " (no date)",
                 Outcome::Directory => " (directory)",
