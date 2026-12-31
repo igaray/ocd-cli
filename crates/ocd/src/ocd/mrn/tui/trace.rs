@@ -249,10 +249,20 @@ impl Table {
         );
         if let (Some(pair), Some(target)) = (pair, self.target) {
             if i == target {
-                return pair.new.paint(&value, offset, Style::new(), diff::ADDED);
+                return pair.new.paint(
+                    &value,
+                    offset,
+                    Style::new(),
+                    Style::new().white().bg(diff::ADDED),
+                );
             }
             if i.saturating_add(1) == target {
-                return pair.old.paint(&value, offset, Style::new(), diff::REMOVED);
+                return pair.old.paint(
+                    &value,
+                    offset,
+                    Style::new(),
+                    Style::new().white().bg(diff::REMOVED),
+                );
             }
         }
         vec![Span::styled(value, row.style)]

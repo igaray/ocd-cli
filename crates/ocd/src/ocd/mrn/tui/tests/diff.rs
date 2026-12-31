@@ -44,11 +44,21 @@ fn debounce_does_not_gate_approval_and_includes_offscreen_rows() {
     app.highlights(since + Duration::from_millis(250));
     wait(&mut app, |a| a.listing.work.result.is_some());
     assert_eq!(app.listing.work.result.as_ref().unwrap().len(), 51);
-    assert!(colored(&mut app, REMOVED).starts_with('E'));
-    assert!(colored(&mut app, ADDED).starts_with(' '));
+    check_listing_colors(&mut app);
     app.refresh(false);
     assert!(app.listing.work.result.is_none());
-    assert_eq!(colored(&mut app, REMOVED), "");
+}
+
+fn check_listing_colors(app: &mut App) {
+    let mut terminal = Terminal::new(TestBackend::new(100, 24)).unwrap();
+    terminal.draw(|f| app.render(f)).unwrap();
+    let buffer = terminal.backend().buffer();
+    for (y, bg) in [(1, Color::Black), (2, Color::Reset)] {
+        let old = buffer.cell((5, y)).unwrap();
+        let new = buffer.cell((53, y)).unwrap();
+        assert_eq!((old.symbol(), old.fg, old.bg), ("E", Color::Red, bg));
+        assert_eq!((new.symbol(), new.fg, new.bg), (" ", Color::Green, bg));
+    }
 }
 
 #[test]

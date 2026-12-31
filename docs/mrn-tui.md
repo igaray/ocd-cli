@@ -66,9 +66,10 @@ The selected row has a black background across both columns and white text.
 Changed results initially appear green. After the program has been stable for
 250 ms and the preview is available, a background worker compares every
 changed path, including offscreen rows. Unchanged and excluded rows have
-nothing to highlight. Dark red marks removed graphemes in the original;
-dark green marks inserted graphemes in the result. This includes spaces.
-Unchanged portions return to the normal row style. No padding or deletion
+nothing to highlight. Red text marks removals in the original and green text marks
+additions in the result. The row background stays unchanged. Use F2 to
+inspect whitespace changes against colored backgrounds. Unchanged portions
+return to the normal row style. No padding or deletion
 markers are inserted into filenames. A move within a name can appear as a
 removal and an insertion. F4's interactive token editor has no diff view.
 

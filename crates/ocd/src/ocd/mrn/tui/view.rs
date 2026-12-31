@@ -25,10 +25,10 @@ fn listing_text(
     full: &str,
     width: usize,
     base: Style,
-    marks: Option<(&diff::Marks, ratatui::style::Color)>,
+    marks: Option<(&diff::Marks, Style)>,
 ) -> Vec<Span<'static>> {
     let clipped = fit(full, width);
-    let Some((marks, color)) = marks else {
+    let Some((marks, marked)) = marks else {
         return vec![Span::styled(padded(clipped, width), base)];
     };
     let mut spans = Vec::new();
@@ -42,7 +42,7 @@ fn listing_text(
         visible,
         full.len().saturating_sub(visible.len()),
         base,
-        color,
+        marked,
     ));
     spans.push(Span::styled(
         " ".repeat(width.saturating_sub(clipped.width())),
@@ -190,7 +190,7 @@ impl App {
                 &a,
                 usize::from(left.width).saturating_sub(width.saturating_add(2)),
                 base,
-                marks.map(|m| (&m.old, diff::REMOVED)),
+                marks.map(|m| (&m.old, base.red())),
             ));
             originals.push(Line::from(lhs));
             let mut rhs = vec![
@@ -202,7 +202,7 @@ impl App {
                 &b,
                 usize::from(right.width).saturating_sub(3),
                 if marks.is_some() { base } else { result },
-                marks.map(|m| (&m.new, diff::ADDED)),
+                marks.map(|m| (&m.new, base.green())),
             ));
             finals.push(Line::from(rhs));
         }

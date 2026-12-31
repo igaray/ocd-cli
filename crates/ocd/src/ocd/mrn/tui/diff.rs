@@ -1,7 +1,7 @@
 //! Display only. The editor never waits for or executes a diff.
 use super::{App, view};
 use ratatui::{
-    style::{Color, Modifier, Style},
+    style::{Color, Style},
     text::Span,
 };
 use similar::{Algorithm, DiffTag, capture_diff_slices_deadline};
@@ -55,12 +55,8 @@ impl Marks {
         text: &str,
         offset: usize,
         base: Style,
-        color: Color,
+        marked: Style,
     ) -> Vec<Span<'static>> {
-        let marked = base
-            .remove_modifier(Modifier::DIM)
-            .fg(Color::White)
-            .bg(color);
         let mut spans = Vec::new();
         let mut cursor = 0;
         for range in &self.0 {
@@ -196,7 +192,9 @@ mod tests {
     fn whitespace_and_combining_sequences_are_indivisible() {
         let old = "雪e\u{301} x";
         let pair = Pair::between(old, "雪e_x");
-        let spans = pair.old.paint(old, 0, Style::new(), REMOVED);
+        let spans = pair
+            .old
+            .paint(old, 0, Style::new(), Style::new().bg(REMOVED));
         assert_eq!(
             spans
                 .iter()
@@ -212,7 +210,9 @@ mod tests {
     fn pure_deletion_has_no_synthetic_characters() {
         let pair = Pair::between("old-A", "A");
         assert_eq!(pair.new.0.len(), 0);
-        let spans = pair.old.paint("d-A", 2, Style::new(), REMOVED);
+        let spans = pair
+            .old
+            .paint("d-A", 2, Style::new(), Style::new().bg(REMOVED));
         assert_eq!(spans.first().unwrap().content, "d-");
         assert_eq!(spans.last().unwrap().content, "A");
     }
