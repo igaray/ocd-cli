@@ -14,7 +14,7 @@ pub(in crate::ocd::mrn) struct Inputs {
     ranks: Column<usize>,
     draws: Column<usize>,
     dates: Column<Date>,
-    hashes: HashMap<usize, String>,
+    hashes: HashMap<usize, (usize, String)>,
     pub failure: Option<(usize, usize)>,
 }
 
@@ -31,8 +31,8 @@ impl Inputs {
     pub fn date(&mut self, step: usize, file: usize, value: Date) {
         self.dates.entry(step).or_default().push((file, value));
     }
-    pub fn hash(&mut self, file: usize, value: String) {
-        self.hashes.insert(file, value);
+    pub fn hash(&mut self, step: usize, file: usize, value: String) {
+        self.hashes.insert(file, (step, value));
     }
 }
 
@@ -64,7 +64,7 @@ impl Effects for Replay<'_> {
         self.inputs
             .hashes
             .get(&self.file)
-            .cloned()
+            .map(|(_, value)| value.clone())
             .ok_or_else(|| anyhow::anyhow!("missing preview digest"))
     }
     fn exif_date(&mut self, _: &Path) -> Option<NaiveDate> {

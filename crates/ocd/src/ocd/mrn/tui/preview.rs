@@ -3,7 +3,7 @@ use super::super::{
     diagnostics::Diagnostic,
     discover,
     interpreter::trace::Inputs,
-    interpreter::{Dates, Effects, Interpreter, SystemEffects},
+    interpreter::{Dates, Interpreter, recording::Recording},
     name::Kind,
     order, parse_program,
     program::Program,
@@ -15,7 +15,6 @@ use crate::ocd::{execution, options::Verbosity, output::Output, preflight};
 use anyhow::{Context, Result, bail};
 use std::{
     collections::HashMap,
-    ops::RangeInclusive,
     path::{Path, PathBuf},
     sync::{Arc, mpsc},
     time::SystemTime,
@@ -193,7 +192,7 @@ fn work(rx: &mpsc::Receiver<Request>, tx: &mpsc::Sender<(u64, Preview)>) {
 struct Session {
     snapshot: Option<(u64, Arc<Snapshot>)>,
     ordering: SortOptions,
-    effects: PreviewEffects,
+    effects: Recording,
 }
 
 impl Session {
@@ -209,7 +208,7 @@ impl Session {
             .as_ref()
             .is_none_or(|(scope, _)| *scope != job.scope)
         {
-            self.effects = PreviewEffects::default();
+            self.effects = Recording::default();
             let files = discover(
                 c,
                 &mut Interpreter {
@@ -262,7 +261,7 @@ impl Session {
                     .context("missing source stamp")
             })
             .collect::<Result<_>>()?;
-        self.effects.ids = indices.iter().map(|&i| self.effects.id(i)).collect();
+        self.effects.reorder(&indices);
         let reordered = Arc::new(Snapshot { files, stamps });
         self.snapshot = Some((job.scope, reordered.clone()));
         self.ordering = c.ordering.clone();
@@ -318,61 +317,5 @@ impl Session {
         let checked = check(&plan, c, &job.excluded, &mut result.conflicts);
         result.plan = Some(plan);
         checked
-    }
-}
-
-// Key each draw by instruction, original collection index, occurrence and range.
-type DrawKey = ((usize, usize, usize), RangeInclusive<usize>);
-#[derive(Default)]
-struct PreviewEffects {
-    system: SystemEffects,
-    inputs: Inputs,
-    row: usize,
-    started: bool,
-    ids: Vec<usize>,
-    position: (usize, usize, usize),
-    draws: HashMap<DrawKey, usize>,
-}
-
-impl PreviewEffects {
-    fn id(&self, index: usize) -> usize {
-        self.ids.get(index).copied().unwrap_or(index)
-    }
-}
-impl Effects for PreviewEffects {
-    fn begin_file(&mut self, step: usize, file: usize) {
-        self.started = true;
-        self.row = file;
-        self.position = (step, self.id(file), 0);
-    }
-    fn failed(&mut self, step: usize, file: usize) {
-        self.inputs.failure = Some((step, file));
-    }
-    fn sequence(&mut self, index: usize) -> usize {
-        self.inputs.rank(self.position.0, self.row, index);
-        index
-    }
-    fn date_result(&mut self, date: Option<(crate::ocd::date::DateSource, chrono::NaiveDate)>) {
-        self.inputs.date(self.position.0, self.row, date);
-    }
-    fn random(&mut self, range: RangeInclusive<usize>) -> usize {
-        self.position.2 = self.position.2.saturating_add(1);
-        let value = *self
-            .draws
-            .entry((self.position, range.clone()))
-            .or_insert_with(|| self.system.random(range));
-        self.inputs.draw(self.position.0, self.row, value);
-        value
-    }
-    fn sha256(&mut self, p: &Path) -> Result<String> {
-        let digest = self.system.sha256(p)?;
-        self.inputs.hash(self.row, digest.clone());
-        Ok(digest)
-    }
-    fn exif_date(&mut self, p: &Path) -> Option<chrono::NaiveDate> {
-        self.system.exif_date(p)
-    }
-    fn filesystem_date(&mut self, p: &Path) -> Option<chrono::NaiveDate> {
-        self.system.filesystem_date(p)
     }
 }

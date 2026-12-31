@@ -14,6 +14,7 @@ mod dates;
 pub(super) mod trace;
 pub use dates::Dates;
 mod effects;
+pub(super) mod recording;
 pub(super) use effects::Effects;
 pub use effects::SystemEffects;
 
