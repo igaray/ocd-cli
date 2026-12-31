@@ -19,9 +19,9 @@ with underscores. No Enter is needed to refresh the preview.
 
 ```text
 ╭────────────────────────────────────┬───────────────────────────────────╮
-│● 1 Hello World.TXT                 │ hello_world.TXT                   │
-│● 2 My Notes.txt                    │ my_notes.txt                      │
-│○ 3 archive.zip                     │ archive.zip                       │
+│ 1 Hello World.TXT                  │● hello_world.TXT                  │
+│ 2 My Notes.txt                     │● my_notes.txt                     │
+│ 3 archive.zip                      │○ archive.zip                      │
 ╰────────────────────────────── 1/3 ─┴───────────────────────────────────╯
 READY    CHANGES: 2    FILE                  DRY SORT: EXT ↑    ./photos
 › s l,r s u
@@ -222,6 +222,8 @@ Final       7 Trip.jpg
 ```
 
 ## Exclusions and conflicts
+
+Markers appear before the destination in the right pane. Row numbers stay on the left.
 
 | Marker | Meaning |
 | --- | --- |

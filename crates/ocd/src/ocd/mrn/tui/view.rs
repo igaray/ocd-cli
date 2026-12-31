@@ -182,21 +182,25 @@ impl App {
             } else {
                 "○"
             };
-            let mut lhs = vec![
-                Span::styled(marker, if conflict { base.red() } else { result }),
-                Span::styled(format!(" {:>width$} ", i.saturating_add(1)), base),
-            ];
+            let mut lhs = vec![Span::styled(
+                format!(" {:>width$} ", i.saturating_add(1)),
+                base,
+            )];
             lhs.extend(listing_text(
                 &a,
-                usize::from(left.width).saturating_sub(width.saturating_add(3)),
+                usize::from(left.width).saturating_sub(width.saturating_add(2)),
                 base,
                 marks.map(|m| (&m.old, diff::REMOVED)),
             ));
             originals.push(Line::from(lhs));
-            let mut rhs = vec![Span::raw("│"), Span::styled(" ", base)];
+            let mut rhs = vec![
+                Span::raw("│"),
+                Span::styled(marker, if conflict { base.red() } else { result }),
+                Span::styled(" ", base),
+            ];
             rhs.extend(listing_text(
                 &b,
-                usize::from(right.width).saturating_sub(2),
+                usize::from(right.width).saturating_sub(3),
                 if marks.is_some() { base } else { result },
                 marks.map(|m| (&m.new, diff::ADDED)),
             ));

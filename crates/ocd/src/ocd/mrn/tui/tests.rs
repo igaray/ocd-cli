@@ -1196,7 +1196,8 @@ fn selected_row_fills_both_panes_without_a_marker() {
         assert_ne!(cell.symbol(), "›");
         assert_eq!(cell.bg, if x == 36 { Color::Reset } else { Color::Black });
     }
-    assert_eq!(buffer.cell((38, 1)).unwrap().fg, Color::Green);
+    assert_eq!(buffer.cell((37, 1)).unwrap().symbol(), "●");
+    assert_eq!(buffer.cell((39, 1)).unwrap().fg, Color::Green);
     assert_eq!(buffer.cell((35, 2)).unwrap().bg, Color::Reset);
 }
 
@@ -1435,8 +1436,9 @@ fn listing_marks_changed_unchanged_and_excluded_without_hiding_rows() {
     app.refresh(true);
     ready(&mut app);
     let shown = screen(&mut app);
-    assert!(shown.contains("│● 1 Example.txt"));
-    assert!(shown.contains("│○ 2 zulu.txt"));
+    assert!(shown.contains("│ 1 Example.txt"));
+    assert!(shown.contains("│● example.txt"));
+    assert!(shown.contains("│○ zulu.txt"));
     assert!(!shown.contains("╰─ ⊘"));
     exclude(&mut app);
     assert!(
@@ -1448,7 +1450,7 @@ fn listing_marks_changed_unchanged_and_excluded_without_hiding_rows() {
     assert!(
         shown
             .lines()
-            .any(|line| line.contains("│⊘ 1 Example.txt")
+            .any(|line| line.contains("│⊘ Example.txt")
                 && line.matches("Example.txt").count() == 2)
     );
 }
@@ -1493,8 +1495,8 @@ fn collision_markers_follow_the_current_plan_and_excluded_paths_stay_occupied() 
     exclude(&mut app);
     press(&mut app, F(2));
     let shown = screen(&mut app);
-    assert!(shown.contains("⊘ 2 Occupied.txt"));
-    assert!(shown.contains("⊗ 1 Example.txt"));
+    assert!(shown.contains("│⊘ Occupied.txt"));
+    assert!(shown.contains("│⊗ Example.txt"));
     assert!(matches!(app.enter().unwrap(), Action::Stay));
 }
 
