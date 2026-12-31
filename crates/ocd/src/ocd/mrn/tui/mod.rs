@@ -1,5 +1,6 @@
 //! MRN editor. The worker computes previews but never executes them.
 mod diagnostic;
+mod diff;
 mod editor;
 mod filename;
 mod help;
@@ -80,6 +81,7 @@ fn session(app: &mut App, terminal: &mut ratatui::DefaultTerminal) -> Result<Opt
         if app.preview.is_none() && !event::poll(Duration::ZERO)? {
             dirty |= app.receive()?;
         }
+        dirty |= app.highlights(Instant::now());
         if dirty {
             terminal.draw(|frame| app.render(frame))?;
             dirty = false;
@@ -163,6 +165,7 @@ struct App {
     dialog: Option<Dialog>,
     dialog_offset: usize,
     trace: trace::Table,
+    listing: diff::Listing,
     visible: bool,
     completed: bool,
 }
@@ -198,6 +201,7 @@ impl App {
             dialog: None,
             dialog_offset: 0,
             trace: trace::Table::default(),
+            listing: diff::Listing::default(),
             visible: false,
             completed: false,
         };
@@ -206,6 +210,8 @@ impl App {
     }
 
     fn refresh(&mut self, rescan: bool) {
+        self.listing.work.clear();
+        self.listing.since = Some(Instant::now());
         if self.completed {
             self.excluded = Exclusions::default();
         }

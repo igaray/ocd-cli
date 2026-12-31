@@ -1,4 +1,4 @@
-use super::{App, Dialog, editor::Editor, layout};
+use super::{App, Dialog, diff, editor::Editor, layout};
 use crate::ocd::options::Mode;
 use ratatui::{
     Frame,
@@ -8,7 +8,48 @@ use ratatui::{
     widgets::{Block, BorderType, Clear, Paragraph},
 };
 use std::path::{Path, PathBuf};
+use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
+
+pub(super) fn relative(root: &Path, path: &Path) -> String {
+    safe(
+        &path
+            .strip_prefix(root)
+            .unwrap_or(path)
+            .display()
+            .to_string(),
+    )
+}
+
+fn listing_text(
+    full: &str,
+    width: usize,
+    base: Style,
+    marks: Option<(&diff::Marks, ratatui::style::Color)>,
+) -> Vec<Span<'static>> {
+    let clipped = fit(full, width);
+    let Some((marks, color)) = marks else {
+        return vec![Span::styled(padded(clipped, width), base)];
+    };
+    let mut spans = Vec::new();
+    let visible = if full.width() > width {
+        spans.push(Span::styled("…", base));
+        clipped.strip_prefix('…').unwrap_or_default()
+    } else {
+        &clipped
+    };
+    spans.extend(marks.paint(
+        visible,
+        full.len().saturating_sub(visible.len()),
+        base,
+        color,
+    ));
+    spans.push(Span::styled(
+        " ".repeat(width.saturating_sub(clipped.width())),
+        base,
+    ));
+    spans
+}
 
 pub(super) fn panel_block(title: &str) -> Block<'static> {
     Block::bordered()
@@ -23,9 +64,8 @@ pub(super) fn fit(s: &str, width: usize) -> String {
     }
     let mut room = width.saturating_sub(1);
     let mut start = s.len();
-    for (i, c) in s.char_indices().rev() {
-        let Some(next) = room.checked_sub(unicode_width::UnicodeWidthChar::width(c).unwrap_or(0))
-        else {
+    for (i, c) in s.grapheme_indices(true).rev() {
+        let Some(next) = room.checked_sub(c.width()) else {
             break;
         };
         room = next;
@@ -65,14 +105,7 @@ impl App {
     }
 
     pub(super) fn name(&self, path: &Path) -> String {
-        let root = super::super::root(&self.config);
-        safe(
-            &path
-                .strip_prefix(root)
-                .unwrap_or(path)
-                .display()
-                .to_string(),
-        )
+        relative(super::super::root(&self.config), path)
     }
 
     pub(super) fn display_plan(&self) -> Option<&super::Plan> {
@@ -124,11 +157,13 @@ impl App {
         let mut finals = Vec::new();
         for (i, path) in self.files().iter().enumerate().skip(start).take(height) {
             let (a, b, changed) = self.pair(path);
-            let a = fit(
-                &a,
-                usize::from(left.width).saturating_sub(width.saturating_add(3)),
-            );
-            let b = fit(&b, usize::from(right.width).saturating_sub(2));
+            let marks = self
+                .preview
+                .as_ref()
+                .filter(|p| p.error.is_none())
+                .and_then(|p| p.plan.as_ref())
+                .and_then(|plan| plan.changes.get_index_of(path))
+                .and_then(|index| self.listing.work.result.as_ref()?.get(index));
             let base = if i == self.selected {
                 Style::new().white().on_black()
             } else {
@@ -147,23 +182,25 @@ impl App {
             } else {
                 "○"
             };
-            originals.push(Line::from(vec![
+            let mut lhs = vec![
                 Span::styled(marker, if conflict { base.red() } else { result }),
-                Span::styled(
-                    padded(
-                        format!(" {:>width$} {a}", i.saturating_add(1)),
-                        usize::from(left.width.saturating_sub(1)),
-                    ),
-                    base,
-                ),
-            ]));
-            finals.push(Line::from(vec![
-                Span::raw("│"),
-                Span::styled(
-                    padded(format!(" {b}"), usize::from(right.width.saturating_sub(1))),
-                    result,
-                ),
-            ]));
+                Span::styled(format!(" {:>width$} ", i.saturating_add(1)), base),
+            ];
+            lhs.extend(listing_text(
+                &a,
+                usize::from(left.width).saturating_sub(width.saturating_add(3)),
+                base,
+                marks.map(|m| (&m.old, diff::REMOVED)),
+            ));
+            originals.push(Line::from(lhs));
+            let mut rhs = vec![Span::raw("│"), Span::styled(" ", base)];
+            rhs.extend(listing_text(
+                &b,
+                usize::from(right.width).saturating_sub(2),
+                if marks.is_some() { base } else { result },
+                marks.map(|m| (&m.new, diff::ADDED)),
+            ));
+            finals.push(Line::from(rhs));
         }
         finals.resize_with(height, || Line::from("│"));
         f.render_widget(Paragraph::new(originals), left);

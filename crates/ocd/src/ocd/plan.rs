@@ -11,9 +11,10 @@ use anyhow::Result;
 use indexmap::IndexMap;
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// Always a complete path, including the final filename.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct PlannedChange {
     pub destination: PathBuf,
     pub date_source: Option<DateSource>,
@@ -47,14 +48,15 @@ impl PlannedChange {
 /// Preserve insertion order for preview and execution.
 #[derive(Debug)]
 pub struct Plan {
-    pub(crate) changes: IndexMap<PathBuf, PlannedChange>,
+    // Share immutable destinations with background highlighting without copying paths.
+    pub(crate) changes: Arc<IndexMap<PathBuf, PlannedChange>>,
     use_git: bool,
 }
 
 impl Plan {
     pub(crate) fn new() -> Self {
         Self {
-            changes: IndexMap::new(),
+            changes: Arc::new(IndexMap::new()),
             use_git: false,
         }
     }
@@ -71,7 +73,7 @@ impl Plan {
         date_source: Option<DateSource>,
     ) {
         if src != destination {
-            self.changes.insert(
+            Arc::make_mut(&mut self.changes).insert(
                 src,
                 PlannedChange {
                     destination,
