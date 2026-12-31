@@ -28,7 +28,7 @@ fn style_collisions_leave_both_originals_untouched() {
     for mode in ["--dry-run", "--yes"] {
         refused(
             &dir,
-            &["mrn", mode, "--undo", "s l u"],
+            &["mrn", "--noui", mode, "--undo", "s l u"],
             "would both become `./track_01.txt`",
         );
         assert_eq!(listing(&dir), ["Track-01.txt", "Track01.txt"]);
@@ -46,7 +46,7 @@ fn two_files_that_would_get_the_same_name_are_refused() {
     dir.child("b-2.txt").write_str("four").unwrap();
     let problem = "`./b 2.txt` and `./b-2.txt` would both become `./b_2.txt`";
     for mode in ["--yes", "--dry-run"] {
-        refused(&dir, &["mrn", mode, "r s u,r d u"], problem);
+        refused(&dir, &["mrn", "--noui", mode, "r s u,r d u"], problem);
     }
     assert_eq!(listing(&dir), ["a 1.txt", "a_1.txt", "b 2.txt", "b-2.txt"]);
     dir.child("a_1.txt").assert("two");
@@ -59,7 +59,7 @@ fn a_name_that_is_already_taken_is_refused() {
     dir.child("a_1.txt").write_str("two").unwrap();
     refused(
         &dir,
-        &["mrn", "--yes", "r s u"],
+        &["mrn", "--noui", "--yes", "r s u"],
         "`./a 1.txt` would overwrite `./a_1.txt`, which already exists",
     );
     dir.child("a 1.txt").assert("one");
@@ -71,7 +71,7 @@ fn a_rename_onto_a_file_the_plan_also_renames_is_refused() {
     let dir = tree(&["a.txt", "aa.txt"]);
     refused(
         &dir,
-        &["mrn", "--yes", "i 0 'a'"],
+        &["mrn", "--noui", "--yes", "i 0 'a'"],
         "`./a.txt` would become `./aa.txt`, which the plan also renames",
     );
     assert_eq!(listing(&dir), ["a.txt", "aa.txt"]);
@@ -82,7 +82,15 @@ fn renaming_a_directory_and_a_file_inside_it_is_refused() {
     let dir = tree(&["Some Dir/Some File.txt"]);
     refused(
         &dir,
-        &["mrn", "--yes", "--recurse", "--mode", "all", "r s u"],
+        &[
+            "mrn",
+            "--noui",
+            "--yes",
+            "--recurse",
+            "--mode",
+            "all",
+            "r s u",
+        ],
         "`./Some Dir/Some File.txt` is inside `./Some Dir`, which the plan also renames",
     );
     assert_eq!(listing(&dir), ["Some Dir/", "Some Dir/Some File.txt"]);
@@ -129,7 +137,10 @@ fn an_image_already_present_in_its_date_directory_is_refused() {
 #[test]
 fn a_rename_that_only_changes_case_is_allowed() {
     let dir = tree(&["ABC.txt"]);
-    ocd(&dir).args(["mrn", "--yes", "s l"]).assert().success();
+    ocd(&dir)
+        .args(["mrn", "--noui", "--yes", "s l"])
+        .assert()
+        .success();
     assert_eq!(listing(&dir), ["abc.txt"]);
 }
 
@@ -138,7 +149,7 @@ fn a_rule_that_would_move_a_file_out_of_its_directory_is_refused() {
     let dir = tree(&["sub/a b.txt"]);
     for mode in ["--yes", "--dry-run"] {
         ocd(&dir)
-            .args(["mrn", mode, "--dir", "sub", "i 0 '../'"])
+            .args(["mrn", "--noui", mode, "--dir", "sub", "i 0 '../'"])
             .assert()
             .code(1)
             .stderr("Error: sub/a b.txt: `../a b.txt` is not a plain file name\n");
@@ -192,7 +203,14 @@ fn date_sort_rejects_collisions_after_combining_moves_and_renames() {
     for flag in ["--dry-run", "--yes"] {
         refused(
             &dir,
-            &["mrn", flag, "--undo", "--recurse", "tss p,d 0 9,s l u"],
+            &[
+                "mrn",
+                "--noui",
+                flag,
+                "--undo",
+                "--recurse",
+                "tss p,d 0 9,s l u",
+            ],
             "would both become `./2024-02-29/summer_trip.JPG`",
         );
         dir.child(a).assert("one");

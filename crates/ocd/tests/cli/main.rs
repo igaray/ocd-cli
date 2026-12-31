@@ -14,6 +14,7 @@
 mod collisions;
 mod common;
 mod git;
+mod history;
 mod mrn;
 mod ordering;
 mod output;

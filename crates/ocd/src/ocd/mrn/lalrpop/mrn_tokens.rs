@@ -102,8 +102,6 @@ pub enum Token {
     ExtensionModify,
     #[token("er")]
     ExtensionRemove,
-    #[token("o")]
-    Reorder,
     #[token("tss")]
     DateSort,
     #[token("e")]

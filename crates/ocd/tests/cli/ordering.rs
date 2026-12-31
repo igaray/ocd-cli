@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 
 fn sources(dir: &assert_fs::TempDir, args: &[&str]) -> Vec<String> {
     let result = ocd(dir)
-        .args(["mrn", "--dry-run"])
+        .args(["mrn", "--noui", "--dry-run"])
         .args(args)
         .arg("p '{X}' '{sng}'")
         .assert()
@@ -68,6 +68,6 @@ fn size_and_modified_use_metadata_before_numbering() {
 #[test]
 fn recursive_numbering_keeps_unselected_folders_together() {
     let dir = tree(&["z.txt", "dir10/a.txt", "dir2/y.txt", "dir2/z.txt"]);
-    ocd(&dir).args(["mrn","--recurse","--dry-run","p '{X}' '{sng}'"])
+    ocd(&dir).args(["mrn", "--noui","--recurse","--dry-run","p '{X}' '{sng}'"])
         .assert().success().stdout("rename ./dir2/y.txt  to ./dir2/1.txt\nrename ./dir2/z.txt  to ./dir2/2.txt\nrename ./dir10/a.txt to ./dir10/3.txt\nrename ./z.txt       to ./4.txt\n");
 }

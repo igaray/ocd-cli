@@ -24,7 +24,7 @@ Rust must be installed to compile the executable, through
 `rust-toolchain.toml` and rustup downloads it on the first build. A `cargo`
 packaged by a Linux distribution may be too old.
 
-The build links against the system OpenSSL. On Debian and Ubuntu:
+The build compiles bundled SQLite with a C compiler and links against the system OpenSSL. On Debian and Ubuntu:
 
 ```bash
 sudo apt install build-essential pkg-config libssl-dev
@@ -66,14 +66,88 @@ Options:
 ```
 
 ## MRN: Mass ReNamer
+
+**MRN now opens a terminal editor by default.** Start with
+`ocd mrn --dry-run -d ./photos 's l u'` or omit the program to type it live.
+Enter applies the ready plan immediately (or finishes a dry run). Esc cancels.
+Even with `--yes`, the editor waits for Enter. During execution the status
+line becomes a progress bar counting completed changes. Dry runs skip it.
+
+After a successful rename, DONE keeps the completed comparison on screen.
+Enter cannot repeat it. Use F1 then Enter to browse to another folder,
+then Space to select it and close Options. Review the new preview before
+pressing Enter to apply. The program and settings carry over. Ctrl-R or
+editing the program rescans the current folder. Esc exits. Dry runs still
+finish immediately. With undo enabled, move the previous `undo.sh` out of
+the working directory before the next run; OCD never overwrites it.
+
+The editor needs at least 72 × 20 terminal cells. Resize to resume a
+suspended session, or use Esc or Ctrl-C to exit.
+
+- Press F1–F5 to switch panels directly without accepting pending edits.
+- **F5 opens the MRN reference**, including match patterns, captures and
+  generators. Scroll with Up/Down or Page Up/Down, jump with Ctrl-Home/End
+  and close with Esc or F5. You can edit the program while reading Help.
+  Enter cannot execute until you return to the main editor.
+- Up/Down inspect rows unless [history](#local-program-history) is enabled.
+  Alt-Up/Down inspect rows either way. Shift-Up/Down jump between changes, also in F2.
+  Page Up/Down move by a page and Ctrl-Home/End select the first/last file
+  in the main listing. F3 shows full paths. [F2 Diagnostics](docs/mrn-tui.md#f2-diagnostics)
+  shows each result and the winning date source for each `tss`. Edit live;
+  after 250 ms without edits, red and green text marks removed and added
+  characters in the listings. F2 uses backgrounds for the active step.
+  Highlighting runs independently of preview validation and execution.
+  Up/Down change files and Shift-Left/Right scroll results. Enter never
+  executes in Diagnostics.
+- In the editor, Diagnostics and Help, Left/Right move the caret and
+  Ctrl-Left/Right jump between instructions (by word for invalid rules).
+  [Readline shortcuts](docs/mrn-tui.md#main-editor) work in all three views.
+- Esc closes all panels and discards unaccepted drafts. The last valid preview stays visible
+  during CHECKING or ERROR but cannot be applied.
+- **[F4 edits the selected filename](#manual-filename-corrections)** (including its extension) before the
+  program runs. Enter stages the edit; Esc discards the draft. To remove a
+  staged correction, select its row and press **F4 → Ctrl-R → Enter**. F3 shows
+  original, edited and final names. Only Enter in the main editor applies
+  the reviewed plan. An empty program can apply filename edits alone.
+  Sorting keeps edits attached to their original paths. Rescanning or
+  changing the selection scope clears them.
+  Tab cycles through filename, tokens and indexes; Shift-Tab goes back.
+  See [Interactive reorder](#interactive-reorder) for the controls.
+- **Ctrl-X** excludes or includes the selected source. **Ctrl-L** clears
+  all exclusions. The bottom-left border counts excluded paths.
+  **F6 / Shift-F6** cycle through conflicts. These keys also work in F2.
+  See [Exclusions and conflicts](docs/mrn-tui.md#exclusions-and-conflicts):
+  ○ unchanged, ● changed, ⊘ excluded, ⊗ conflict. Excluded files stay on
+  disk and don't consume sequence numbers. Review renumbered results.
+- **F1 opens Options** for selection, traversal, sorting, execution and output.
+  Tab/Shift-Tab move between groups, arrows select items, Space toggles a
+  checkbox and Ctrl-U clears a text field. Focus starts on Directory.
+  Enter opens the directory browser. Use Up/Down to highlight folders,
+  Enter to descend, Left to go up, Space to select or Esc to cancel Options.
+  Selecting a folder accepts the draft and returns to the preview if valid.
+  Press the red letter to focus
+  a group (S Selection, T Traversal, E Execution, R Sort, O Ordering, P Output).
+  Inside a text field, letters type normally; Alt+letter still jumps to a group. Outside Directory, Enter
+  accepts the draft; Esc cancels. Focus RESET and press Space to restore
+  launch settings in the draft only.
+- To go from preview to execution, open F1, turn off Dry run, enable Undo
+  script and press Enter. **Accepting options never executes the plan.**
+  Review the filenames and press Enter again in the main editor to apply.
+- Ctrl-R rescans the current selection.
+  The status bar reserves positions for GIT, UNDO and DRY. CHANGES counts
+  planned operations and is blank when there are none.
+- **Scripts and redirected streams:** add `--noui` for the original batch
+  workflow. `--batch` is equivalent to `--noui`. The `o` instruction and its interactive batch prompts have been removed.
+  Both require a program. Only `--yes` skips batch confirmation.
+
 ```text
 $ ocd mrn --help
 Mass Re-Name
 
-Usage: ocd mrn [OPTIONS] <INPUT> [GLOB]
+Usage: ocd mrn [OPTIONS] [INPUT] [GLOB]
 
 Arguments:
-  <INPUT>  The rewrite rules to apply to filenames.
+  [INPUT]  The rewrite rules to apply to filenames.
            The value is a comma-separated list of the following rules:
            s [case [separator]] Sanitize without arguments; case alone preserves separators
                                 Case: l lower, u upper, i invert, t title, s sentence, c camel
@@ -88,12 +162,11 @@ Arguments:
                                 <pos> may be a non-negative integer or the unquoted keyword end
                                 Positions count characters from 0. One past the end of
                                 a name is the end of that name.
-           em <extension>       Change the extension, or add it if the file has none.
+           em <extension>       Add or change a file extension. Skip directories.
                                 <extension> is a single-quote delimited string
-           er                   Remove the extension.
+           er                   Remove a file extension. Skip directories.
            tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
                                 p path, e EXIF, f filesystem. Default: p e f.
-           o                    Interactive reorder, see documentation on use.
            p <match> <replace>  Pattern match, see documentation on use.
   [GLOB]   Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.
            Paths are relative to --dir. A glob takes precedence over --recurse and conflicts with --max-depth.
@@ -113,12 +186,48 @@ Options:
       --dry-run                  Preview the plan without changing the filesystem.
   -u, --undo                     Create undo script.
       --yes                      Do not ask for confirmation.
-      --noui                     Reject interactive reorder (o). Use --yes separately to skip confirmation.
+      --noui                     Run without the TUI. Use --yes to skip confirmation.
+      --batch                    Run without the TUI (same as --noui)
       --git                      Rename files by calling `git mv`
   -m, --mode <MODE>              Specify whether the rules are applied to directories, files or all. [default: files] [possible values: all, directories, files]
       --extensions <EXTENSIONS>  Select files by original final extension (files mode only). Repeat or separate with commas. One leading dot is optional; ASCII case is ignored
   -h, --help                     Print help
 ```
+
+### Local program history
+
+History is **off by default**. Opt in per invocation:
+
+```bash
+ocd mrn --history
+ocd mrn --batch --history-db "$HOME/rename.sqlite3" --dry-run 's l u'
+```
+
+Use the same database to recall batch and interactive programs. In the main
+editor, **Up** recalls an older program and **Down** returns toward the
+draft, including its original caret. Alt-Up/Down select files. F2 keeps
+plain file arrows. Recall changes only the program; review the new preview
+and press Enter separately. A program from a dry run can make real changes
+if Dry run is off now.
+
+`--history` uses `ocd/history.sqlite3` under macOS
+`~/Library/Application Support`, Linux `$XDG_STATE_HOME` (default
+`~/.local/state`) or Windows `%LOCALAPPDATA%`. `--history-db PATH` opts
+in at a specific path instead. `--no-history` explicitly disables history.
+Keep the database in a private directory outside the collection.
+
+**The database is not encrypted.** Approved runs, including dry runs and
+failed executions, retain programs, settings, relative filenames, corrections,
+exclusions, planned destinations, generator/date inputs and outcomes.
+No keystrokes, previews, declined confirmations or file contents are saved.
+Add `--history-root` to retain the absolute root or `--history-digests`
+for separate SHA observations. Even without those flags, program literals,
+filters and resulting names may reveal paths or hashes. Nothing is sent
+over the network. There is no automatic expiration. Close all users of the
+database before removing it and its SQLite sidecars.
+
+Storage failures warn without authorizing or cancelling a rename. History
+is not an undo log. See the [design and limitations](docs/mrn-history.md).
 
 ### Collection order (MRN and TSS)
 
@@ -153,7 +262,7 @@ have day precision. Other entries use filesystem creation timestamps.
 TSS respects its own `--extensions` and `--source` and still skips undated files.
 
 ```sh
-ocd mrn --sort modified --reverse --dry-run "p '{X}' '{sng,3}-{1}'"
+ocd mrn --noui --sort modified --reverse --dry-run "p '{X}' '{sng,3}-{1}'"
 ocd tss --sort created --source exif,path --dry-run
 ```
 
@@ -178,15 +287,13 @@ Plans, summaries and undo announcements go to stdout. Debug traces, warnings
 and errors go to stderr. Warnings and errors remain visible at every level.
 
 ```sh
-ocd mrn --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics.txt
+ocd mrn --noui --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics.txt
 ```
 
 ### `--yes`
 
 `--silent` does not authorize changes. Use `--yes` to skip confirmation.
-Interactive reorder still requires input, even with `--yes` or `--silent`.
-Use `--noui` to reject any program containing `o` before selecting files,
-even for a dry run. `--noui` alone does not skip confirmation.
+`--noui` alone does not skip confirmation.
 
 ### `--undo`
 Creates a shell script `undo.sh` with commands which may be run to undo the last
@@ -222,8 +329,8 @@ matches the complete final extension, ignoring ASCII case, and intersects
 with a supplied glob. Changing the extension later does not change selection.
 
 ```sh
-ocd mrn --dry-run --max-depth 2 --extensions .jpeg,jpg --extensions png 's l u'
-ocd mrn --dry-run --extensions jpeg "em 'jpg'" 'trip/**/*'
+ocd mrn --noui --dry-run --max-depth 2 --extensions .jpeg,jpg --extensions png 's l u'
+ocd mrn --noui --dry-run --extensions jpeg "em 'jpg'" 'trip/**/*'
 ocd tss --dry-run --max-depth 3 --source path
 ```
 
@@ -237,7 +344,6 @@ ocd tss --dry-run --max-depth 3 --source path
 | `d 2 5`, `d 2 end` | Delete characters 2 through 4 or everything from 2 onward. |
 | `em 'txt'`, `er` | Set or remove the extension instead of editing the stem. |
 | `p 'match' 'replacement'` | Capture and rearrange fields (see below). |
-| `o` | Prompt for field indexes (see Interactive Reorder). |
 | `tss e p` | Set a date folder using EXIF, then path as fallback (files only). |
 
 ### Style and replacement grammar
@@ -317,10 +423,14 @@ are errors.
 
 Example:
 ```bash
-$ ocd mrn --dry-run "s l,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'"
+$ ocd mrn --noui --dry-run "s l,r u s,p '{a} {n}' '{2} {1}',i end '-FINAL'"
 ```
 
-Instructions change the name without its extension. The extension is the text
+Directories use their entire basename as the stem, including periods.
+For example, `r p ''` changes the directory `Cap. 1` to `Cap 1`.
+Both `em` and `er` skip directories, including in `--mode all`.
+
+For files, instructions change the name without its extension. The extension is the text
 after the last period of the original name; it is set aside before the first
 instruction and put back after the last one, so only `em` and `er` change it.
 A period that an instruction puts into the name is part of the name:
@@ -338,7 +448,7 @@ An invalid rule is reported before any file is read, with the place in the
 rules that is wrong:
 
 ```
-$ ocd mrn "er,i 0 text"
+$ ocd mrn --noui "er,i 0 text"
 Error: invalid rules: expected text in single quotes, found `text`
    ╭─[ rules:1:8 ]
    │
@@ -475,21 +585,77 @@ the selection. Directory and mixed modes are rejected. Standalone `ocd tss`
 keeps its image defaults, hidden-file exclusions and `--source` option.
 
 ```sh
-ocd mrn --dry-run --extensions jpg,jpeg "tss e p,p '{D} {X}' '{2}',s l u,em 'jpg'"
-ocd mrn --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
+ocd mrn --noui --dry-run --extensions jpg,jpeg "tss e p,p '{D} {X}' '{2}',s l u,em 'jpg'"
+ocd mrn --noui --dry-run --sort created "tss,p '{X}' 'Photo-{sng,4}'"
 ```
 
-### Interactive Reorder
+### Manual filename corrections
 
-The `o` instruction splits the stem at each space and displays one-based
-indexes. Enter indexes separated by single spaces. Selected fields are
-joined with spaces; omissions and repetitions are allowed. An invalid
-index aborts planning. Even a dry run requires input.
+**F4 changes the input to the program, not its output.** You can correct a
+filename first or wait until the preview reveals an exception. Either way,
+F4 opens the last staged correction for that source, or its original name
+if you haven't edited it. It never opens the transformed result.
+
+```text
+Original on disk → F4 correction (if any) → MRN program → Final preview
+```
+
+For example, type `p '{X} - {N}' '{2} - {1}'`. The middle file below
+doesn't match. Select it, press F4, enter `Cowboy Bebop - 03.mkv` and
+press Enter to stage the correction. F3 shows all three names for that row.
+
+| Original | F4 correction | Final preview |
+| --- | --- | --- |
+| `Cowboy Bebop - 02.mkv` | — | `02 - Cowboy Bebop.mkv` |
+| `Cowboy Bebop Episode Three.mkv` | `Cowboy Bebop - 03.mkv` | `03 - Cowboy Bebop.mkv` |
+| `Cowboy Bebop - 04.mkv` | — | `04 - Cowboy Bebop.mkv` |
+
+Staging a correction reruns the whole program over the collection. If a
+file now matches a pattern containing `{sng}`, later matches can receive
+different numbers. Review the other rows before pressing **Enter in the
+main editor**. That moves each changed source directly to its final path.
+The intermediate name is never written, and undo restores the original.
+
+With an empty program, corrections alone form the plan. With a program,
+there is no per-file override after the last instruction: for example,
+`s l` will lowercase a corrected stem too.
+
+| Action | Effect on staged corrections |
+| --- | --- |
+| Edit or clear the program, change sorting, or edit another file | Keep them attached to the original paths. |
+| Press Esc in F4 | Discard all open drafts; keep previously staged corrections. |
+| Select the file, then press **F4 → Ctrl-R → Enter** | Restore the original basename and rerun the program. Keep all other corrections. |
+| Press Ctrl-R **in the main editor** or change the selection scope | Rescan and clear all corrections. |
+| Exit without applying | Discard all staged corrections. |
+
+After a successful rename, DONE prevents another Enter from repeating it.
+Rescan to edit the new names. **The program is still in the editor**:
+`i 0 'NEW-'` would now preview `NEW-NEW-Song.mp3` for a file just renamed
+to `NEW-Song.mp3`. Review or clear the program before applying again.
+
+### Interactive reorder
+
+Press F4 on an entry, then Tab to focus **Reorder**. Directories use the
+whole name; for files the final extension
+stays outside the token list. Each run of letters and digits is one token;
+each separator is a separate token. A space is displayed as `␠`.
+
+- Left/Right focus a token; Home/End focus the first/last.
+- Ctrl-Left/Right move it one place. Ctrl-Shift-Left/Right move it to
+  the beginning/end. Its original one-based index moves with it.
+- Tab again to edit the space-separated indexes. Omit indexes to remove
+  parts, repeat them to duplicate parts. Inclusive ranges work in either
+  direction: `3-1 3` means `3 2 1 3`. No separators are inserted.
+- Both methods update the filename live. Editing the filename directly
+  creates a new set of tokens. Enter stages the result, Esc cancels.
+
+For `Trip-07.jpg`, tokens are `Trip` (1), `-` (2), `07` (3).
+`3 2 1` gives `07-Trip.jpg`; `3 1 1` gives `07TripTrip.jpg`.
 
 ### Examples
 
 Each row starts in a fresh directory with just the indicated file. Run
-`ocd mrn --dry-run "RULES"`, substituting the middle column, to preview it.
+`ocd mrn --noui --dry-run "RULES"`, substituting the middle column, to preview it.
 These rows double as CLI test fixtures.
 
 <!-- mrn-examples -->
@@ -518,33 +684,22 @@ These rows double as CLI test fixtures.
 For a larger collection, start with a preview. These are independent examples:
 
 ```sh
-ocd mrn --dry-run 's l' '*.MP3'
-ocd mrn --dry-run --recurse 's l u'
-ocd mrn --dry-run --git 'r s u'
+ocd mrn --noui --dry-run 's l' '*.MP3'
+ocd mrn --noui --dry-run --recurse 's l u'
+ocd mrn --noui --dry-run --git 'r s u'
 ocd tss --dry-run --extensions .heic,mov --source path
 ```
 
 To try undo in a scratch directory containing `One File.txt`:
 
 ```sh
-ocd mrn --dry-run --undo 'r s u'  # preview only; no undo.sh yet
-ocd mrn --yes --undo 'r s u'      # rename and record the operation
+ocd mrn --noui --dry-run --undo 'r s u'  # preview only; no undo.sh yet
+ocd mrn --noui --yes --undo 'r s u'      # rename and record the operation
 sh undo.sh                    # restore One File.txt
 ```
 
 Inspect the script before running it from the same directory. Move it
 aside before requesting another undo script.
-
-#### Interactive Reorder
-```bash
-$ ls
-'field1 field2 field3.txt'
-$ ocd mrn --dry-run 'o'
-    field1 field2 field3
-    1      2      3
->: 3 2 1
-rename ./field1 field2 field3.txt to ./field3 field2 field1.txt
-```
 
 ## TSS: Time Stamp Sorter
 TSS uses the same [verbosity levels](#verbosity) as MRN. It sorts images into date directories. By default it matches the final extension

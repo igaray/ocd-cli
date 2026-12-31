@@ -26,7 +26,7 @@ pub fn matches_extension(entry: &Path, extensions: &[impl AsRef<OsStr>]) -> bool
 }
 
 /// Shared root and traversal limits. The root itself is never selected.
-#[derive(Clone, Debug, clap::Args)]
+#[derive(Clone, Debug, PartialEq, Eq, clap::Args)]
 pub struct Traversal {
     /// Run inside this directory, including an explicitly selected hidden root.
     #[arg(short = 'd', long, default_value = "./")]
@@ -34,11 +34,11 @@ pub struct Traversal {
 
     /// Recurse into subdirectories without a depth limit.
     #[arg(short = 'r', long)]
-    recurse: bool,
+    pub(super) recurse: bool,
 
     /// Limit traversal to N levels below the root (1 = immediate children).
     #[arg(long, value_name = "N", conflicts_with = "recurse")]
-    max_depth: Option<NonZeroUsize>,
+    pub(super) max_depth: Option<NonZeroUsize>,
 }
 
 impl Traversal {

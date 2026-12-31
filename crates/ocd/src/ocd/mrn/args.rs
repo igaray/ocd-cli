@@ -8,6 +8,8 @@ use clap::Args;
 #[command(args_conflicts_with_subcommands = true)]
 pub struct MassRenameArgs {
     #[command(flatten)]
+    pub(super) history: super::history::Settings,
+    #[command(flatten)]
     pub(super) ordering: crate::ocd::ordering::SortOptions,
     #[command(flatten)]
     pub(super) output: crate::ocd::options::OutputArgs,
@@ -18,11 +20,12 @@ pub struct MassRenameArgs {
     #[command(flatten)]
     pub(super) execution: crate::ocd::options::ExecutionArgs,
 
-    #[arg(
-        long,
-        help = "Reject interactive reorder (o). Use --yes separately to skip confirmation."
-    )]
+    #[arg(long, help = "Run without the TUI. Use --yes to skip confirmation.")]
     pub(super) noui: bool,
+
+    /// Run without the TUI (same as --noui).
+    #[arg(long, conflicts_with = "noui")]
+    pub(super) batch: bool,
 
     #[arg(default_value = "files")]
     #[arg(help = "Specify whether the rules are applied to directories, files or all.")]
@@ -50,14 +53,14 @@ d <index> <pos>      Delete from <index> up to, not including, <pos>
                      <pos> may be a non-negative integer or the unquoted keyword end
                      Positions count characters from 0. One past the end of
                      a name is the end of that name.
-em <extension>       Change the extension, or add it if the file has none.
+em <extension>       Add or change a file extension. Skip directories.
                      <extension> is a single-quote delimited string
-er                   Remove the extension.
+er                   Remove a file extension. Skip directories.
 tss [src [src [src]]] Set the date folder (files only). Try distinct sources in order:
                      p path, e EXIF, f filesystem. Default: p e f.
-o                    Interactive reorder, see documentation on use.
 p <match> <replace>  Pattern match, see documentation on use."#)]
-    pub(super) input: String,
+    #[arg(required_if_eq_any = [("noui", "true"), ("batch", "true")])]
+    pub(super) input: Option<String>,
 
     #[arg(
         help = r#"Optional positional glob, e.g. "*.mp3". Quote it to prevent shell expansion.

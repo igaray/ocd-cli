@@ -34,7 +34,9 @@ fn plan_detail_and_debug_stream_follow_the_same_levels() {
             (&["-vvvv"][..], high.as_str(), true),
         ] {
             let result = ocd(&dir)
-                .args([command, "--dry-run"])
+                .arg(command)
+                .args((command == "mrn").then_some("--noui"))
+                .args(["--dry-run"])
                 .args(flags)
                 .args(rule)
                 .assert()
@@ -54,7 +56,7 @@ fn plan_detail_and_debug_stream_follow_the_same_levels() {
 fn summaries_count_only_changes_and_empty_runs_skip_undo() {
     let dir = tree(&["A.txt", "B.txt", "c.txt"]);
     ocd(&dir)
-        .args(["mrn", "-v", "--yes", "s l"])
+        .args(["mrn", "--noui", "-v", "--yes", "s l"])
         .assert()
         .success()
         .stdout(predicate::str::ends_with("\n\n2 actions planned.\n"));
@@ -65,7 +67,7 @@ fn summaries_count_only_changes_and_empty_runs_skip_undo() {
         (&["-vv"][..], "No changes planned.\n"),
     ] {
         ocd(&dir)
-            .args(["mrn", "--undo"])
+            .args(["mrn", "--noui", "--undo"])
             .args(flags)
             .arg("s l")
             .assert()
@@ -86,7 +88,9 @@ fn planning_errors_remain_visible_without_printing_a_plan() {
         let dir = tree(&[file]);
         for flags in [&["--silent"][..], &[], &["-vvv"]] {
             ocd(&dir)
-                .args([command, "--yes"])
+                .arg(command)
+                .args((command == "mrn").then_some("--noui"))
+                .args(["--yes"])
                 .args(flags)
                 .args(rules)
                 .assert()
@@ -102,7 +106,7 @@ fn planning_errors_remain_visible_without_printing_a_plan() {
 fn silent_still_refuses_an_unsafe_plan() {
     let dir = tree(&["a.txt", "b.txt"]);
     ocd(&dir)
-        .args(["mrn", "--silent", "--yes", "p '{X}' 'same'"])
+        .args(["mrn", "--noui", "--silent", "--yes", "p '{X}' 'same'"])
         .assert()
         .code(1)
         .stdout("")
@@ -113,7 +117,7 @@ fn silent_still_refuses_an_unsafe_plan() {
 #[test]
 fn dry_run_overrides_execution_flags_for_both_commands() {
     for (command, file, rules) in [
-        ("mrn", "A.txt", &["s l"][..]),
+        ("mrn", "A.txt", &["--noui", "s l"][..]),
         ("tss", "20240229.jpg", &[][..]),
     ] {
         let dir = tree(&[file]);

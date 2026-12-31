@@ -12,7 +12,6 @@ struct Script {
     filesystem: VecDeque<(&'static str, Option<chrono::NaiveDate>)>,
     hashes: VecDeque<(&'static str, Result<String>)>,
     numbers: VecDeque<(RangeInclusive<usize>, usize)>,
-    answers: VecDeque<(&'static str, Result<String>)>,
 }
 
 impl Effects for Script {
@@ -43,12 +42,6 @@ impl Effects for Script {
         let (expected, value) = self.numbers.pop_front().expect("unexpected random draw");
         assert_eq!(range, expected);
         assert!(range.contains(&value));
-        value
-    }
-
-    fn reorder_input(&mut self, name: &str, _: &str) -> Result<String> {
-        let (expected, value) = self.answers.pop_front().expect("unexpected reorder");
-        anyhow::ensure!(name == expected, "unexpected stem {name}");
         value
     }
 }
@@ -92,21 +85,20 @@ fn digest_is_lazy_and_local_to_each_source_and_evaluation() {
 }
 
 #[test]
-fn nonmatches_skip_effects_and_reorder_uses_the_current_stem() {
+fn nonmatches_skip_effects() {
     let mut script = Script {
-        answers: [("Artist Album Song", Ok("3 1".into()))].into(),
         numbers: [(1..=100, 42)].into(),
         ..Script::default()
     };
     let plan = evaluate(
         &mut script,
-        "s t s,o,p '{N}' '{sha}{rng}',s l u,p '{X}' '{rng1-100,3}-{1}'",
+        "s t s,p '{N}' '{sha}{rng}',s l u,p '{X}' '{rng1-100,3}-{1}'",
         &["artistAlbumSong.mp3"],
     )
     .unwrap();
     assert_eq!(
         plan.changes[Path::new("artistAlbumSong.mp3")].destination,
-        Path::new("042-song_artist.mp3")
+        Path::new("042-artist_album_song.mp3")
     );
 }
 
@@ -120,23 +112,8 @@ fn hash_failure_stops_before_subsequent_instructions() {
         .into(),
         ..Script::default()
     };
-    let error = evaluate(&mut script, "p '{X}' '{sha}',o", &["a", "b", "c"]).unwrap_err();
+    let error = evaluate(&mut script, "p '{X}' '{sha}',s l", &["a", "b", "c"]).unwrap_err();
     assert_eq!(error.to_string(), "read failed");
-}
-
-#[test]
-fn prompts_follow_instruction_order_and_stop_on_failure() {
-    let mut script = Script {
-        answers: [
-            ("a b", Ok("2 1".into())),
-            ("c d", Ok("2 1".into())),
-            ("b a", Err(anyhow::anyhow!("input closed"))),
-        ]
-        .into(),
-        ..Script::default()
-    };
-    let error = evaluate(&mut script, "o,o", &["a b", "c d"]).unwrap_err();
-    assert_eq!(error.to_string(), "input closed");
 }
 
 #[test]
@@ -318,23 +295,22 @@ fn date_sort_never_decodes_an_opaque_basename() {
 }
 
 #[test]
-fn parsed_date_sort_composes_with_reorder_and_generators_on_the_original_source() {
+fn parsed_date_sort_composes_with_generators_on_the_original_source() {
     let mut script = Script {
         hashes: [("20240229 Blue Sky.JPG", Ok("hash".into()))].into(),
-        answers: [("Blue Sky", Ok("2 1".into()))].into(),
         numbers: [(1..=9, 7)].into(),
         ..Script::default()
     };
     let plan = evaluate(
         &mut script,
-        "tss p,d 0 9,o,s l u,er,p '{X}' '{1}-{rng9}-{sha}'",
+        "tss p,d 0 9,s l u,er,p '{X}' '{1}-{rng9}-{sha}'",
         &["20240229 Blue Sky.JPG"],
     )
     .unwrap();
     let change = &plan.changes[Path::new("20240229 Blue Sky.JPG")];
     assert_eq!(
         change.destination,
-        Path::new("./2024-02-29/sky_blue-7-hash")
+        Path::new("./2024-02-29/blue_sky-7-hash")
     );
 }
 
@@ -353,4 +329,34 @@ fn date_sort_does_not_turn_intermediate_text_into_a_path() {
     );
     let error = evaluate(&mut script, "i 0 '../20240229/',tss p", &["photo.jpg"]).unwrap_err();
     assert!(error.to_string().contains("not a plain file name"));
+}
+
+#[test]
+fn corrected_name_precedes_patterns_but_preserves_physical_source() {
+    let original = std::path::PathBuf::from("exception.txt");
+    let names = std::collections::HashMap::from([(
+        original.clone(),
+        super::Name::of(std::path::Path::new("Trip-42.jpg")).unwrap(),
+    )]);
+    let program = super::super::parse_program("p '{A}-{N}' '{2} {1}',s l u").unwrap();
+    let output = crate::ocd::output::Output::new(crate::ocd::options::Verbosity::Silent);
+    let mut effects = super::SystemEffects::default();
+    let plan = super::Interpreter {
+        output: &output,
+        effects: &mut effects,
+    }
+    .evaluate_with_names(
+        std::path::Path::new("."),
+        &program,
+        std::iter::once((0, original.clone())),
+        super::Dates::default(),
+        &names,
+        |_, path| super::Name::of(path),
+    )
+    .unwrap();
+    assert_eq!(
+        plan.changes.get(&original).unwrap().destination,
+        std::path::Path::new("42_trip.jpg")
+    );
+    assert_eq!(plan.changes.len(), 1);
 }

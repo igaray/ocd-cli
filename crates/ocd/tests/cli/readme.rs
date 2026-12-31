@@ -34,13 +34,16 @@ fn documented_renames_match_the_preview_and_the_filesystem() {
             }
         };
         ocd(&dir)
-            .args(["mrn", "--dry-run", rules])
+            .args(["mrn", "--noui", "--dry-run", rules])
             .assert()
             .success()
             .stdout(format!("{preview}\n"))
             .stderr("");
         assert_eq!(listing(&dir), [*input], "{row}");
-        ocd(&dir).args(["mrn", "--yes", rules]).assert().success();
+        ocd(&dir)
+            .args(["mrn", "--noui", "--yes", rules])
+            .assert()
+            .success();
         assert_eq!(listing(&dir), paths, "{row}");
     }
 }

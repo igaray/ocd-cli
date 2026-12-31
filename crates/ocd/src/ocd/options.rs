@@ -44,13 +44,13 @@ pub(super) struct OutputArgs {
     /// Show a short plan by default. -v adds a summary, -vv shows details,
     /// -vvv or more also sends diagnostics to stderr.
     #[arg(short = 'v', action = clap::ArgAction::Count, verbatim_doc_comment)]
-    verbosity: u8,
+    pub(super) verbosity: u8,
 
     #[arg(
         long,
         help = "Suppress plans and debug output, not prompts, warnings or errors."
     )]
-    silent: bool,
+    pub(super) silent: bool,
 }
 
 impl OutputArgs {
@@ -67,10 +67,10 @@ impl OutputArgs {
 )]
 pub(super) struct ExecutionArgs {
     #[arg(long, help = "Preview the plan without changing the filesystem.")]
-    dry_run: bool,
+    pub(super) dry_run: bool,
 
     #[arg(short = 'u', long, help = "Create undo script.")]
-    undo: bool,
+    pub(super) undo: bool,
 
     #[arg(long, help = "Do not ask for confirmation.")]
     yes: bool,

@@ -1,4 +1,4 @@
-//! A file name as text, split into stem and extension.
+//! A working basename, split into stem and extension for files only.
 //!
 //! The instructions of a program change a [`Name`], never a path. The path is
 //! built once, when the whole program has run, so text that an instruction
@@ -11,40 +11,74 @@ use std::ffi::OsStr;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// The stem and extension of one file name.
-///
-/// The split is the one of [`Path::file_stem`] and [`Path::extension`]: the
-/// extension is the text after the last period, and a name that only starts
-/// with a period, such as `.bashrc`, has none.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Name {
-    /// The name without its extension. Instructions change this.
-    pub stem: String,
-    /// The extension without its period. `None` means no extension and no
-    /// period; `Some("")` is a name that ends with a period.
-    pub extension: Option<String>,
+/// The original entry type determines how to interpret even a manually edited name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kind {
+    File,
+    Directory,
 }
 
-impl Name {
-    /// The name of the file at `path`. It must be valid UTF-8.
-    pub fn of(path: &Path) -> Result<Self> {
+impl Kind {
+    pub(super) const fn from_directory(is_dir: bool) -> Self {
+        if is_dir { Self::Directory } else { Self::File }
+    }
+
+    pub(super) fn stem(self, path: &Path) -> Option<&OsStr> {
+        match self {
+            Self::File => path.file_stem(),
+            Self::Directory => path.file_name(),
+        }
+    }
+
+    pub(super) fn name(self, path: &Path) -> Result<Name> {
         let text = |part: &OsStr| {
             part.to_str()
                 .map(str::to_string)
                 .ok_or_else(|| anyhow!("the name of {} is not valid UTF-8", path.display()))
         };
-        let stem = path
-            .file_stem()
+        let stem = self
+            .stem(path)
             .ok_or_else(|| anyhow!("{} has no file name", path.display()))?;
-        Ok(Self {
+        Ok(Name {
+            kind: self,
             stem: text(stem)?,
-            extension: path.extension().map(text).transpose()?,
+            extension: match self {
+                Self::File => path.extension().map(text).transpose()?,
+                Self::Directory => None,
+            },
         })
+    }
+}
+/// A directory has a single stem. Only files split at the final period.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Name {
+    pub stem: String,
+    extension: Option<String>,
+    kind: Kind,
+}
+impl Name {
+    pub(super) const fn is_directory(&self) -> bool {
+        matches!(self.kind, Kind::Directory)
+    }
+    #[cfg(test)]
+    pub fn of(path: &Path) -> Result<Self> {
+        Kind::File.name(path)
+    }
+
+    #[cfg(test)]
+    pub(super) fn stem_only(stem: &str) -> Self {
+        Self {
+            stem: stem.to_owned(),
+            extension: None,
+            kind: Kind::File,
+        }
     }
 
     /// Replaces the extension. An empty `extension` removes it.
     pub fn set_extension(&mut self, extension: &str) {
-        self.extension = (!extension.is_empty()).then(|| extension.to_string());
+        if self.kind == Kind::File {
+            self.extension = (!extension.is_empty()).then(|| extension.to_string());
+        }
     }
 
     /// The complete file name: the stem, then a period and the extension if
@@ -83,6 +117,7 @@ mod tests {
 
     fn name(stem: &str, extension: Option<&str>) -> Name {
         Name {
+            kind: Kind::File,
             stem: stem.to_string(),
             extension: extension.map(str::to_string),
         }

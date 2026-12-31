@@ -76,7 +76,9 @@ pub fn apply(
                 step,
                 padding,
             } => {
-                let number = index
+                let number = interpreter
+                    .effects
+                    .sequence(index)
                     .checked_mul(*step)
                     .and_then(|offset| start.checked_add(offset))
                     .ok_or_else(|| anyhow!("sequence number is too large"))?;

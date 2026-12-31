@@ -1,19 +1,31 @@
 //! Evaluate MRN rules in instruction order.
-use super::name::Name;
+use super::name::{Kind, Name};
 use super::pattern_match;
 use super::program::{Instruction, Program};
-use super::transform::{apply_delete, apply_insert, apply_interactive_reorder, apply_replace};
+use super::transform::{apply_delete, apply_insert, apply_replace};
 use crate::ocd::date::DateSource;
 use crate::ocd::output::Output;
 use crate::ocd::plan::Plan;
 use anyhow::Result;
 use chrono::NaiveDate;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 mod dates;
+pub(super) mod trace;
 pub use dates::Dates;
 mod effects;
+pub(super) mod recording;
 pub(super) use effects::Effects;
 pub use effects::SystemEffects;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Outcome {
+    Applied,
+    Date(DateSource),
+    NoMatch,
+    NoDate,
+    Directory,
+}
 
 pub(super) struct WorkingFile {
     pub source: PathBuf,
@@ -76,32 +88,74 @@ impl Interpreter<'_> {
         root: &Path,
         program: &Program,
         files: Vec<PathBuf>,
-        mut dates: Dates,
+        dates: Dates,
     ) -> Result<Plan> {
-        // Preserve MRN's validation before prompts, but never require a UTF-8
+        self.evaluate_with_names(
+            root,
+            program,
+            files.into_iter().enumerate(),
+            dates,
+            &HashMap::new(),
+            |_, source| Kind::from_directory(source.is_dir()).name(source),
+        )
+    }
+
+    /// Corrections seed the working name, never the physical source or collection order.
+    pub(super) fn evaluate_with_names(
+        &mut self,
+        root: &Path,
+        program: &Program,
+        files: impl Iterator<Item = (usize, PathBuf)>,
+        mut dates: Dates,
+        names: &HashMap<PathBuf, Name>,
+        original: impl Fn(usize, &Path) -> Result<Name>,
+    ) -> Result<Plan> {
+        // Preserve MRN's initial name validation, but never require a UTF-8
         // basename for a standalone date sort.
         let date_only = !program.instructions().is_empty()
             && program
                 .instructions()
                 .iter()
                 .all(|rule| matches!(rule, Instruction::DateSort(_)));
-        let mut working = Vec::with_capacity(files.len());
-        for source in files {
-            working.push(WorkingFile {
-                name: (!date_only).then(|| Name::of(&source)).transpose()?,
-                folder: None,
-                digest: None,
-                source,
-            });
+        let mut working = Vec::with_capacity(files.size_hint().0);
+        // Preserve snapshot indexes even when the caller omits rows.
+        for (index, source) in files {
+            working.push((
+                index,
+                WorkingFile {
+                    name: match names.get(&source) {
+                        Some(name) => Some(name.clone()),
+                        None if date_only
+                            || (program.instructions().is_empty() && !names.is_empty()) =>
+                        {
+                            None
+                        }
+                        None => Some(original(index, &source)?),
+                    },
+                    folder: None,
+                    digest: None,
+                    source,
+                },
+            ));
         }
-        for instruction in program.instructions() {
+        for (step, instruction) in program.instructions().iter().enumerate() {
             let mut matched = 0;
-            for (index, file) in working.iter_mut().enumerate() {
-                self.apply_instruction(root, &mut dates, index, &mut matched, instruction, file)?;
+            for (index, file) in &mut working {
+                let index = *index;
+                self.effects.begin_file(step, index);
+                let result = self.apply_instruction(
+                    root,
+                    &mut dates,
+                    index,
+                    &mut matched,
+                    instruction,
+                    file,
+                );
+                result.inspect_err(|_| self.effects.failed(step, index))?;
             }
         }
         let mut plan = Plan::new();
-        for file in working {
+        for (_, file) in working {
             file.finish(root, &mut plan)?;
         }
         Ok(plan)
@@ -113,24 +167,25 @@ impl Interpreter<'_> {
         file: &mut WorkingFile,
         sources: &[DateSource],
         dates: &mut Dates,
-    ) -> Result<()> {
+    ) -> Result<Outcome> {
         let name = file.name.as_ref().map(Name::file_name);
-        let Some((source, day)) = dates.find(
+        let result = dates.find(
             self,
             &file.source,
             sources,
             name.as_deref(),
             file.folder.map(|(_, day)| day),
-        )?
-        else {
+        )?;
+        self.effects.date_result(result);
+        let Some((source, day)) = result else {
             self.output.skipped(&file.source, "no date");
-            return Ok(());
+            return Ok(Outcome::NoDate);
         };
         if file.source.parent() == Some(root.join(day.to_string()).as_path()) {
             self.output.skipped(&file.source, "already sorted");
         }
         file.folder = Some((source, day));
-        Ok(())
+        Ok(Outcome::Date(source))
     }
 
     fn apply_instruction(
@@ -141,7 +196,7 @@ impl Interpreter<'_> {
         matched: &mut usize,
         instruction: &Instruction,
         file: &mut WorkingFile,
-    ) -> Result<()> {
+    ) -> Result<Outcome> {
         if let Some(name) = &file.name {
             self.output
                 .instruction(index, &file.source, || name.file_name(), instruction);
@@ -169,27 +224,29 @@ impl Interpreter<'_> {
                 let Some(updated) =
                     pattern_match::apply(self, *matched, file, match_pattern, replace_pattern)?
                 else {
-                    return Ok(());
+                    return Ok(Outcome::NoMatch);
                 };
                 *matched = matched
                     .checked_add(1)
                     .ok_or_else(|| anyhow::anyhow!("too many pattern matches"))?;
                 updated
             }
-            (Instruction::Reorder, Some(name)) => {
-                apply_interactive_reorder(&name.stem, self.effects)?
+            (Instruction::ExtensionModify(_) | Instruction::ExtensionRemove, Some(name))
+                if name.is_directory() =>
+            {
+                return Ok(Outcome::Directory);
             }
             (Instruction::ExtensionModify(extension), Some(name)) => {
                 name.set_extension(extension);
-                return Ok(());
+                return Ok(Outcome::Applied);
             }
             (Instruction::ExtensionRemove, Some(name)) => {
-                name.extension = None;
-                return Ok(());
+                name.set_extension("");
+                return Ok(Outcome::Applied);
             }
         };
         file.text()?.stem = updated;
-        Ok(())
+        Ok(Outcome::Applied)
     }
 }
 

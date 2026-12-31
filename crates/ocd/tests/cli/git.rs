@@ -35,7 +35,7 @@ fn repository(files: &[&str]) -> TempDir {
 fn mrn_renames_tracked_files_with_git() {
     let dir = repository(&["a.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--git", "i 0 'x-'"])
+        .args(["mrn", "--noui", "--yes", "--git", "i 0 'x-'"])
         .assert()
         .success();
     assert_eq!(listing(&dir).last().unwrap(), "x-a.txt");
@@ -62,7 +62,7 @@ fn a_failing_git_mv_is_an_error_with_the_message_from_git() {
     let untracked = "Not Tracked.txt";
     std::fs::write(dir.path().join(untracked), "").unwrap();
     ocd(&dir)
-        .args(["mrn", "--yes", "--git", "r s u"])
+        .args(["mrn", "--noui", "--yes", "--git", "r s u"])
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(
@@ -76,7 +76,7 @@ fn a_failing_git_mv_is_an_error_with_the_message_from_git() {
 fn git_outside_a_repository_is_an_error() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--silent", "--yes", "--git", "r s u"])
+        .args(["mrn", "--noui", "--silent", "--yes", "--git", "r s u"])
         .env("GIT_CEILING_DIRECTORIES", dir.path())
         .assert()
         .code(1)
@@ -89,11 +89,56 @@ fn git_outside_a_repository_is_an_error() {
 fn date_sort_stages_one_combined_move() {
     let dir = repository(&["20240229_Trip.JPG"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--git", "tss p,d 0 9,s l,em 'jpg'"])
+        .args([
+            "mrn",
+            "--noui",
+            "--yes",
+            "--git",
+            "tss p,d 0 9,s l,em 'jpg'",
+        ])
         .assert()
         .success();
     assert_eq!(
         git(&dir, &["status", "--porcelain"]),
         "R  20240229_Trip.JPG -> 2024-02-29/trip.jpg\n"
     );
+}
+
+#[test]
+fn history_distinguishes_applied_failed_and_not_attempted_after_git_failure() {
+    let dir = repository(&["a.txt", "c.txt"]);
+    std::fs::write(dir.path().join("b.txt"), "untracked").unwrap();
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--batch",
+            "--yes",
+            "--git",
+            "--undo",
+            "--history-db",
+            "runs.db",
+            "--extensions",
+            "txt",
+            "i 0 'new-'",
+        ])
+        .assert()
+        .failure();
+    let db = rusqlite::Connection::open(dir.path().join("runs.db")).unwrap();
+    let outcomes: String = db
+        .query_row(
+            "SELECT group_concat(outcome,',') FROM (SELECT outcome FROM files ORDER BY position)",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(outcomes, "applied,failed,not_attempted");
+    let counts: String = db
+        .query_row(
+            "SELECT outcome||':'||completed_count||':'||undo_outcome FROM runs",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(counts, "partial:1:written");
+    assert!(dir.path().join("undo.sh").is_file());
 }

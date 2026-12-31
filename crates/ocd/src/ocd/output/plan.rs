@@ -36,7 +36,7 @@ pub(super) fn render_short(plan: &Plan) -> String {
 /// A block of lines per action, under a `Plan:` heading.
 pub(super) fn render_long(plan: &Plan) -> String {
     let mut lines = vec!["-".repeat(80), "Plan:".to_string()];
-    for (src, action) in &plan.changes {
+    for (src, action) in plan.changes.iter() {
         let (verb, dst) = describe(src, action);
         lines.push(format!("  {verb}"));
         if let Some(source) = action.date_source {

@@ -11,9 +11,10 @@ use anyhow::Result;
 use indexmap::IndexMap;
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// Always a complete path, including the final filename.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct PlannedChange {
     pub destination: PathBuf,
     pub date_source: Option<DateSource>,
@@ -47,14 +48,15 @@ impl PlannedChange {
 /// Preserve insertion order for preview and execution.
 #[derive(Debug)]
 pub struct Plan {
-    pub(crate) changes: IndexMap<PathBuf, PlannedChange>,
+    // Share immutable destinations with background highlighting without copying paths.
+    pub(crate) changes: Arc<IndexMap<PathBuf, PlannedChange>>,
     use_git: bool,
 }
 
 impl Plan {
     pub(crate) fn new() -> Self {
         Self {
-            changes: IndexMap::new(),
+            changes: Arc::new(IndexMap::new()),
             use_git: false,
         }
     }
@@ -71,7 +73,7 @@ impl Plan {
         date_source: Option<DateSource>,
     ) {
         if src != destination {
-            self.changes.insert(
+            Arc::make_mut(&mut self.changes).insert(
                 src,
                 PlannedChange {
                     destination,
@@ -96,8 +98,19 @@ impl Plan {
     /// Carries out the actions in collection order and stops at the first
     /// failure. Every completed step is recorded in `journal`, also when a
     /// later one fails.
+    #[cfg(test)]
     pub(crate) fn execute(&self, journal: &mut Journal) -> Result<()> {
-        for (src, change) in &self.changes {
+        self.execute_with_progress(journal, |_| Ok(()))
+    }
+
+    /// Report zero before the first write, then each completed, journaled change.
+    pub(crate) fn execute_with_progress(
+        &self,
+        journal: &mut Journal,
+        mut progress: impl FnMut(usize) -> Result<()>,
+    ) -> Result<()> {
+        progress(0)?;
+        for (index, (src, change)) in self.changes.iter().enumerate() {
             if let Some(path) = change.required_directory(src)
                 && create_directory(path)?
             {
@@ -105,6 +118,7 @@ impl Plan {
             }
             move_path(self.use_git, src, &change.destination)?;
             journal.moved(src, &change.destination);
+            progress(index.saturating_add(1))?;
         }
         Ok(())
     }
@@ -128,7 +142,14 @@ mod tests {
         assert!(!at("day").exists());
 
         let mut journal = Journal::default();
-        let error = plan.execute(&mut journal).unwrap_err();
+        let mut counts = Vec::new();
+        let error = plan
+            .execute_with_progress(&mut journal, |n| {
+                counts.push(n);
+                Ok(())
+            })
+            .unwrap_err();
+        assert_eq!(counts, [0, 1, 2]);
         assert!(error.to_string().contains("missing.jpg"));
         assert_eq!(std::fs::read_to_string(at("day/a.jpg")).unwrap(), "first");
         assert_eq!(std::fs::read_to_string(at("day/b.jpg")).unwrap(), "second");

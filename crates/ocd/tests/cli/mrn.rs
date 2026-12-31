@@ -13,7 +13,7 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "sub/Inner File.txt"]);
     let expected = "rename ./Hello World.TXT to ./hello_world.TXT\n";
     ocd(&dir)
-        .args(["mrn", "--dry-run", "s l,r s u"])
+        .args(["mrn", "--noui", "--dry-run", "s l,r s u"])
         .assert()
         .success()
         .stdout(expected)
@@ -28,7 +28,7 @@ fn dry_run_prints_the_plan_and_changes_nothing() {
 fn yes_renames_files_and_leaves_directories_and_other_files() {
     let dir = tree(&["Hello World.TXT", "b_file.md", "Sub Dir/Inner File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "s l,r s u"])
+        .args(["mrn", "--noui", "--yes", "s l,r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -46,7 +46,7 @@ fn yes_renames_files_and_leaves_directories_and_other_files() {
 fn recurse_renames_files_in_subdirectories() {
     let dir = tree(&["Top File.txt", "sub/Inner File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--recurse", "r s u"])
+        .args(["mrn", "--noui", "--yes", "--recurse", "r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -59,7 +59,7 @@ fn recurse_renames_files_in_subdirectories() {
 fn mode_directories_renames_only_directories() {
     let dir = tree(&["Some File.txt", "Some Dir/keep.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--mode", "directories", "r s u"])
+        .args(["mrn", "--noui", "--yes", "--mode", "directories", "r s u"])
         .assert()
         .success();
     assert_eq!(
@@ -76,6 +76,7 @@ fn recurse_with_mode_directories_renames_directories_at_any_depth() {
     ocd(&dir)
         .args([
             "mrn",
+            "--noui",
             "--yes",
             "--recurse",
             "--mode",
@@ -100,7 +101,7 @@ fn recurse_with_mode_directories_renames_directories_at_any_depth() {
 fn glob_limits_the_files_renamed() {
     let dir = tree(&["A One.txt", "A Two.md"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "r s u", "*.md"])
+        .args(["mrn", "--noui", "--yes", "r s u", "*.md"])
         .assert()
         .success();
     assert_eq!(listing(&dir), ["A One.txt", "A_Two.md"]);
@@ -111,7 +112,7 @@ fn dir_option_selects_the_directory() {
     let dir = tree(&["Outer File.txt", "inner/Inner File.txt"]);
     let expected = "rename inner/Inner File.txt to inner/Inner_File.txt\n";
     ocd(&dir)
-        .args(["mrn", "--yes", "--dir", "inner", "r s u"])
+        .args(["mrn", "--noui", "--yes", "--dir", "inner", "r s u"])
         .assert()
         .success()
         .stdout(expected);
@@ -125,7 +126,7 @@ fn dir_option_selects_the_directory() {
 fn silent_renames_without_output() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--silent", "r s u"])
+        .args(["mrn", "--noui", "--yes", "--silent", "r s u"])
         .assert()
         .success()
         .stdout("")
@@ -140,7 +141,7 @@ fn invalid_rules_fail_without_touching_files() {
     let dir = tree(&["One File.txt"]);
     for rules in ["zz", "p \"a\" \"b\""] {
         ocd(&dir)
-            .args(["mrn", "--yes", rules])
+            .args(["mrn", "--noui", "--yes", rules])
             .assert()
             .code(1)
             .stdout("")
@@ -153,7 +154,7 @@ fn invalid_rules_fail_without_touching_files() {
 fn missing_directory_is_an_error() {
     let dir = tree(&[]);
     ocd(&dir)
-        .args(["mrn", "--yes", "--dir", "missing", "r s u"])
+        .args(["mrn", "--noui", "--yes", "--dir", "missing", "r s u"])
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(
@@ -167,7 +168,12 @@ fn missing_directory_is_an_error() {
 fn match_pattern_text_is_literal() {
     let dir = tree(&["a+b.txt", "aab.txt", "c{1}.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "p 'a+b' 'plus',p 'c{{1}}' 'brace'"])
+        .args([
+            "mrn",
+            "--noui",
+            "--yes",
+            "p 'a+b' 'plus',p 'c{{1}}' 'brace'",
+        ])
         .assert()
         .success();
     assert_eq!(listing(&dir), ["aab.txt", "brace.txt", "plus.txt"]);
@@ -178,7 +184,7 @@ fn invalid_date_florb_aborts_before_any_rename() {
     let files = ["IMG_20240229.jpg", "IMG_20241301.jpg"];
     let dir = tree(&files);
     ocd(&dir)
-        .args(["mrn", "--yes", "p 'IMG_{D}' 'photo-{1}'"])
+        .args(["mrn", "--noui", "--yes", "p 'IMG_{D}' 'photo-{1}'"])
         .assert()
         .failure()
         .stderr(
@@ -193,7 +199,7 @@ fn invalid_date_florb_aborts_before_any_rename() {
 fn date_florbs_match_numeric_dates() {
     let dir = tree(&["20240229 to 1 mar 2024 Trip.txt", "holiday 2024-02-29.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "p '{D} to {D} {X}' '{3} {1} {2}'"])
+        .args(["mrn", "--noui", "--yes", "p '{D} to {D} {X}' '{3} {1} {2}'"])
         .assert()
         .success();
     assert_eq!(
@@ -206,7 +212,7 @@ fn date_florbs_match_numeric_dates() {
 fn invalid_glob_is_an_error() {
     let dir = tree(&["One File.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "r s u", "["])
+        .args(["mrn", "--noui", "--yes", "r s u", "["])
         .assert()
         .code(1)
         .stderr(predicate::str::starts_with(
@@ -220,7 +226,7 @@ fn sha_generator_streams_original_contents_without_an_executable() {
     dir.child("A.txt").write_str("abc").unwrap();
     ocd(&dir)
         .env("PATH", dir.path())
-        .args(["mrn", "--yes", "s l,p '{X}' '{sha}'"])
+        .args(["mrn", "--noui", "--yes", "s l,p '{X}' '{sha}'"])
         .assert()
         .success();
     dir.child("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad.txt")
@@ -234,6 +240,7 @@ fn hashing_a_directory_fails_before_execution() {
     ocd(&dir)
         .args([
             "mrn",
+            "--noui",
             "--mode",
             "all",
             "--yes",
@@ -253,7 +260,7 @@ fn hashing_a_directory_fails_before_execution() {
 fn periods_in_a_new_name_stay_in_the_name() {
     let dir = tree(&["Jaio.Musika 11.txt", "a b"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "r ' ' '.'"])
+        .args(["mrn", "--noui", "--yes", "r ' ' '.'"])
         .assert()
         .success();
     assert_eq!(listing(&dir), ["Jaio.Musika.11.txt", "a.b"]);
@@ -264,7 +271,7 @@ fn periods_in_a_new_name_stay_in_the_name() {
 fn a_pattern_leaves_the_files_it_does_not_match_alone() {
     let dir = tree(&["alpha.txt", "foo.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "p 'foo' 'bar'"])
+        .args(["mrn", "--noui", "--yes", "p 'foo' 'bar'"])
         .assert()
         .success()
         .stderr("");
@@ -278,6 +285,7 @@ fn replace_pattern_text_is_literal() {
     ocd(&dir)
         .args([
             "mrn",
+            "--noui",
             "--yes",
             "p '{N}' 'S01E0{1}',p '{A} {A}' '{2}.{1} ({{x}})'",
         ])
@@ -291,7 +299,7 @@ fn replace_pattern_text_is_literal() {
 fn random_range_includes_its_end() {
     let dir = tree(&["a.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "p '{A}' '{1}{rng5-5,2}'"])
+        .args(["mrn", "--noui", "--yes", "p '{A}' '{1}{rng5-5,2}'"])
         .assert()
         .success();
     assert_eq!(listing(&dir), ["a05.txt"]);
@@ -303,7 +311,7 @@ fn random_range_includes_its_end() {
 fn insert_and_delete_count_characters() {
     let dir = tree(&["ñandú.txt", "ab.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "d 3 end,i 1 '-'"])
+        .args(["mrn", "--noui", "--yes", "d 3 end,i 1 '-'"])
         .assert()
         .success();
     assert_eq!(listing(&dir), ["a-b.txt", "ñ-an.txt"]);
@@ -314,7 +322,7 @@ fn insert_and_delete_count_characters() {
 fn refusal(rules: &str) -> String {
     let dir = tree(&["One File.txt"]);
     let output = ocd(&dir)
-        .args(["mrn", "--yes", "--dir", "missing", rules])
+        .args(["mrn", "--noui", "--yes", "--dir", "missing", rules])
         .assert()
         .code(1)
         .get_output()
@@ -403,24 +411,26 @@ fn every_kind_of_invalid_rule_is_refused_with_its_reason() {
 }
 
 #[test]
-fn noui_rejects_reorder_before_discovery_but_not_literal_o() {
+fn both_batch_modes_reject_removed_reorder_before_discovery_but_not_literal_o() {
     let dir = tree(&["a.txt"]);
-    for rules in ["o", "s l,o", "p '{X}' '{sha}',o,s u"] {
-        ocd(&dir)
-            .args([
-                "mrn",
-                "--noui",
-                "--silent",
-                "--yes",
-                "--dry-run",
-                "--dir",
-                "missing",
-                rules,
-            ])
-            .assert()
-            .code(1)
-            .stdout("")
-            .stderr("Error: interactive reorder (`o`) cannot be used with --noui\n");
+    for mode in ["--noui", "--batch"] {
+        for rules in ["o", "s l,o", "p '{X}' '{sha}',o,s u"] {
+            ocd(&dir)
+                .args([
+                    "mrn",
+                    mode,
+                    "--silent",
+                    "--yes",
+                    "--dry-run",
+                    "--dir",
+                    "missing",
+                    rules,
+                ])
+                .assert()
+                .code(1)
+                .stdout("")
+                .stderr(predicates::str::contains("expected an instruction"));
+        }
     }
     ocd(&dir)
         .args(["mrn", "--noui", "--yes", "i end 'o'"])
@@ -434,14 +444,16 @@ fn date_sort_glob_reruns_are_empty_and_renames_stay_in_place() {
     let dir = tree(&["2024-02-29/20240229.JPG"]);
     for root in [".", "./"] {
         ocd(&dir)
-            .args(["mrn", "--dir", root, "--yes", "--undo", "tss p", "**/*.JPG"])
+            .args([
+                "mrn", "--noui", "--dir", root, "--yes", "--undo", "tss p", "**/*.JPG",
+            ])
             .assert()
             .success()
             .stdout("");
         assert_eq!(listing(&dir), ["2024-02-29/", "2024-02-29/20240229.JPG"]);
     }
     ocd(&dir)
-        .args(["mrn", "--dry-run", "tss p,em 'jpg'", "**/*.JPG"])
+        .args(["mrn", "--noui", "--dry-run", "tss p,em 'jpg'", "**/*.JPG"])
         .assert()
         .success()
         .stdout("rename 2024-02-29/20240229.JPG to 2024-02-29/20240229.jpg\n");
@@ -454,6 +466,7 @@ fn date_sort_rejects_directory_modes_before_discovery() {
         ocd(&dir)
             .args([
                 "mrn",
+                "--noui",
                 "--dir",
                 "missing",
                 "--mode",
@@ -472,7 +485,7 @@ fn date_sort_rejects_directory_modes_before_discovery() {
 fn date_sort_keeps_undated_files_in_the_program_and_numbers_across_folders() {
     let dir = tree(&["20240229.txt", "20240301.txt", "MISSING.txt"]);
     ocd(&dir)
-        .args(["mrn", "--yes", "s l,tss p,p '{X}' '{sng}-{1}'"])
+        .args(["mrn", "--noui", "--yes", "s l,tss p,p '{X}' '{sng}-{1}'"])
         .assert()
         .success();
     assert_eq!(
@@ -491,22 +504,79 @@ fn date_sort_keeps_undated_files_in_the_program_and_numbers_across_folders() {
 fn date_sort_uses_the_stem_at_its_position_without_reordering() {
     let dir = tree(&["20240229 Holiday.jpg"]);
     ocd(&dir)
-        .args(["mrn", "--dry-run", "d 0 9,tss p"])
+        .args(["mrn", "--noui", "--dry-run", "d 0 9,tss p"])
         .assert()
         .success()
         .stdout("rename ./20240229 Holiday.jpg to ./Holiday.jpg\n");
     ocd(&dir)
-        .args(["mrn", "--dry-run", "tss p,d 0 9,tss p,s l"])
+        .args(["mrn", "--noui", "--dry-run", "tss p,d 0 9,tss p,s l"])
         .assert()
         .success()
         .stdout("move and rename ./20240229 Holiday.jpg to ./2024-02-29/holiday.jpg\n");
     ocd(&dir)
         .args([
             "mrn",
+            "--noui",
             "--dry-run",
             "tss p,d 0 9,i 0 '20240315 ',tss p,d 0 9",
         ])
         .assert()
         .success()
         .stdout("move and rename ./20240229 Holiday.jpg to ./2024-03-15/Holiday.jpg\n");
+}
+
+#[test]
+fn redirected_input_never_silently_applies_a_prefilled_program() {
+    let dir = tree(&["My File.txt"]);
+    ocd(&dir)
+        .args(["mrn", "--yes", "s l u"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("--noui"));
+    ocd(&dir)
+        .args(["mrn", "--batch", "--dry-run", "s l u"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("my_file.txt"));
+    assert_eq!(listing(&dir), ["My File.txt"]);
+}
+
+#[test]
+fn dotted_directories_use_the_whole_basename() {
+    let dir = tree(&["Cap. 1/keep.txt", "Season.01/keep.txt"]);
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--noui",
+            "--yes",
+            "--mode",
+            "directories",
+            "r p '',i end ' Done'",
+        ])
+        .assert()
+        .success();
+    assert_eq!(
+        listing(&dir),
+        [
+            "Cap 1 Done/",
+            "Cap 1 Done/keep.txt",
+            "Season01 Done/",
+            "Season01 Done/keep.txt"
+        ]
+    );
+}
+
+#[test]
+fn extension_rules_skip_directories_in_mixed_collections() {
+    for (rule, file) in [("s l,er", "clip"), ("s l,em 'mp4'", "clip.mp4")] {
+        let dir = tree(&["My.Favorite.Show/keep.txt", "Clip.MKV"]);
+        ocd(&dir)
+            .args(["mrn", "--noui", "--yes", "--mode", "all", rule])
+            .assert()
+            .success();
+        assert_eq!(
+            listing(&dir),
+            [file, "my.favorite.show/", "my.favorite.show/keep.txt"]
+        );
+    }
 }
