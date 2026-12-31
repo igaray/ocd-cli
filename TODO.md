@@ -60,6 +60,7 @@ TODO:
   - [x] FEAT progress bar while renaming in the MRN editor
     - https://github.com/igaray/ocd-cli/issues/29
   - [ ] Finish manual review of the [MRN terminal interface](docs/mrn-tui.md) ([#48](https://github.com/igaray/ocd-cli/issues/48)).
+    - [History implementation and deferred corpus work](docs/mrn-history.md)
     - [Pending work and validation](docs/mrn-tui.md#pending-work)
 - ID3 fixer
   - https://github.com/igaray/ocd-cli/issues/51

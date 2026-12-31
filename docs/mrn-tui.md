@@ -78,7 +78,8 @@ The root is right-aligned, keeping its tail visible. ERROR is red.
 | Ctrl-U/K, Ctrl-W, Alt-D | Cut to start/end, previous whitespace-delimited word, or through next word. |
 | Ctrl-Y | Paste the last program cut. These Readline bindings also work in Diagnostics and Help; F4 has a separate cut buffer. |
 | Ctrl-Left/Right | Jump between instruction starts in the editor, Diagnostics and Help. Invalid rules use whitespace-separated words instead. |
-| Up/Down | Inspect rows without moving the program caret. |
+| Up/Down | Inspect rows by default. With [history](../README.md#local-program-history), recall older/newer programs; Down past the newest restores the draft and caret. |
+| Alt-Up/Down | Inspect rows with or without history. F2 keeps plain file arrows. |
 | Page Up/Down | Move by the visible listing height. |
 | Ctrl-Home/End | Select the first/last file. |
 | Shift-Up/Down | Previous/next changed row in the displayed preview, also in F2. Stops at the ends. |
@@ -490,8 +491,9 @@ automatic reuse of permutations are not planned.
 
 Export a shell-quoted equivalent batch command for reproducible programs
 and options. Explain when F4 corrections, exclusions or random values cannot
-be reproduced by that command. Consider saved presets, program history
-and undo/redo for text edits separately from filesystem undo.
+be reproduced by that command. Copying commands, presets and text undo are
+deferred. [Phase 6D](mrn-history.md) implements only opt-in recording and
+program recall. Recall neither restores settings nor executes a plan.
 
 ### Preview responsiveness and caching
 

@@ -24,7 +24,7 @@ Rust must be installed to compile the executable, through
 `rust-toolchain.toml` and rustup downloads it on the first build. A `cargo`
 packaged by a Linux distribution may be too old.
 
-The build links against the system OpenSSL. On Debian and Ubuntu:
+The build compiles bundled SQLite with a C compiler and links against the system OpenSSL. On Debian and Ubuntu:
 
 ```bash
 sudo apt install build-essential pkg-config libssl-dev
@@ -89,7 +89,8 @@ suspended session, or use Esc or Ctrl-C to exit.
   generators. Scroll with Up/Down or Page Up/Down, jump with Ctrl-Home/End
   and close with Esc or F5. You can edit the program while reading Help.
   Enter cannot execute until you return to the main editor.
-- Up/Down inspect rows; Shift-Up/Down jump between changed files, also in F2.
+- Up/Down inspect rows unless [history](#local-program-history) is enabled.
+  Alt-Up/Down inspect rows either way. Shift-Up/Down jump between changes, also in F2.
   Page Up/Down move by a page and Ctrl-Home/End select the first/last file
   in the main listing. F3 shows full paths. [F2 Diagnostics](docs/mrn-tui.md#f2-diagnostics)
   shows the selected file after each instruction. Edit the program live;
@@ -189,6 +190,41 @@ Options:
       --extensions <EXTENSIONS>  Select files by original final extension (files mode only). Repeat or separate with commas. One leading dot is optional; ASCII case is ignored
   -h, --help                     Print help
 ```
+
+### Local program history
+
+History is **off by default**. Opt in per invocation:
+
+```bash
+ocd mrn --history
+ocd mrn --batch --history-db "$HOME/rename.sqlite3" --dry-run 's l u'
+```
+
+Use the same database to recall batch and interactive programs. In the main
+editor, **Up** recalls an older program and **Down** returns toward the
+draft, including its original caret. Alt-Up/Down select files. F2 keeps
+plain file arrows. Recall changes only the program; review the new preview
+and press Enter separately. A program from a dry run can make real changes
+if Dry run is off now.
+
+`--history` uses `ocd/history.sqlite3` under macOS
+`~/Library/Application Support`, Linux `$XDG_STATE_HOME` (default
+`~/.local/state`) or Windows `%LOCALAPPDATA%`. `--history-db PATH` opts
+in at a specific path instead. `--no-history` explicitly disables history.
+Keep the database in a private directory outside the collection.
+
+**The database is not encrypted.** Approved runs, including dry runs and
+failed executions, retain programs, settings, relative filenames, corrections,
+exclusions, planned destinations, generator/date inputs and outcomes.
+No keystrokes, previews, declined confirmations or file contents are saved.
+Add `--history-root` to retain the absolute root or `--history-digests`
+for separate SHA observations. Even without those flags, program literals,
+filters and resulting names may reveal paths or hashes. Nothing is sent
+over the network. There is no automatic expiration. Close all users of the
+database before removing it and its SQLite sidecars.
+
+Storage failures warn without authorizing or cancelling a rename. History
+is not an undo log. See the [design and limitations](docs/mrn-history.md).
 
 ### Collection order (MRN and TSS)
 

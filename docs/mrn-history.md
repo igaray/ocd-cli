@@ -17,6 +17,33 @@ SQL and future ideas. **These decisions supersede it**:
 - Keep recovery independent of history. No network, telemetry service,
   filesystem rollback or recording of file contents.
 
+## Implementation notes
+
+[Invocation, locations and privacy](../README.md#local-program-history) ·
+[Schema v1](../crates/ocd/src/ocd/mrn/history/schema.sql)
+
+- Both entry points record at approval, not at evaluation. A batch dry
+  run counts as an explicit request. TUI Enter requires a nonempty plan;
+  correction-only runs can have an empty program. Recall loads nonempty
+  single-line programs without control characters at startup, in run order,
+  including repeated programs. It does not import or execute historical
+  settings. With history off, plain arrows retain file navigation.
+- The first transaction stores intent and sparse evidence. A second marks
+  the completed prefix, failure or skipped remainder and undo result.
+  Interruptions can leave incomplete runs and unknown results. SQLite
+  cannot commit together with the filesystem. Recheck safety after writes
+  to history. Neither replay nor regenerated effects drive execution.
+- File and instruction positions are one-based; generator ranks are
+  zero-based. Excluded rows keep inactive edits, not generated changes.
+  Reorder indexes describe the last accepted token order against its
+  working dictionary, not a full edit transcript. Direct editing can
+  replace that dictionary. Do not assume all corrections are replayable.
+- Store UTF-8 paths only. Unrepresentable records, unknown schema versions,
+  lock timeouts and unavailable storage warn without blocking normal use.
+  Database files must be private regular files (0600, one link on Unix).
+  Reserve database and sidecar names and their ancestors during discovery.
+  Use separate databases for synthetic and personal data.
+
 ## Pending and future work
 
 - Evaluate the corpus before deciding on any statistics or query interface.

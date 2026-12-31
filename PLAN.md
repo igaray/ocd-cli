@@ -291,6 +291,9 @@ Implement independently and only with an accepted UX scope.
   [MRN terminal interface](docs/mrn-tui.md) for current behavior and the
   [consolidated backlog](docs/mrn-tui.md#pending-work).
 
+- **6D:** [Local SQLite history](docs/mrn-history.md) records approved MRN
+  runs and supports program-only recall. No usage analysis or query UI.
+
 ## Phase 7 — Decisions and structural work
 
 [PR #64](https://github.com/igaray/ocd-cli/pull/64) implements Phase 7A (#38 and #32).
