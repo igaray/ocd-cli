@@ -152,23 +152,26 @@ pub(super) struct Listing {
 }
 impl App {
     pub(super) fn highlights(&mut self, now: Instant) -> bool {
-        self.schedule(now);
-        self.listing.work.poll()
+        self.schedule(now) | self.listing.work.poll() | self.transition.poll()
     }
-    fn schedule(&mut self, now: Instant) {
+    fn schedule(&mut self, now: Instant) -> bool {
         if let Some(since) = self.listing.since
             && now.saturating_duration_since(since) >= Duration::from_millis(250)
-            && let Some(plan) = self.preview.as_ref().and_then(|p| p.plan.as_ref())
+            && let Some(preview) = &self.preview
         {
-            self.schedule_plan(plan.changes.clone());
+            self.listing.since = None;
+            if let Some(plan) = &preview.plan {
+                self.schedule_plan(plan.changes.clone());
+            }
+            return true;
         }
+        false
     }
     fn schedule_plan(
         &mut self,
         changes: Arc<indexmap::IndexMap<std::path::PathBuf, crate::ocd::plan::PlannedChange>>,
     ) {
         let root = super::super::root(&self.config).to_owned();
-        self.listing.since = None;
         let compare = move |current: &Weak<()>| {
             changes
                 .iter()

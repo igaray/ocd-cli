@@ -165,6 +165,7 @@ struct App {
     dialog: Option<Dialog>,
     dialog_offset: usize,
     trace: trace::Table,
+    transition: diff::Background<diff::Pair>,
     listing: diff::Listing,
     visible: bool,
     completed: bool,
@@ -201,6 +202,7 @@ impl App {
             dialog: None,
             dialog_offset: 0,
             trace: trace::Table::default(),
+            transition: diff::Background::default(),
             listing: diff::Listing::default(),
             visible: false,
             completed: false,
@@ -210,6 +212,7 @@ impl App {
     }
 
     fn refresh(&mut self, rescan: bool) {
+        self.transition.clear();
         self.listing.work.clear();
         self.listing.since = Some(Instant::now());
         if self.completed {

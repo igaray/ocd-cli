@@ -5,7 +5,7 @@ use super::super::{
     root,
 };
 use super::{
-    App,
+    App, diff,
     view::{padded, safe, wrap_line},
 };
 use crate::ocd::date::DateSource;
@@ -15,10 +15,34 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
+struct Row {
+    label: String,
+    path_len: Option<usize>,
+    style: Style,
+}
+impl Row {
+    fn path(mut path: String, style: Style, note: &str) -> Self {
+        let len = path.len();
+        if path.is_empty() {
+            path.push_str("(empty)");
+        }
+        path.push_str(note);
+        Self {
+            label: path,
+            path_len: Some(len),
+            style,
+        }
+    }
+    fn text(&self) -> Option<&str> {
+        self.label.get(..self.path_len?)
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Table {
     selected: Option<usize>,
-    rows: Vec<(String, Style)>,
+    rows: Vec<Row>,
+    target: Option<usize>,
     pub offset: usize,
     pub page: usize,
     cursor: Option<usize>,
@@ -57,7 +81,7 @@ impl App {
         Ok(Action::Stay)
     }
 
-    fn trace_rows(&self) -> anyhow::Result<Vec<(String, Style)>> {
+    fn trace_rows(&self) -> anyhow::Result<Vec<Row>> {
         let Some((program, inputs)) = self.preview.as_ref().and_then(|p| p.evidence.as_ref())
         else {
             return Ok(Vec::new());
@@ -65,12 +89,13 @@ impl App {
         let Some(source) = self.files().get(self.selected) else {
             return Ok(Vec::new());
         };
-        let mut rows = vec![(self.name(source), Style::new())];
+        let mut rows = vec![Row::path(self.name(source), Style::new(), "")];
         let mut name = self.names.get(source).cloned();
         if let Some(edited) = &name {
-            rows.push((
+            rows.push(Row::path(
                 self.name(&source.with_file_name(edited.file_name())),
                 Style::new().green(),
+                "",
             ));
         } else if program
             .instructions()
@@ -85,7 +110,7 @@ impl App {
                 .transpose()?;
         }
         let steps = inputs.inspect(program, root(&self.config), self.selected, source, name)?;
-        let mut previous = rows.last().map_or_else(String::new, |r| r.0.clone());
+        let mut previous = rows.last().map_or_else(String::new, |r| r.label.clone());
         let completed = steps.len();
         for step in steps {
             let path = safe(&step.path);
@@ -104,14 +129,21 @@ impl App {
                 Outcome::NoDate => " (no date)",
                 Outcome::Directory => " (directory)",
             };
-            let value = if path.is_empty() { "(empty)" } else { &path };
-            rows.push((format!("{value}{note}"), style));
+            rows.push(Row::path(path, style, note));
         }
         for step in completed..program.spans.len() {
             rows.push(if inputs.failure == Some((step, self.selected)) {
-                ("ERROR".to_owned(), Style::new().red())
+                Row {
+                    label: "ERROR".into(),
+                    style: Style::new().red(),
+                    path_len: None,
+                }
             } else {
-                (String::new(), Style::new())
+                Row {
+                    label: String::new(),
+                    style: Style::new(),
+                    path_len: None,
+                }
             });
         }
         Ok(rows)
@@ -137,6 +169,7 @@ impl App {
                 lines.push(Line::from("Trace unavailable"));
                 return;
             };
+            self.transition.clear();
             self.trace = Table {
                 selected: Some(self.selected),
                 rows,
@@ -153,8 +186,18 @@ impl App {
             .iter()
             .position(|span| cursor <= span.end)
             .or_else(|| program.spans.len().checked_sub(1));
-        self.trace
-            .draw(lines, width, program, &self.editor.text, active);
+        if self.listing.since.is_none() {
+            self.trace
+                .compare(active, program.spans.len(), &mut self.transition);
+        }
+        self.trace.draw(
+            lines,
+            width,
+            program,
+            &self.editor.text,
+            active,
+            self.transition.result.as_ref(),
+        );
         if self.trace.cursor == Some(cursor) || self.diagnostic().is_some() {
             self.trace.reveal = None;
         }
@@ -163,6 +206,58 @@ impl App {
 }
 
 impl Table {
+    fn compare(
+        &mut self,
+        active: Option<usize>,
+        count: usize,
+        work: &mut diff::Background<diff::Pair>,
+    ) {
+        let target = active.map(|n| self.rows.len().saturating_sub(count).saturating_add(n));
+        if self.target == target {
+            return;
+        }
+        self.target = target;
+        work.clear();
+        let Some(i) = target else {
+            return;
+        };
+        let Some(before) = self.rows.get(i.saturating_sub(1)).and_then(Row::text) else {
+            return;
+        };
+        let Some(after) = self.rows.get(i).and_then(Row::text) else {
+            return;
+        };
+        if before != after {
+            let old = before.to_owned();
+            let new = after.to_owned();
+            work.submit(move |_| diff::Pair::between(&old, &new));
+        }
+    }
+
+    fn result(
+        &self,
+        i: usize,
+        row: &Row,
+        room: usize,
+        pair: Option<&diff::Pair>,
+    ) -> Vec<Span<'static>> {
+        let path = &row.label;
+        let (value, offset) = window(
+            path,
+            self.offset.min(path.width().saturating_sub(room)),
+            room,
+        );
+        if let (Some(pair), Some(target)) = (pair, self.target) {
+            if i == target {
+                return pair.new.paint(&value, offset, Style::new(), diff::ADDED);
+            }
+            if i.saturating_add(1) == target {
+                return pair.old.paint(&value, offset, Style::new(), diff::REMOVED);
+            }
+        }
+        vec![Span::styled(value, row.style)]
+    }
+
     fn draw(
         &mut self,
         lines: &mut Vec<Line<'static>>,
@@ -170,6 +265,7 @@ impl Table {
         program: &Program,
         text: &str,
         active: Option<usize>,
+        pair: Option<&diff::Pair>,
     ) {
         let digits = program.spans.len().to_string().len();
         let column = program
@@ -180,7 +276,7 @@ impl Table {
         let longest = self
             .rows
             .iter()
-            .map(|r| r.0.width())
+            .map(|r| r.label.width())
             .max()
             .unwrap_or_default();
         self.offset = self.offset.min(longest.saturating_sub(room));
@@ -194,7 +290,7 @@ impl Table {
         );
         lines.push(Line::from("─".repeat(width)));
         let initial = self.rows.len().saturating_sub(program.spans.len());
-        for (i, (path, style)) in self.rows.iter().enumerate() {
+        for (i, row) in self.rows.iter().enumerate() {
             let step = i.checked_sub(initial);
             let focused = step.is_some() && step == active;
             let emphasis = if focused {
@@ -210,20 +306,12 @@ impl Table {
                 .unwrap_or(if i == 0 { "Original" } else { "Edited" });
             let mut parts = wrap_line(label.to_owned(), column).into_iter();
             let first = parts.next().unwrap_or_default().to_string();
-            lines.push(Line::from(vec![
-                Span::styled(
-                    format!("{number:>digits$}  {}  ", padded(first, column)),
-                    emphasis,
-                ),
-                Span::styled(
-                    window(
-                        path,
-                        self.offset.min(path.width().saturating_sub(room)),
-                        room,
-                    ),
-                    *style,
-                ),
-            ]));
+            let mut spans = vec![Span::styled(
+                format!("{number:>digits$}  {}  ", padded(first, column)),
+                emphasis,
+            )];
+            spans.extend(self.result(i, row, room, pair));
+            lines.push(Line::from(spans));
             for part in parts {
                 lines.push(
                     Line::from(format!("{}{}", " ".repeat(digits.saturating_add(2)), part))
@@ -234,7 +322,8 @@ impl Table {
     }
 }
 
-fn window(path: &str, offset: usize, width: usize) -> String {
+fn window(path: &str, offset: usize, width: usize) -> (String, usize) {
+    let mut skipped = 0usize;
     let span = Span::raw(path);
     let mut used = 0usize;
     let mut result = String::new();
@@ -246,7 +335,9 @@ fn window(path: &str, offset: usize, width: usize) -> String {
         }
         if start >= offset {
             result.push_str(g.symbol);
+        } else {
+            skipped = skipped.saturating_add(g.symbol.len());
         }
     }
-    result
+    (result, skipped)
 }
