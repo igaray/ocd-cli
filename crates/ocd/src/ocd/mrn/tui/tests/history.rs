@@ -71,3 +71,39 @@ fn late_occupancy_after_recording_marks_all_moves_unattempted() {
         .unwrap();
     assert_eq!(status, "not_attempted");
 }
+
+#[test]
+fn mixed_edits_and_excluded_sources_are_distinct_from_generated_results() {
+    use super::super::KeyCode::{Enter, Tab};
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("history.db");
+    let mut c = Cli::parse_from([
+        "mrn",
+        "--history-db",
+        db.to_str().unwrap(),
+        "--dry-run",
+        "s l",
+    ])
+    .args;
+    c.traversal.dir = dir.path().to_owned();
+    fs::write(dir.path().join("Example.txt"), "").unwrap();
+    fs::write(dir.path().join("Zulu.txt"), "").unwrap();
+    let mut app = App::new(&c);
+    app.visible = true;
+    ready(&mut app);
+    super::draft_filename(&mut app, "Trip-07.txt");
+    press(&mut app, Tab);
+    press(&mut app, Tab);
+    super::filename_key(&mut app, 'u', KeyModifiers::CONTROL);
+    app.input(super::Event::Paste("3 2 1".into())).unwrap();
+    press(&mut app, Enter);
+    ready(&mut app);
+    modified_arrow(&mut app, Down, KeyModifiers::ALT);
+    super::exclude(&mut app);
+    app.record().unwrap().unwrap().finish(None).unwrap();
+    let db = rusqlite::Connection::open(db).unwrap();
+    let detail:String=db.query_row("SELECT edited_name||':'||edit_method||':'||token_order||':'||final_name FROM files WHERE position=1",[],|r|r.get(0)).unwrap();
+    assert_eq!(detail, "07-Trip.txt:mixed:3 2 1:07-trip.txt");
+    let excluded:String=db.query_row("SELECT files.outcome||':'||runs.excluded_count FROM files JOIN runs ON runs.id=files.run_id WHERE files.position=2",[],|r|r.get(0)).unwrap();
+    assert_eq!(excluded, "excluded:1");
+}

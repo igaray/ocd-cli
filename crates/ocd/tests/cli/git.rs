@@ -103,3 +103,42 @@ fn date_sort_stages_one_combined_move() {
         "R  20240229_Trip.JPG -> 2024-02-29/trip.jpg\n"
     );
 }
+
+#[test]
+fn history_distinguishes_applied_failed_and_not_attempted_after_git_failure() {
+    let dir = repository(&["a.txt", "c.txt"]);
+    std::fs::write(dir.path().join("b.txt"), "untracked").unwrap();
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--batch",
+            "--yes",
+            "--git",
+            "--undo",
+            "--history-db",
+            "runs.db",
+            "--extensions",
+            "txt",
+            "i 0 'new-'",
+        ])
+        .assert()
+        .failure();
+    let db = rusqlite::Connection::open(dir.path().join("runs.db")).unwrap();
+    let outcomes: String = db
+        .query_row(
+            "SELECT group_concat(outcome,',') FROM (SELECT outcome FROM files ORDER BY position)",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(outcomes, "applied,failed,not_attempted");
+    let counts: String = db
+        .query_row(
+            "SELECT outcome||':'||completed_count||':'||undo_outcome FROM runs",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(counts, "partial:1:written");
+    assert!(dir.path().join("undo.sh").is_file());
+}
