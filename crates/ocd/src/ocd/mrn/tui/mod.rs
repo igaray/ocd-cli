@@ -13,7 +13,7 @@ mod readline;
 mod tests;
 mod trace;
 mod view;
-use super::{MassRenameArgs, Output};
+use super::{MassRenameArgs, Output, history};
 use crate::ocd::execution;
 use crate::ocd::plan::Plan;
 use anyhow::{Context, Result, bail};
@@ -49,9 +49,10 @@ pub(super) fn run(config: &MassRenameArgs) -> Result<()> {
             execute!(io::stdout(), event::EnableBracketedPaste)?;
             session(&mut app, &mut terminal)?
         };
-        let Some(outcome) = outcome else {
+        let Some((outcome, pending)) = outcome else {
             return Ok(());
         };
+        history::finish(pending, outcome.execution.as_ref());
         let output = Output::new(app.config.output.verbosity());
         output.plan(app.reviewed_plan()?);
         let Some(result) = outcome.execution else {
@@ -68,7 +69,8 @@ struct Review {
     execution: Option<execution::Outcome>,
 }
 
-fn session(app: &mut App, terminal: &mut ratatui::DefaultTerminal) -> Result<Option<Review>> {
+type Approved = (Review, Result<Option<history::Pending>>);
+fn session(app: &mut App, terminal: &mut ratatui::DefaultTerminal) -> Result<Option<Approved>> {
     let mut dirty = true;
     loop {
         if app.preview.is_none() && !event::poll(Duration::ZERO)? {
@@ -95,7 +97,10 @@ fn session(app: &mut App, terminal: &mut ratatui::DefaultTerminal) -> Result<Opt
         }
         match app.input(ev)? {
             Action::Quit => return Ok(None),
-            Action::Apply => return app.apply(terminal).map(Some),
+            Action::Apply => {
+                let pending = app.record();
+                return Ok(Some((app.apply(terminal)?, pending)));
+            }
             Action::Stay => dirty = true,
         }
     }
@@ -128,6 +133,7 @@ struct App {
     excluded: Exclusions,
     launch: MassRenameArgs,
     names: filename::Names,
+    edits: std::collections::HashMap<std::path::PathBuf, history::Edit>,
     filename: Option<filename::Filename>,
     help: Option<help::Help>,
     panel: Option<options::Panel>,
@@ -162,6 +168,7 @@ impl App {
             excluded: Exclusions::default(),
             launch: c.clone(),
             names: filename::Names::default(),
+            edits: std::collections::HashMap::new(),
             filename: None,
             help: None,
             panel: None,
@@ -209,6 +216,7 @@ impl App {
         if rescan {
             self.filename = None;
             self.names = filename::Names::default();
+            self.edits.clear();
             self.last_good = None;
             if self.sources.is_some() {
                 self.anchor = self.files().get(self.selected).cloned();
@@ -573,6 +581,28 @@ impl App {
             Err(e) => self.message = Some(Problem::Message(e.to_string())),
             Ok(false) => {}
         }
+    }
+
+    fn record(&self) -> Result<Option<history::Pending>> {
+        if !self.config.history.enabled() {
+            return Ok(None);
+        }
+        let (program, inputs) = self
+            .preview
+            .as_ref()
+            .and_then(|p| p.evidence.as_ref())
+            .context("missing reviewed inputs")?;
+        history::Run {
+            config: &self.config,
+            text: &self.editor.text,
+            program,
+            plan: self.reviewed_plan()?,
+            files: self.files(),
+            inputs,
+            edits: Some(&self.edits),
+            excluded: &|path| self.excluded.contains(source_key(path)),
+        }
+        .begin()
     }
 
     fn reviewed_plan(&self) -> Result<&Plan> {

@@ -17,6 +17,8 @@ pub(in crate::ocd::mrn) struct Run<'a> {
     pub plan: &'a Plan,
     pub files: &'a [PathBuf],
     pub inputs: &'a Inputs,
+    pub edits: Option<&'a std::collections::HashMap<PathBuf, super::Edit>>,
+    pub excluded: &'a dyn Fn(&Path) -> bool,
 }
 
 pub(in crate::ocd::mrn) struct Pending {
@@ -91,6 +93,7 @@ impl Run<'_> {
         self.options(&tx, id)?;
         self.instructions(&tx, id)?;
         self.sources(&tx, id)?;
+        tx.execute("UPDATE runs SET excluded_count=(SELECT count(*) FROM files WHERE run_id=?1 AND excluded) WHERE id=?1",[id])?;
         {
             let mut insert = tx.prepare("INSERT INTO observations VALUES(?,?,?,?,?,?)")?;
             self.inputs.observations(
@@ -188,6 +191,8 @@ impl Run<'_> {
         let mut insert =
             db.prepare("INSERT INTO files VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")?;
         for (index, path) in self.files.iter().enumerate() {
+            let edit = self.edits.and_then(|edits| edits.get(path));
+            let excluded = (self.excluded)(path);
             let change = self.plan.changes.get(path);
             let target = change.map_or(path, |v| &v.destination);
             let dir = path.is_dir();
@@ -209,15 +214,17 @@ impl Run<'_> {
                 text(src)?,
                 basename(src)?,
                 extension(src, dir),
-                Option::<String>::None,
-                Option::<String>::None,
-                Option::<String>::None,
+                edit.map(|e| e.name.as_str()),
+                edit.map(super::Edit::method),
+                edit.and_then(|e| e.order.as_deref()),
                 text(dst)?,
                 basename(dst)?,
                 extension(dst, dir),
-                false,
+                excluded,
                 change.is_some(),
-                if change.is_some() {
+                if excluded {
+                    "excluded"
+                } else if change.is_some() {
                     "unknown"
                 } else {
                     "unchanged"

@@ -2,7 +2,24 @@
 mod database;
 mod record;
 use anyhow::{Context, Result, ensure};
-pub(super) use record::Run;
+pub(super) use record::{Pending, Run};
+
+#[derive(Default, Clone)]
+pub(super) struct Edit {
+    pub name: String,
+    pub text: bool,
+    pub reordered: bool,
+    pub order: Option<String>,
+}
+impl Edit {
+    const fn method(&self) -> &'static str {
+        match (self.text, self.reordered) {
+            (true, true) => "mixed",
+            (_, true) => "reorder",
+            _ => "text",
+        }
+    }
+}
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, clap::Args)]

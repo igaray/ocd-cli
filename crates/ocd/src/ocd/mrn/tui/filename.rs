@@ -33,6 +33,7 @@ pub(super) type Names = Arc<HashMap<PathBuf, Name>>;
 
 pub(super) struct Filename {
     source: PathBuf,
+    provenance: super::history::Edit,
     kind: Kind,
     editor: Editor,
     focus: Focus,
@@ -65,6 +66,7 @@ impl App {
         self.filename = Some(Filename {
             kind,
             source: source.clone(),
+            provenance: self.edits.get(source).cloned().unwrap_or_default(),
             focus: Focus::Filename,
             reorder: Reorder::new(&text, kind),
             editor: Editor::new(text),
@@ -87,14 +89,18 @@ impl App {
                     }
                 };
                 let source = panel.source.clone();
+                let mut edit = std::mem::take(&mut panel.provenance);
                 self.filename = None;
                 if self.names.get(&source) == name.as_ref() {
                     return;
                 }
                 let names = Arc::make_mut(&mut self.names);
                 if let Some(name) = name {
+                    edit.name = name.file_name();
+                    self.edits.insert(source.clone(), edit);
                     names.insert(source, name);
                 } else {
+                    self.edits.remove(&source);
                     names.remove(&source);
                 }
                 self.refresh(false);
@@ -132,6 +138,7 @@ impl Filename {
                     return self.check_order();
                 }
                 Command::Restore => {
+                    self.provenance = super::history::Edit::default();
                     self.editor = Editor::new(
                         self.source
                             .file_name()
@@ -153,6 +160,8 @@ impl Filename {
                 }
                 .edit(event)?;
                 if changed {
+                    self.provenance.text = true;
+                    self.provenance.order = None;
                     self.reorder = Reorder::new(&self.editor.text, self.kind);
                 }
                 self.check_order()?;
@@ -162,19 +171,28 @@ impl Filename {
                 if let Event::Key(key) = event
                     && let Some(text) = self.reorder.navigate(Scope::Tokens.resolve(key))
                 {
+                    self.permutation();
                     self.editor = Editor::new(text);
                 }
             }
             Focus::Indexes => {
-                Readline {
+                let changed = Readline {
                     editor: &mut self.reorder.indexes,
                     killed: &mut self.killed,
                 }
                 .edit(event)?;
                 self.editor = Editor::new(self.reorder.update()?);
+                if changed {
+                    self.permutation();
+                }
             }
         }
         Ok(())
+    }
+
+    fn permutation(&mut self) {
+        self.provenance.reordered = true;
+        self.provenance.order = Some(self.reorder.indexes.text.clone());
     }
 
     fn check_order(&self) -> Result<()> {

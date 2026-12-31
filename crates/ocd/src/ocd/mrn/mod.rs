@@ -75,6 +75,8 @@ pub fn run(config: &MassRenameArgs) -> Result<()> {
         plan: &plan,
         files: &files,
         inputs: &recording.inputs,
+        edits: None,
+        excluded: &|_| false,
     };
     let pending = run.begin();
     let result =
