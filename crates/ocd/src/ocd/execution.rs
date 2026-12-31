@@ -35,18 +35,24 @@ pub struct Execution {
 /// really done, also when execution failed part way. Nothing is written for a
 /// dry run, a declined confirmation or a plan that did nothing.
 pub fn carry_out(plan: &Plan, output: &Output, options: Execution) -> Result<()> {
+    if !approved(plan, output, options)? || options.dry_run || plan.changes.is_empty() {
+        return Ok(());
+    }
+    execute_checked(plan, options.undo, |_| Ok(())).report(output)
+}
+
+/// No side effects before confirmation. A dry run is an explicit request
+/// to review, not permission to execute.
+pub(super) fn approved(plan: &Plan, output: &Output, options: Execution) -> Result<bool> {
     preflight::check(plan)?;
     output.plan(plan);
     if plan.changes.is_empty() || options.dry_run {
-        return Ok(());
+        return Ok(options.dry_run || options.yes);
     }
     if options.undo {
         undo_is_possible(plan)?;
     }
-    if !(options.yes || user_confirm()) {
-        return Ok(());
-    }
-    execute_checked(plan, options.undo, |_| Ok(())).report(output)
+    Ok(options.yes || user_confirm())
 }
 
 /// Only call after preflight, undo checks and approval. Publish the journal
