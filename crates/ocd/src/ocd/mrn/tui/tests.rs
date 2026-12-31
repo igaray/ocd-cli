@@ -1,3 +1,4 @@
+mod diff;
 mod history;
 use super::{Action, App, Event, MassRenameArgs};
 use clap::Parser;
