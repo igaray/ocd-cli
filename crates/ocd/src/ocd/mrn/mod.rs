@@ -17,6 +17,7 @@ use std::io::IsTerminal;
 
 pub mod args;
 mod diagnostics;
+mod history;
 pub(super) mod interpreter;
 mod lalrpop;
 #[cfg(test)]
@@ -79,7 +80,7 @@ fn discover(
     interpreter: &mut Interpreter<'_>,
     dates: &mut interpreter::Dates,
 ) -> Result<Vec<PathBuf>> {
-    let files = crate::ocd::selection::Selection {
+    let mut files = crate::ocd::selection::Selection {
         mode: config.mode,
         glob: config.glob.as_deref(),
         extensions: &config.extensions,
@@ -87,6 +88,7 @@ fn discover(
         follow_file_links: false,
     }
     .entries(&config.traversal)?;
+    config.history.protect_sources(&mut files);
     order(config, &files, interpreter, dates)
 }
 

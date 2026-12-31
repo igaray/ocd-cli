@@ -8,6 +8,8 @@ use clap::Args;
 #[command(args_conflicts_with_subcommands = true)]
 pub struct MassRenameArgs {
     #[command(flatten)]
+    pub(super) history: super::history::Settings,
+    #[command(flatten)]
     pub(super) ordering: crate::ocd::ordering::SortOptions,
     #[command(flatten)]
     pub(super) output: crate::ocd::options::OutputArgs,
