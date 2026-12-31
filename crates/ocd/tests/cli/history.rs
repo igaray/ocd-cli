@@ -159,3 +159,25 @@ fn invalid_store_warns_without_preventing_rename_or_overwriting_user_data() {
     assert!(dir.path().join("new-a.txt").exists());
     assert_eq!(std::fs::read_to_string(path).unwrap(), "not a database");
 }
+
+#[test]
+fn orphan_sidecar_is_not_adopted_or_removed() {
+    let dir = tree(&["a.txt"]);
+    let path = dir.path().join("history.db-wal");
+    std::fs::write(&path, "keep").unwrap();
+    ocd(&dir)
+        .args([
+            "mrn",
+            "--batch",
+            "--yes",
+            "--history-db",
+            "history.db",
+            "i 0 'new-'",
+        ])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("could not save MRN history"));
+    assert!(dir.path().join("new-a.txt").exists());
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "keep");
+    assert!(!dir.path().join("history.db").exists());
+}
