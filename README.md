@@ -482,6 +482,7 @@ All text in a match pattern is literal, except the florbs. Characters such as
 |---|---|
 | `{A}` | One or more letters `a`-`z`, `A`-`Z`. |
 | `{N}` | One or more digits `0`-`9`. |
+| `{T}` | One or more non-whitespace characters, such as `S01E03` or `café-42`. |
 | `{X}` | Any text. It may be empty. |
 | `{D}` | A date: `YYYY-MM-DD`, with one optional non-digit between parts (numeric years 1000–2099), or `DD MONTH YYYY`, with the month as an English name or its first three letters in any case. Dates are written as `YYYY-MM-DD`. An impossible date in a matched `{D}` stops the run before any renames. |
 
@@ -493,6 +494,9 @@ All text in a match pattern is literal, except the florbs. Characters such as
 
 Example: `p '{D} {X} - {N}' '{3} {2} {1}'` renames `20240229 Trip - 7.txt`
 to `7 Trip 2024-02-29.txt`.
+
+To move the first token to the end, `p '{T} {X}' '{2} [{1}]'` renames
+`S01E03 The Big Day.mkv` to `The Big Day [S01E03].mkv`.
 
 #### Replace Pattern
 

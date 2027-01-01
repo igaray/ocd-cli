@@ -18,6 +18,8 @@ enum Florb {
     Alpha,
     /// `{N}`: one or more ASCII digits.
     Number,
+    /// `{T}`: one or more non-whitespace characters.
+    Token,
     /// `{X}`: any text, also none.
     Any,
     /// `{D}`: a date. The captured text is rewritten as `YYYY-MM-DD`.
@@ -30,6 +32,7 @@ impl Florb {
         match text.to_ascii_uppercase().as_str() {
             "A" => Some(Self::Alpha),
             "N" => Some(Self::Number),
+            "T" => Some(Self::Token),
             "X" => Some(Self::Any),
             "D" => Some(Self::Date),
             _ => None,
@@ -42,6 +45,7 @@ impl Florb {
         match self {
             Self::Alpha => "[[:alpha:]]+",
             Self::Number => "[[:digit:]]+",
+            Self::Token => r"\S+",
             Self::Any => ".*",
             Self::Date => date_florb_pattern(),
         }
@@ -107,7 +111,7 @@ impl MatchPattern {
                 Florb::Date => regex_date(text)?
                     .ok_or_else(|| anyhow::anyhow!("missing date in '{text}'"))?
                     .to_string(),
-                Florb::Alpha | Florb::Number | Florb::Any => text.to_string(),
+                Florb::Alpha | Florb::Number | Florb::Token | Florb::Any => text.to_string(),
             });
         }
         Ok(Some(texts))
@@ -158,6 +162,17 @@ mod tests {
             matched(&["12", "a b.c"])
         );
         assert_eq!(captures("plain", "plain"), matched(&[]));
+    }
+
+    #[test]
+    fn token_stops_at_whitespace() {
+        assert_eq!(
+            captures("{t} {X}", "café-42 Back In Black"),
+            matched(&["café-42", "Back In Black"])
+        );
+        for name in ["", "a b", "a\tb", "a\u{a0}b"] {
+            assert_eq!(captures("{T}", name), None, "{name:?}");
+        }
     }
 
     #[test]

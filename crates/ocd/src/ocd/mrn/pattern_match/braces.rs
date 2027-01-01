@@ -87,7 +87,9 @@ impl PatternError {
         match self {
             Self::Unclosed { .. } => Some("write `{{` for a literal `{`".to_string()),
             Self::Unopened { .. } => Some("write `}}` for a literal `}`".to_string()),
-            Self::UnknownFlorb { .. } => Some("the florbs are {A}, {N}, {X} and {D}".to_string()),
+            Self::UnknownFlorb { .. } => {
+                Some("the florbs are {A}, {N}, {T}, {X} and {D}".to_string())
+            }
             Self::NoSuchFlorb { .. } => Some("florbs are numbered from 1".to_string()),
             Self::InvalidGroup { expected, .. } => Some(format!("expected {expected}")),
             Self::Empty | Self::Regex(_) => None,
@@ -252,7 +254,7 @@ mod tests {
             part(
                 "unknown florb `{Q}`",
                 "not a florb",
-                Some("the florbs are {A}, {N}, {X} and {D}")
+                Some("the florbs are {A}, {N}, {T}, {X} and {D}")
             )
         );
         assert_eq!(

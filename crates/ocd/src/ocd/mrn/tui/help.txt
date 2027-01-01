@@ -55,6 +55,7 @@ Write {{ and }} for literal braces. Placeholder names ignore case.
 
 {A}    One or more ASCII letters
 {N}    One or more ASCII digits
+{T}    One or more non-whitespace characters
 {X}    Any text, including an empty string
 {D}    Date normalized to YYYY-MM-DD: 20240229, 2024-02-29,
        29 Feb 2024. An impossible matched date stops planning.
