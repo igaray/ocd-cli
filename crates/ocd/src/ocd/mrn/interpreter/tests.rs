@@ -157,8 +157,11 @@ fn executing_a_plan_does_not_repeat_effects() {
     let destination = dir.path().join("007-track.txt");
     assert_eq!(plan.changes[&source].destination, destination);
     assert!(script.numbers.is_empty());
-    plan.execute(&mut crate::ocd::journal::Journal::default())
-        .unwrap();
+    plan.execute(
+        &mut crate::ocd::journal::Journal::default(),
+        &indicatif::ProgressBar::hidden(),
+    )
+    .unwrap();
     assert_eq!(std::fs::read_to_string(destination).unwrap(), "track");
 }
 

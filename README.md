@@ -165,7 +165,7 @@ A plan describes intended changes, not a record of completed operations.
 
 | Flags | Level | Output |
 |---|---|---|
-| `--silent` | Silent | No plan, summary, undo announcement or debug trace, even with `-v`. |
+| `--silent` | Silent | No plan, summary, progress bar, undo announcement or debug trace, even with `-v`. |
 | None | Low | One line per action, e.g. `rename ./A.txt to ./a.txt` or `move ./20240229.jpg to ./2024-02-29`. |
 | `-v` | Medium | Short plan, action count and an announcement when writing an undo script. |
 | `-vv` | High | Detailed plan (including TSS date sources) instead of short lines, with the same summary and announcements. |
@@ -176,6 +176,11 @@ Empty plans skip confirmation and execution. Medium and above print
 
 Plans, summaries and undo announcements go to stdout. Debug traces, warnings
 and errors go to stderr. Warnings and errors remain visible at every level.
+
+While a confirmed plan is executed, a progress bar on stderr counts the
+completed renames and moves out of the planned actions. It is hidden for
+`--dry-run` (nothing runs), for `--silent`, and when stderr is not a terminal,
+so piped and redirected output never contains escape codes.
 
 ```sh
 ocd mrn --dir ./photos -vvv --dry-run 's l,r s u' >plan.txt 2>diagnostics.txt

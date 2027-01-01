@@ -9,6 +9,7 @@ use crate::ocd::files::move_path;
 use crate::ocd::journal::Journal;
 use anyhow::Result;
 use indexmap::IndexMap;
+use indicatif::ProgressBar;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -95,8 +96,19 @@ impl Plan {
 
     /// Carries out the actions in collection order and stops at the first
     /// failure. Every completed step is recorded in `journal`, also when a
-    /// later one fails.
-    pub(crate) fn execute(&self, journal: &mut Journal) -> Result<()> {
+    /// later one fails. `progress` counts the completed moves: it is finished
+    /// once every action succeeded and abandoned on failure.
+    pub(crate) fn execute(&self, journal: &mut Journal, progress: &ProgressBar) -> Result<()> {
+        let result = self.execute_steps(journal, progress);
+        if result.is_ok() {
+            progress.finish();
+        } else {
+            progress.abandon();
+        }
+        result
+    }
+
+    fn execute_steps(&self, journal: &mut Journal, progress: &ProgressBar) -> Result<()> {
         for (src, change) in &self.changes {
             if let Some(path) = change.required_directory(src)
                 && create_directory(path)?
@@ -105,6 +117,7 @@ impl Plan {
             }
             move_path(self.use_git, src, &change.destination)?;
             journal.moved(src, &change.destination);
+            progress.inc(1);
         }
         Ok(())
     }
@@ -113,6 +126,12 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use indicatif::ProgressDrawTarget;
+
+    /// A bar with a visible length that draws nothing, for asserting progress.
+    fn hidden_bar(total: u64) -> ProgressBar {
+        ProgressBar::with_draw_target(Some(total), ProgressDrawTarget::hidden())
+    }
 
     #[test]
     fn combined_changes_record_only_completed_moves_and_one_new_directory() {
@@ -128,8 +147,15 @@ mod tests {
         assert!(!at("day").exists());
 
         let mut journal = Journal::default();
-        let error = plan.execute(&mut journal).unwrap_err();
+        let progress = hidden_bar(3);
+        let error = plan.execute(&mut journal, &progress).unwrap_err();
         assert!(error.to_string().contains("missing.jpg"));
+        assert_eq!(
+            progress.position(),
+            2,
+            "only the two completed moves count as progress"
+        );
+        assert_eq!(progress.length(), Some(3));
         assert_eq!(std::fs::read_to_string(at("day/a.jpg")).unwrap(), "first");
         assert_eq!(std::fs::read_to_string(at("day/b.jpg")).unwrap(), "second");
         let quote = |name: &str| crate::ocd::journal::shell_quoted(&at(name)).unwrap();
@@ -166,7 +192,7 @@ mod tests {
         std::fs::remove_file(at("day/a")).unwrap();
         crate::ocd::preflight::check(&plan).unwrap();
         let mut journal = Journal::default();
-        plan.execute(&mut journal).unwrap();
+        plan.execute(&mut journal, &hidden_bar(1)).unwrap();
         assert!(!journal.undo_script(false).unwrap().contains("rmdir"));
         assert_eq!(std::fs::read_to_string(at("day/a")).unwrap(), "first");
     }
@@ -182,7 +208,10 @@ mod tests {
         plan.insert(at("a.txt"), at("c.txt"), None);
         plan.insert(at("b.jpg"), at("2021-03-03/b.jpg"), None);
         let mut journal = Journal::default();
-        plan.execute(&mut journal).unwrap();
+        let progress = hidden_bar(2);
+        plan.execute(&mut journal, &progress).unwrap();
+        assert_eq!(progress.position(), 2, "successful moves fill the bar");
+        assert_eq!(progress.length(), Some(2));
 
         let quoted = |name: &str| crate::ocd::journal::shell_quoted(&at(name)).unwrap();
         assert_eq!(
@@ -214,11 +243,41 @@ mod tests {
         plan.insert(at("missing.txt"), at("m.txt"), None);
         plan.insert(at("z.txt"), at("y.txt"), None);
         let mut journal = Journal::default();
-        let error = plan.execute(&mut journal).unwrap_err().to_string();
+        let progress = hidden_bar(2);
+        let error = plan
+            .execute(&mut journal, &progress)
+            .unwrap_err()
+            .to_string();
         assert!(journal.is_empty(), "nothing was done before the failure");
+        assert_eq!(progress.position(), 0, "a failed move is not progress");
+        assert_eq!(progress.length(), Some(2));
 
         assert!(error.starts_with("failed to move "), "{error}");
         assert!(error.contains("missing.txt"), "{error}");
         assert!(at("z.txt").exists(), "later actions must not run");
+    }
+
+    #[test]
+    fn progress_stops_at_the_completed_moves_on_failure() {
+        let root = tempfile::tempdir().unwrap();
+        let at = |name: &str| root.path().join(name);
+        std::fs::write(at("a.txt"), "a").unwrap();
+        std::fs::write(at("b.txt"), "b").unwrap();
+
+        let mut plan = Plan::new();
+        plan.insert(at("a.txt"), at("day/a.txt"), None);
+        plan.insert(at("b.txt"), at("day/b.txt"), None);
+        plan.insert(at("missing.txt"), at("day/m.txt"), None);
+        let progress = hidden_bar(3);
+        plan.execute(&mut Journal::default(), &progress)
+            .unwrap_err();
+
+        assert_eq!(
+            progress.position(),
+            2,
+            "the two completed moves are the only progress"
+        );
+        assert_eq!(progress.length(), Some(3));
+        assert!(at("day/a.txt").exists() && at("day/b.txt").exists());
     }
 }

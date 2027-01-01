@@ -127,3 +127,43 @@ fn dry_run_overrides_execution_flags_for_both_commands() {
         assert_eq!(listing(&dir), [file]);
     }
 }
+
+#[test]
+fn executing_writes_nothing_to_stderr_when_output_is_piped() {
+    for (command, file, rules, short, done) in [
+        (
+            "mrn",
+            "A.txt",
+            &["s l"][..],
+            "rename ./A.txt to ./a.txt\n",
+            &["a.txt"][..],
+        ),
+        (
+            "tss",
+            "20240229.jpg",
+            &[][..],
+            "move ./20240229.jpg to ./2024-02-29\n",
+            &["2024-02-29/", "2024-02-29/20240229.jpg"][..],
+        ),
+    ] {
+        let dir = tree(&[file]);
+        ocd(&dir)
+            .args([command, "--yes"])
+            .args(rules)
+            .assert()
+            .success()
+            .stdout(short)
+            .stderr("");
+        assert_eq!(listing(&dir), done);
+
+        let dir = tree(&[file]);
+        ocd(&dir)
+            .args([command, "--silent", "--yes"])
+            .args(rules)
+            .assert()
+            .success()
+            .stdout("")
+            .stderr("");
+        assert_eq!(listing(&dir), done);
+    }
+}

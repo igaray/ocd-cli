@@ -47,7 +47,8 @@ pub fn carry_out(plan: &Plan, output: &Output, options: Execution) -> Result<()>
         return Ok(());
     }
     let mut journal = Journal::default();
-    let executed = plan.execute(&mut journal);
+    let progress = output.progress_bar(plan.changes.len());
+    let executed = plan.execute(&mut journal, &progress);
     if !options.undo || journal.is_empty() {
         return executed;
     }
