@@ -1,7 +1,7 @@
 //! The `p '<match>' '<replace>'` instruction of `mrn`.
 //!
 //! Both sides are literal text and groups in braces (`braces`). The match
-//! side has florbs (`{A}`, `{N}`, `{X}`, `{D}`); a [`MatchPattern`] is its
+//! side has florbs (`{A}`, `{N}`, `{T}`, `{X}`, `{D}`); a [`MatchPattern`] is its
 //! compiled form. The replace side has florb numbers and generators
 //! (`replace_pattern`). Both are parsed once, while the rules are parsed.
 

@@ -366,7 +366,7 @@ fn an_invalid_pattern_is_reported_inside_its_rule() {
    │           ─┬─
    │            ╰─── not a florb
    │
-   │ Help: the florbs are {A}, {N}, {X} and {D}
+   │ Help: the florbs are {A}, {N}, {T}, {X} and {D}
 ───╯
 "
     );

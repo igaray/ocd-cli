@@ -338,7 +338,7 @@ fn a_delete_range_that_starts_after_its_end() {
 
 #[test]
 fn an_invalid_match_pattern_points_into_the_pattern() {
-    let florbs = Some("the florbs are {A}, {N}, {X} and {D}");
+    let florbs = Some("the florbs are {A}, {N}, {T}, {X} and {D}");
     check(&[
         (
             "er,p 'é{Q}' 'x'",
@@ -497,7 +497,7 @@ fn a_report_ends_with_the_help() {
    │        ─┬─
    │         ╰─── not a florb
    │
-   │ Help: the florbs are {A}, {N}, {X} and {D}
+   │ Help: the florbs are {A}, {N}, {T}, {X} and {D}
 ───╯"
     );
 }
